@@ -1,0 +1,150 @@
+name: Packages
+
+# Every package is built, installed and started on its own distro. A version tag also publishes them as a release.
+# Run by hand with a tag, it adds the packages to that tag's release.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "distro/**"
+      - "core/Makefile"
+      - "dux-qt-runtime"
+      - ".github/workflows/release.yml"
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release to add packages to, like v0.1.0"
+        required: true
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
+  GOTOOLCHAIN: auto
+
+jobs:
+  package:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Arch
+            image: archlinux:latest
+          - name: Fedora
+            image: fedora:latest
+          - name: Debian 13
+            image: debian:13
+          - name: Ubuntu 26.04
+            image: ubuntu:26.04
+    steps:
+      - name: Install build tools
+        run: |
+          case "${{ matrix.name }}" in
+          Arch)
+            pacman -Syu --noconfirm --needed base-devel git go
+            ;;
+          Fedora)
+            dnf install -y git golang make gcc-c++ rpm-build cmake ninja-build cli11-devel spirv-tools \
+              qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel qt6-qtdeclarative-private-devel \
+              qt6-qtwayland-devel qt6-qtshadertools-devel libdrm-devel libxkbcommon-devel wayland-devel \
+              wayland-protocols-devel mesa-libgbm-devel mesa-libEGL-devel vulkan-headers libunwind-devel
+            ;;
+          *)
+            export DEBIAN_FRONTEND=noninteractive
+            protocols=wayland-protocols
+            if [ "${{ matrix.image }}" = debian:13 ]; then
+              # The runtime needs newer Wayland protocols than Debian 13 has.
+              echo 'deb http://deb.debian.org/debian trixie-backports main' > /etc/apt/sources.list.d/backports.list
+              protocols=wayland-protocols/trixie-backports
+            fi
+            apt-get update
+            apt-get install -y --no-install-recommends ca-certificates git golang-go make g++ pkg-config dpkg-dev \
+              cmake ninja-build libcli11-dev spirv-tools qt6-base-dev qt6-base-dev-tools qt6-base-private-dev \
+              qt6-declarative-dev qt6-declarative-private-dev qt6-wayland-dev qt6-wayland-private-dev \
+              qt6-shadertools-dev libdrm-dev libxkbcommon-dev libwayland-dev "$protocols" libgbm-dev libegl-dev \
+              libvulkan-dev libunwind-dev
+            ;;
+          esac
+
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag }}
+          submodules: true
+          fetch-depth: 0
+
+      # Releases from before a packaging change still get today's packaging.
+      - name: Take the packaging from the current branch
+        if: inputs.tag
+        run: |
+          git config --system --add safe.directory '*'
+          git checkout "$GITHUB_SHA" -- distro core/Makefile
+
+      - name: Build
+        run: |
+          git config --system --add safe.directory '*'
+          version=${TAG#v}
+          version=${version:-0.0.0}
+          mkdir out
+          case "${{ matrix.name }}" in
+          Arch)
+            useradd -m builder
+            echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
+            chown -R builder .
+            cd distro/arch
+            sudo -u builder env VERSION="$version" GOTOOLCHAIN=auto BUILDDIR=/tmp/build PKGDEST="$OLDPWD/out" makepkg -s --noconfirm
+            ;;
+          Fedora) distro/fedora/build.sh "$version" out ;;
+          *) distro/debian/build.sh "$version" out ;;
+          esac
+          ls -l out
+
+      - name: Install and start
+        run: |
+          case "${{ matrix.name }}" in
+          Arch) pacman -U --noconfirm out/*.pkg.tar.zst ;;
+          Fedora) dnf install -y ./out/*.rpm ;;
+          *) apt-get install -y ./out/*.deb ;;
+          esac
+          distro/smoke-test.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.name }}
+          path: out/*
+
+  publish:
+    name: Publish
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+
+      - name: Create the release
+        run: |
+          (cd packages && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            awk -v tag="$TAG" '/^## /{on = $2 == tag; next} on' CHANGELOG.md > notes.md
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md
+          fi
+          gh release upload "$TAG" packages/* --clobber

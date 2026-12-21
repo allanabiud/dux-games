@@ -32,6 +32,10 @@ Go backend and CLI. `dgames run` serves a unix socket and starts the UI as `dgam
 
 `shell.qml` hands the app singletons to DCommon at startup. When bumping dux-qml-common, compare the stubs in its `Common/` and `Services/` with ours and add anything new.
 
+### 3- distro
+
+Packages for Arch, Fedora, Debian and Ubuntu. `stage.sh` puts together what they all contain, and each folder only adds what its format needs. All but Arch bundle dux-qt-runtime, which has to be built on the distro it is for. The Packages workflow builds, installs and starts every one of them.
+
 ## General Rules
 
 - Keep it simple. Do not overcomplicate things.
@@ -76,6 +80,10 @@ Do not run `make` and the Go tests at the same time, `make` recreates the embedd
 ## Changelog
 
 Add a line under Unreleased in `CHANGELOG.md` for anything a user would notice. Fixes for things that were never released don't need one.
+
+## Releasing
+
+Rename Unreleased in `CHANGELOG.md` to `## v1.2.3 (date)`, commit, then push a tag of that name. The Packages workflow publishes the release with that section as its notes. Only when explicitly asked to.
 
 ## Commit Messages
 

@@ -53,6 +53,16 @@ Arguments, working folder and environment variables for each game.
 
 ## Installation
 
+Download the package for your distro from the [latest release](https://github.com/allanabiud/dux-games/releases/latest), then install it from the folder it is in:
+
+| Distro | Command |
+| --- | --- |
+| Arch | `sudo pacman -U ./dux-games-*.pkg.tar.zst` |
+| Fedora | `sudo dnf install ./dux-games-*.rpm` |
+| Debian 13, Ubuntu 26.04 | `sudo apt install ./dux-games_*.deb` |
+
+### From source
+
 You need Go and dux-qt-runtime (the `dux-qt-runtime` package, `libdux-qt-runtime0` on Debian and Ubuntu).
 
 ```bash
@@ -129,6 +139,7 @@ dux-games/
 │   └── Modules/        # Window, library, game page, dialogs, gamepad, settings
 ├── dux-qml-common/     # Shared widget library (submodule, linked as quickshell/DCommon)
 ├── dux-qt-runtime/     # UI runtime (submodule, only built with QTRUNTIME=1)
+├── distro/             # Arch, Fedora, Debian and Ubuntu packages
 └── assets/             # Icons, desktop entry and screenshots
 ```
 
