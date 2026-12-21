@@ -5,6 +5,7 @@
 ### New Features
 
 - Windows games through Wine or Proton. Each game gets its own prefix.
+- Importing a games folder finds Windows games too. A game that has a Linux version next to it is added as that.
 - Game installers: Add > Game installer runs a Windows or Linux installer, finds the game afterwards and adds it. Windows ones get a new prefix, and GOG's Linux ones are unpacked without their own setup.
 - Leaves fullscreen while an installer or Windows tool is open, and returns to it after.
 - Windows tools in a game's menu: run a patch or other file in its prefix, open Wine's settings or the prefix folder.
