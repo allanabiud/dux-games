@@ -39,6 +39,13 @@ func startBackend(t *testing.T) *Backend {
 	// With Vulkan, Wine games would download DXVK.
 	b.compat.SetVulkan(false)
 	t.Cleanup(b.Close)
+	// A game's follower writes its end into the test's folders, which may only go once it is done.
+	t.Cleanup(func() {
+		for key := range b.runner.Running() {
+			_ = b.runner.Stop(key, true)
+		}
+		assert.Eventually(t, func() bool { return len(b.runner.Running()) == 0 }, 5*time.Second, 10*time.Millisecond)
+	})
 	return b
 }
 

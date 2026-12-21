@@ -459,8 +459,8 @@ func TestUpdateReplacesTheOldBuild(t *testing.T) {
 	}
 	require.NoError(t, m.remember(m.runnersDir))
 	require.NoError(t, m.SetDefault(old))
-	var replaced []string
-	m.Replaced = func(before, after string) { replaced = []string{before, after} }
+	replaced := make(chan []string, 1)
+	m.Replaced = func(before, after string) { replaced <- []string{before, after} }
 
 	newest, err := m.Newest(t.Context(), old)
 	require.NoError(t, err)
@@ -471,8 +471,12 @@ func TestUpdateReplacesTheOldBuild(t *testing.T) {
 	require.NoError(t, m.Install(t.Context(), newest.Name, old))
 	assert.Empty(t, waitDone(t, m).Error)
 	updated := filepath.Join(m.runnersDir, "GE-Proton9-1")
-	require.Eventually(t, func() bool { return len(replaced) == 2 }, 5*time.Second, 5*time.Millisecond)
-	assert.Equal(t, []string{old, updated}, replaced)
+	select {
+	case got := <-replaced:
+		assert.Equal(t, []string{old, updated}, got)
+	case <-time.After(5 * time.Second):
+		t.Fatal("the old build was not replaced")
+	}
 	_, err = m.Newest(t.Context(), updated)
 	assert.ErrorContains(t, err, "is the newest")
 
