@@ -10,6 +10,7 @@ Item {
     property real shift: 0
     readonly property string hero: game?.art?.hero ?? ""
     readonly property string picture: hero || game?.art?.grid || game?.art?.icon || game?.icon || ""
+    readonly property string wanted: Paths.fileUrl(picture).toString()
     property Item front: null
     // The first picture is just there; only a change of picture is animated.
     property bool settled: false
@@ -20,9 +21,11 @@ Item {
     }
 
     function load() {
+        if (front && front.source.toString() === wanted)
+            return;
         const next = front === first ? second : first;
         next.blurred = !hero;
-        next.source = Paths.fileUrl(picture);
+        next.source = wanted;
         if (!picture)
             front = null;
         else if (next.status === Image.Ready)
@@ -69,8 +72,12 @@ Item {
             autoPaddingEnabled: false
         }
         onStatusChanged: {
-            if (status === Image.Ready && !shown && source.toString() === Paths.fileUrl(root.picture))
+            if (shown || source.toString() !== root.wanted)
+                return;
+            if (status === Image.Ready)
                 root.front = layer;
+            else if (status === Image.Error)
+                root.front = null;
         }
 
         Behavior on opacity {
@@ -79,7 +86,8 @@ Item {
                 duration: 450
                 easing.type: Easing.OutCubic
                 onRunningChanged: {
-                    if (!running && !layer.shown)
+                    // It may be loading the next picture already.
+                    if (!running && !layer.shown && layer.source.toString() !== root.wanted)
                         layer.source = "";
                 }
             }

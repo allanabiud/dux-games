@@ -21,6 +21,10 @@
 - Downloads can be paused, continued and cancelled, from the Runners page or the library.
 - Game logs are off until turned on in the settings, and then kept for the last 10 runs of each game.
 
+### Fixes
+
+- The carousel could keep showing the artwork of another game after moving through it quickly.
+
 ## v0.1.0 (2026-12-21)
 
 First version.
