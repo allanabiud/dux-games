@@ -7,6 +7,7 @@ First version.
 ### New Features
 
 - Library of Linux native games with playtime, last played, sorting, search and hidden games.
+- Running games are picked up again when the app restarts.
 - Import a folder of games, or add and edit them by hand.
 - Cover, banner, icon and carousel views, and a page for each game.
 - Artwork from SteamGridDB.

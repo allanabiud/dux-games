@@ -81,7 +81,7 @@ func Start(ctx context.Context, appID, version string) (*Backend, error) {
 		awake:   awake.New("Dux Games"),
 		quit:    func() { _ = syscall.Kill(os.Getpid(), syscall.SIGTERM) },
 	}
-	b.runner = runner.New(filepath.Join(stateDir, "logs"), b.played)
+	b.runner = runner.New(stateDir, b.played)
 	b.art = newArtwork(filepath.Join(configDir, "steamgriddb-key"), lib, b.publishGames, b.publishArt)
 	b.server = ipc.NewServer(ipc.Config{
 		AppName:                appID,
@@ -100,6 +100,8 @@ func Start(ctx context.Context, appID, version string) (*Backend, error) {
 	if err != nil {
 		log.Warnf("gamepads are not available: %v", err)
 	}
+	b.runner.Resume()
+	go b.keepAwake()
 	go func() { b.done <- b.server.Serve(ctx) }()
 	go b.recordPlaytime(ctx)
 	if cacheDir, err := app.CacheDir(); err == nil {

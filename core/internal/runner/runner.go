@@ -31,6 +31,7 @@ const (
 
 type session struct {
 	pid     int
+	ticks   string
 	started time.Time
 	credit  time.Time
 	stop    chan struct{}
@@ -38,7 +39,8 @@ type session struct {
 }
 
 type Runner struct {
-	logDir string
+	logDir    string
+	stateFile string
 	// played gets the seconds since the last report; ended is true when the game is gone.
 	played func(id string, seconds int64, ended bool)
 
@@ -46,8 +48,13 @@ type Runner struct {
 	sessions map[string]*session
 }
 
-func New(logDir string, played func(id string, seconds int64, ended bool)) *Runner {
-	return &Runner{logDir: logDir, played: played, sessions: map[string]*session{}}
+func New(stateDir string, played func(id string, seconds int64, ended bool)) *Runner {
+	return &Runner{
+		logDir:    filepath.Join(stateDir, "logs"),
+		stateFile: filepath.Join(stateDir, "running.json"),
+		played:    played,
+		sessions:  map[string]*session{},
+	}
 }
 
 func (r *Runner) Launch(g library.Game) error {
@@ -88,8 +95,9 @@ func (r *Runner) Launch(g library.Game) error {
 		return fmt.Errorf("cannot start %s: %w", g.Name, err)
 	}
 	now := time.Now()
-	s := &session{pid: cmd.Process.Pid, started: now, credit: now, stop: make(chan struct{})}
+	s := &session{pid: cmd.Process.Pid, ticks: startTicks(cmd.Process.Pid), started: now, credit: now, stop: make(chan struct{})}
 	r.sessions[g.ID] = s
+	r.save()
 	go r.follow(g.ID, s, cmd)
 	return nil
 }
@@ -116,10 +124,12 @@ func environment(extra map[string]string) []string {
 	return env
 }
 
-// follow outlives the process it started: launch scripts often leave the game behind in the same group.
+// follow outlives the process it started, which is nil for a resumed game: launch scripts often leave the game behind in the same group.
 func (r *Runner) follow(id string, s *session, cmd *exec.Cmd) {
-	if err := cmd.Wait(); err != nil {
-		log.Infof("game %s: %v", id, err)
+	if cmd != nil {
+		if err := cmd.Wait(); err != nil {
+			log.Infof("game %s: %v", id, err)
+		}
 	}
 	poll, stop := quietPoll, s.stop
 	for groupAlive(s.pid) {
@@ -132,6 +142,7 @@ func (r *Runner) follow(id string, s *session, cmd *exec.Cmd) {
 	r.mu.Lock()
 	delete(r.sessions, id)
 	seconds := s.take()
+	r.save()
 	r.mu.Unlock()
 	r.played(id, seconds, true)
 }
@@ -181,6 +192,9 @@ func (r *Runner) Flush() {
 	pending := map[string]int64{}
 	for id, s := range r.sessions {
 		pending[id] = s.take()
+	}
+	if len(pending) > 0 {
+		r.save()
 	}
 	r.mu.Unlock()
 	for id, seconds := range pending {

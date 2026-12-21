@@ -18,7 +18,7 @@ func setup(t *testing.T, body string, mode os.FileMode) (*Runner, library.Game, 
 	exe := filepath.Join(dir, "game")
 	require.NoError(t, os.WriteFile(exe, []byte(body), mode))
 	ended := make(chan string, 1)
-	r := New(filepath.Join(dir, "logs"), func(id string, _ int64, done bool) {
+	r := New(dir, func(id string, _ int64, done bool) {
 		if done {
 			ended <- id
 		}
