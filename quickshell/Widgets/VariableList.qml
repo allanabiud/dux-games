@@ -16,6 +16,7 @@ Column {
         }
         return true;
     }
+    property string emptyText: ""
     property int revision: 0
 
     function faulty(row) {
@@ -128,10 +129,11 @@ Column {
         }
     }
 
-    DButton {
-        variant: "text"
-        iconName: "add"
-        text: I18n.tr("Add variable")
-        onClicked: root.add()
+    StyledText {
+        width: parent.width
+        visible: rows.count === 0
+        text: root.emptyText
+        color: Theme.surfaceVariantText
+        wrapMode: Text.Wrap
     }
 }

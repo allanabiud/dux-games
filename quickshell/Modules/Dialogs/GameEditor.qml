@@ -12,8 +12,8 @@ OverlayDialog {
     property string failure: ""
     readonly property bool isNew: !game.id
     readonly property bool windows: Games.isWindows(game)
-    readonly property string automatic: "automatic"
-    property string runner: automatic
+    // Set while the game comes from an installer that just ran.
+    property bool installed: false
     readonly property bool complete: nameField.text.trim() !== "" && execField.text.trim() !== ""
 
     property string tab: "game"
@@ -137,6 +137,21 @@ OverlayDialog {
         tab = tabs[(tabIndex + delta + tabs.length) % tabs.length].key;
     }
 
+    function addInstalled(install, choice) {
+        load({
+            "platform": install.platform,
+            "icon": choice?.icon ?? "",
+            "name": install.name,
+            "exec": choice?.exec ?? "",
+            "args": choice?.args ?? "",
+            "dir": choice?.dir ?? install.dir,
+            "runner": install.runner,
+            "prefix": install.prefix
+        });
+        installed = true;
+        nameField.forceActiveFocus();
+    }
+
     function create(platform) {
         load({
             "platform": platform
@@ -151,13 +166,15 @@ OverlayDialog {
 
     function load(next) {
         game = next;
+        installed = false;
         failure = "";
         nameField.text = next.name || "";
         execField.text = next.exec || "";
         argsField.text = next.args || "";
         dirField.text = next.dir || "";
         prefixField.text = next.prefix || "";
-        runner = next.runner || automatic;
+        runnerRow.runner = next.runner || "";
+        dlls.load(next.dlls || {});
         if (windows)
             Runners.refresh();
         variables.load(next.env || {});
@@ -187,6 +204,11 @@ OverlayDialog {
             failure = I18n.tr("Variable names use letters, digits and underscores, and don't start with a digit.");
             return;
         }
+        if (!dlls.valid) {
+            tab = "windows";
+            failure = I18n.tr("DLL names use letters, digits, dots, dashes and underscores.");
+            return;
+        }
         const art = collectArt();
         Backend.call("games.save", {
             "game": {
@@ -198,9 +220,12 @@ OverlayDialog {
                 "hidden": game.hidden === true,
                 "env": variables.collect(),
                 "platform": game.platform || "",
-                "runner": runner === automatic ? "" : runner,
-                "prefix": prefixField.text.trim()
+                "icon": game.icon || "",
+                "runner": runnerRow.runner,
+                "prefix": prefixField.text.trim(),
+                "dlls": dlls.collect()
             },
+            "installed": installed,
             "art": art,
             "sgdbId": matched || suggestedFor === gameName && isNew ? sgdbId : 0
         }, result => {
@@ -220,7 +245,7 @@ OverlayDialog {
         property string key: ""
 
         width: parent.width
-        spacing: Theme.spacingM
+        spacing: Theme.spacingXL
         visible: root.tab === key
     }
 
@@ -284,81 +309,89 @@ OverlayDialog {
                 id: gamePane
                 key: "game"
 
-                DTextField {
-                    id: nameField
-                    width: parent.width
-                    outlined: true
-                    labelText: I18n.tr("Name")
-                    onTextChanged: {
-                        if (root.isNew && !root.matched)
-                            typing.restart();
+                DialogSection {
+                    title: I18n.tr("Details")
+
+                    DTextField {
+                        id: nameField
+                        width: parent.width
+                        outlined: true
+                        labelText: I18n.tr("Name")
+                        onTextChanged: {
+                            if (root.isNew && !root.matched)
+                                typing.restart();
+                        }
+                        onAccepted: root.submit()
                     }
-                    onAccepted: root.submit()
+
+                    PathField {
+                        id: execField
+                        width: parent.width
+                        label: root.windows ? I18n.tr("Windows executable") : I18n.tr("Executable, AppImage or start script")
+                        dialogTitle: I18n.tr("Choose the file that starts the game")
+                        startDir: root.game.dir || (SettingsData.gamesFolders[0] ?? "")
+                        onAccepted: root.submit()
+                        onPicked: path => {
+                            dirField.text = path.slice(0, path.lastIndexOf("/")) || "/";
+                            if (nameField.text.trim() === "")
+                                nameField.text = root.nameFrom(path);
+                        }
+                    }
                 }
 
-                PathField {
-                    id: execField
-                    width: parent.width
-                    label: root.windows ? I18n.tr("Windows executable") : I18n.tr("Executable, AppImage or start script")
-                    dialogTitle: I18n.tr("Choose the file that starts the game")
-                    startDir: root.game.dir || (SettingsData.gamesFolders[0] ?? "")
-                    onAccepted: root.submit()
-                    onPicked: path => {
-                        dirField.text = path.slice(0, path.lastIndexOf("/")) || "/";
-                        if (nameField.text.trim() === "")
-                            nameField.text = root.nameFrom(path);
-                    }
-                }
+                DialogSection {
+                    title: I18n.tr("Artwork")
 
-                Item {
-                    id: art
+                    Item {
+                        id: art
 
-                    readonly property real gap: Theme.spacingS
-                    readonly property real side: width - cover.width - gap
+                        readonly property real gap: Theme.spacingS
+                        readonly property real side: width - cover.width - gap
 
-                    width: parent.width
-                    height: cover.height
+                        width: parent.width
+                        height: cover.height
 
-                    ArtworkTile {
-                        id: cover
-                        width: Math.round(parent.width * 0.24)
-                        height: Math.round(width * 1.5)
-                        editor: root
-                        kind: "grid"
-                        label: I18n.tr("Cover")
-                    }
+                        ArtworkTile {
+                            id: cover
+                            width: Math.round(parent.width * 0.24)
+                            height: Math.round(width * 1.5)
+                            editor: root
+                            kind: "grid"
+                            label: I18n.tr("Cover")
+                        }
 
-                    ArtworkTile {
-                        id: banner
-                        anchors.right: parent.right
-                        width: art.side
-                        height: parent.height - icon.height - art.gap
-                        editor: root
-                        kind: "hero"
-                        label: I18n.tr("Banner")
-                    }
+                        ArtworkTile {
+                            id: banner
+                            anchors.right: parent.right
+                            width: art.side
+                            height: parent.height - icon.height - art.gap
+                            editor: root
+                            kind: "hero"
+                            label: I18n.tr("Banner")
+                        }
 
-                    ArtworkTile {
-                        anchors.left: banner.left
-                        anchors.bottom: parent.bottom
-                        width: art.side - icon.width - art.gap
-                        height: icon.height
-                        editor: root
-                        kind: "logo"
-                        label: I18n.tr("Logo")
-                        crop: false
-                    }
+                        ArtworkTile {
+                            anchors.left: banner.left
+                            anchors.bottom: parent.bottom
+                            width: art.side - icon.width - art.gap
+                            height: icon.height
+                            editor: root
+                            kind: "logo"
+                            label: I18n.tr("Logo")
+                            crop: false
+                        }
 
-                    ArtworkTile {
-                        id: icon
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        width: Math.round(parent.height / 3)
-                        height: width
-                        editor: root
-                        kind: "icon"
-                        label: I18n.tr("Icon")
-                        crop: false
+                        ArtworkTile {
+                            id: icon
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            width: Math.round(parent.height / 3)
+                            height: width
+                            editor: root
+                            kind: "icon"
+                            label: I18n.tr("Icon")
+                            crop: false
+                        }
                     }
                 }
             }
@@ -366,57 +399,90 @@ OverlayDialog {
             Pane {
                 key: "windows"
 
-                SettingsGroup {
-                    SettingsDropdownRow {
-                        text: I18n.tr("Runs with")
-                        description: Runners.loaded && Runners.runners.length === 0 ? I18n.tr("Get a runner in the settings first") : ""
-                        dropdownWidth: 260
-                        optionValues: [root.automatic, ...Runners.runners.map(runner => runner.id), ...(root.runner === root.automatic || Runners.runners.some(runner => runner.id === root.runner) ? [] : [root.runner])]
-                        options: optionValues.map(id => id !== root.automatic ? Runners.label(id) : Runners.standard ? I18n.tr("Default (%1)").arg(Runners.label(Runners.standard)) : I18n.tr("Default"))
-                        currentValue: root.runner
-                        onValueChanged: id => root.runner = id
+                DialogSection {
+                    title: I18n.tr("Runner")
+
+                    SettingsGroup {
+                        RunnerRow {
+                            id: runnerRow
+                        }
+                    }
+
+                    PathField {
+                        id: prefixField
+                        width: parent.width
+                        folder: true
+                        label: I18n.tr("Windows prefix")
+                        placeholder: I18n.tr("A new one for this game")
+                        dialogTitle: I18n.tr("Choose the prefix folder")
+                        onAccepted: root.submit()
                     }
                 }
 
-                PathField {
-                    id: prefixField
-                    width: parent.width
-                    folder: true
-                    label: I18n.tr("Windows prefix")
-                    placeholder: I18n.tr("A new one for this game")
-                    dialogTitle: I18n.tr("Choose the prefix folder")
-                    onAccepted: root.submit()
+                DialogSection {
+                    title: I18n.tr("DLL overrides")
+                    headerActions: DButton {
+                        variant: "text"
+                        iconName: "add"
+                        text: I18n.tr("Add")
+                        onClicked: dlls.add()
+                    }
+
+                    SettingsGroup {
+                        DllList {
+                            id: dlls
+                            width: parent.width
+                            emptyText: I18n.tr("None. Some mods and patches ask for these, such as winhttp.")
+                        }
+                    }
                 }
             }
 
             Pane {
                 key: "launch"
 
-                DTextField {
-                    id: argsField
-                    width: parent.width
-                    outlined: true
-                    labelText: I18n.tr("Arguments")
-                    onAccepted: root.submit()
-                }
+                DialogSection {
+                    title: I18n.tr("Launch options")
 
-                PathField {
-                    id: dirField
-                    width: parent.width
-                    folder: true
-                    label: I18n.tr("Working folder")
-                    placeholder: I18n.tr("The executable's own folder")
-                    dialogTitle: I18n.tr("Choose the working folder")
-                    onAccepted: root.submit()
+                    DTextField {
+                        id: argsField
+                        width: parent.width
+                        outlined: true
+                        labelText: I18n.tr("Arguments")
+                        onAccepted: root.submit()
+                    }
+
+                    PathField {
+                        id: dirField
+                        width: parent.width
+                        folder: true
+                        label: I18n.tr("Working folder")
+                        placeholder: I18n.tr("The executable's own folder")
+                        dialogTitle: I18n.tr("Choose the working folder")
+                        onAccepted: root.submit()
+                    }
                 }
             }
 
             Pane {
                 key: "environment"
 
-                VariableList {
-                    id: variables
-                    width: parent.width
+                DialogSection {
+                    title: I18n.tr("Environment variables")
+                    headerActions: DButton {
+                        variant: "text"
+                        iconName: "add"
+                        text: I18n.tr("Add")
+                        onClicked: variables.add()
+                    }
+
+                    SettingsGroup {
+                        VariableList {
+                            id: variables
+                            width: parent.width
+                            emptyText: I18n.tr("None. The game gets these when it starts.")
+                        }
+                    }
                 }
             }
         }
