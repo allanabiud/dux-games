@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### New Features
+
+- Windows games through Wine, or Proton when umu-launcher is installed. Each game gets its own prefix.
+- Windows games are marked in the library, which can show only Linux or only Windows games.
+
 ## v0.1.0 (2026-12-21)
 
 First version.

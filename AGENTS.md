@@ -14,6 +14,7 @@ Go backend and CLI. `dgames run` serves a unix socket and starts the UI as `dgam
 - internal/backend/ - socket handlers (`routes()` lists them all), artwork, file dialogs. State goes to the UI over topics, and `replayState` sends it to a UI that subscribes later.
 - internal/library/ - the stored games, `library.json`
 - internal/scan/ - finds games in a folder and what starts them
+- internal/compat/ - finds Wine and Proton builds, and prepares a Windows game for the runner
 - internal/runner/ - starts, follows and stops games. Each game is started by a small `dgames follow-game` process that outlives the app and records when the game ended.
 - internal/awake/ - keeps the screen awake while a game runs
 - internal/gamepad/ - reads evdev devices
@@ -41,7 +42,7 @@ Packages for Arch, Fedora, Debian and Ubuntu. `stage.sh` puts together what they
 - Keep it simple. Do not overcomplicate things.
 - Resource usage matters. This runs beside games. Audit any change for idle CPU, timers, extra processes and retained memory. The window lets go of its artwork while a game runs or ends its whole process, and nothing should poll while idle. Menus and dialogs of the main window go in an `OnDemand`, which builds them when `get()` first asks for them.
 - `core` and `quickshell` share the socket protocol. Changing one means checking the other.
-- Never modify, move or delete a game's own files. The only exception is setting the executable bit, after the user agreed.
+- Never modify, move or delete a game's own files. The only exceptions are setting the executable bit and deleting a prefix made for one game, each after the user agreed.
 - Everything has to work with mouse, keyboard and gamepad. See below.
 - QML uses Theme tokens instead of hardcoded colors, spacing or other constants.
 - Use the D* widgets in DCommon/ instead of raw ListView/Flickable/ScrollView. Do not edit DCommon/ here, it belongs to dux-qml-common.

@@ -30,6 +30,9 @@ Browse and play with Xbox, PlayStation and Nintendo controllers.
 **System tray**
 Close to the tray while you play, and stop or start games from there.
 
+**Windows games**
+Played through Wine, or Proton with [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher). Each game gets its own prefix.
+
 **Launch options**
 Arguments, working folder and environment variables for each game.
 
@@ -45,7 +48,7 @@ Arguments, working folder and environment variables for each game.
 
 ## Planned
 
-- [ ] Windows games through Proton and Wine
+- [ ] Download Proton builds, and run Windows installers
 - [ ] Gamescope, MangoHud and GameMode options for each game
 - [ ] On-screen keyboard for gamepads
 - [ ] Import from Steam, Heroic and Lutris
@@ -120,7 +123,7 @@ Typing and picking files need a keyboard or mouse.
 
 | Path | Content |
 | --- | --- |
-| `~/.local/share/dgames` | `library.json` and the artwork |
+| `~/.local/share/dgames` | `library.json`, the artwork and the prefixes of Windows games |
 | `~/.config/dgames` | Settings and the SteamGridDB key |
 | `~/.local/state/dgames/logs` | Game logs |
 | `~/.cache/dgames` | Thumbnails |
