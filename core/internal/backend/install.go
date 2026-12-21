@@ -435,7 +435,10 @@ func (b *Backend) handleTool(_ context.Context, w *ipc.ConnWriter, req ipc.Reque
 		}
 		game.Dir = filepath.Dir(path)
 	}
-	settingUp, err := b.runTool(game, program)
+	settingUp, _, err := b.runTool(game, "", func(through *compat.Launch) error {
+		through.Command = append(slices.Clone(through.Command), program...)
+		return nil
+	})
 	respond(w, req, map[string]any{"settingUp": settingUp}, err)
 }
 
@@ -453,25 +456,30 @@ func toolProgram(path string) ([]string, error) {
 	return install.Program(path), nil
 }
 
-func (b *Backend) runTool(game library.Game, program []string) (settingUp bool, err error) {
+// runTool leaves it to complete what is called through the runner. The output goes to the game's logs, or to spare
+// when these are off.
+func (b *Backend) runTool(game library.Game, spare string, complete func(*compat.Launch) error) (settingUp bool, output string, err error) {
 	if game.Platform != library.Windows {
-		return false, errors.New("this is not a Windows game")
+		return false, "", errors.New("this is not a Windows game")
 	}
 	if _, running := b.runner.Running()[game.ID]; running {
-		return false, errGameRunning
+		return false, "", errGameRunning
 	}
 	through, err := b.compat.Prepare(b.ctx, game)
 	if err != nil {
-		return false, err
+		return false, "", err
+	}
+	if err := complete(&through); err != nil {
+		return false, "", err
 	}
 	game.Env = through.Env
-	err = b.runner.Run(toolKey(game.ID), game, append(slices.Clone(through.Command), program...))
+	output, err = b.runner.RunWithOutput(toolKey(game.ID), game, through.Command, spare)
 	if errors.Is(err, runner.ErrRunning) {
-		return false, errToolRunning
+		return false, "", errToolRunning
 	}
 	if err == nil {
 		go b.keepAwake()
 		b.publishGames()
 	}
-	return through.New, err
+	return through.New, output, err
 }

@@ -244,7 +244,9 @@ func makeExecutable(path string) error {
 }
 
 func (b *Backend) handleStop(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
-	err := b.runner.Stop(params.StringOpt(req.Params, "id", ""), params.BoolOpt(req.Params, "force", false))
+	id := params.StringOpt(req.Params, "id", "")
+	b.additionStopped(id)
+	err := b.runner.Stop(id, params.BoolOpt(req.Params, "force", false))
 	respond(w, req, nil, err)
 }
 

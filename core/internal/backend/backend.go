@@ -24,14 +24,15 @@ import (
 const (
 	APIVersion = 1
 
-	topicUI        = "ui"
-	topicGames     = "games"
-	topicArt       = "art"
-	topicPads      = "gamepads"
-	topicPress     = "gamepad"
-	topicRunners   = "runners"
-	topicDownloads = "downloads"
-	topicInstall   = "install"
+	topicUI         = "ui"
+	topicGames      = "games"
+	topicArt        = "art"
+	topicPads       = "gamepads"
+	topicPress      = "gamepad"
+	topicRunners    = "runners"
+	topicDownloads  = "downloads"
+	topicInstall    = "install"
+	topicComponents = "components"
 
 	playtimeInterval = time.Minute
 
@@ -59,6 +60,9 @@ type Backend struct {
 
 	// trayOrder does the same for the tray.
 	trayOrder sync.Mutex
+
+	adding   adding
+	stateDir string
 
 	mu     sync.Mutex
 	window window
@@ -107,13 +111,14 @@ func Start(ctx context.Context, appID, version string) (*Backend, error) {
 	b.compat.Clean()
 	lib.PrefixDir = func() string { return readSettings(settings).PrefixesDir }
 	b.setup = newSetup(filepath.Join(stateDir, "install.json"), filepath.Join(cacheDir, "license.txt"))
+	b.stateDir = stateDir
 	b.runner = runner.New(stateDir, b.played)
 	b.runner.SaveLogs = func() bool { return readSettings(settings).SaveLogs }
 	b.art = newArtwork(filepath.Join(configDir, "steamgriddb-key"), lib, b.publishGames, b.publishArt)
 	b.server = ipc.NewServer(ipc.Config{
 		AppName:                appID,
 		APIVersion:             APIVersion,
-		Capabilities:           []string{"subscribe", topicUI, topicGames, topicArt, topicPads, topicPress, topicRunners, topicDownloads, topicInstall, colorscheme.Topic},
+		Capabilities:           []string{"subscribe", topicUI, topicGames, topicArt, topicPads, topicPress, topicRunners, topicDownloads, topicInstall, topicComponents, colorscheme.Topic},
 		DefaultSubscribeTopics: []string{topicUI},
 		Bus:                    b.bus,
 		OnSubscribe:            b.replayState,
@@ -171,6 +176,9 @@ func (b *Backend) replayState(topics []string, _ *ipc.Subscriber) {
 	if slices.Contains(topics, topicInstall) {
 		b.publishSetup()
 	}
+	if slices.Contains(topics, topicComponents) {
+		b.publishAddition()
+	}
 	if slices.Contains(topics, topicRunners) {
 		b.publishRunners()
 	}
@@ -195,6 +203,8 @@ func (b *Backend) routes() *ipc.Mux {
 	mux.Handle("games.remove", b.handleRemove)
 	mux.Handle("games.launch", b.handleLaunch)
 	mux.Handle("games.stop", b.handleStop)
+	mux.Handle("games.components", b.handleComponents)
+	mux.Handle("games.addComponents", b.handleAddComponents)
 	mux.Handle("games.fixes", b.handleFixes)
 	mux.Handle("games.launchTools", b.handleLaunchTools)
 	mux.Handle("games.tool", b.handleTool)
