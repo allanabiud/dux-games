@@ -33,6 +33,9 @@ Close to the tray while you play, and stop or start games from there.
 **Windows games**
 Played through Wine or Proton, with each game in its own prefix. GE-Proton and UMU-Proton builds are downloaded from the settings and started by [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher), which needs Python.
 
+**Game installers**
+Runs Windows and Linux installers and adds the game they leave behind. Windows games can get patches, DLL overrides and Wine's own settings later.
+
 **Launch options**
 Arguments, working folder and environment variables for each game.
 
@@ -48,7 +51,6 @@ Arguments, working folder and environment variables for each game.
 
 ## Planned
 
-- [ ] Windows installers
 - [ ] Gamescope, MangoHud and GameMode options for each game
 - [ ] On-screen keyboard for gamepads
 - [ ] Import from Steam, Heroic and Lutris

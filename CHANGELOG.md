@@ -5,6 +5,11 @@
 ### New Features
 
 - Windows games through Wine or Proton. Each game gets its own prefix.
+- Game installers: Add > Game installer runs a Windows or Linux installer, finds the game afterwards and adds it. Windows ones get a new prefix, and GOG's Linux ones are unpacked without their own setup.
+- Leaves fullscreen while an installer or Windows tool is open, and returns to it after.
+- Windows tools in a game's menu: run a patch or other file in its prefix, open Wine's settings or the prefix folder.
+- DLL overrides for each Windows game, for mods and patches that need them.
+- Default locations for installed games, prefixes and Proton builds.
 - Runners page in the settings to download and remove GE-Proton and UMU-Proton builds, and choose the default.
 - Windows games are marked in the library, which can show only Linux or only Windows games.
 - Wider dialog for adding and editing games, with tabs. The cover, banner, logo and icon show up once the name is entered, and can be changed before the game is added.
