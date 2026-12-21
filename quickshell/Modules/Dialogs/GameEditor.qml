@@ -15,6 +15,7 @@ OverlayDialog {
     readonly property string launcher: game.launcher || ""
     readonly property bool windows: Games.isWindows(game) && launcher === ""
     property bool useFixes: true
+    property bool useDXVK: true
     // What Proton knows the game as, null until the answer is there.
     property var known: null
     readonly property string fixesFor: opened && tab === "windows" ? JSON.stringify([gameName, execField.text.trim(), runnerRow.runner]) : ""
@@ -221,6 +222,7 @@ OverlayDialog {
         runnerRow.runner = next.runner || "";
         dlls.load(next.dlls || {});
         useFixes = next.noFixes !== true;
+        useDXVK = next.noDxvk !== true;
         known = null;
         wrapperField.text = next.wrapper || "";
         gamescopeField.text = next.gamescope || "";
@@ -280,6 +282,7 @@ OverlayDialog {
                 "prefix": prefixField.text.trim(),
                 "dlls": dlls.collect(),
                 "noFixes": !useFixes,
+                "noDxvk": !useDXVK,
                 "wrapper": wrapperField.text.trim(),
                 "tools": tools,
                 "gamescope": gamescopeField.text.trim()
@@ -463,6 +466,20 @@ OverlayDialog {
                             checked: root.useFixes
                             enabled: root.known?.proton === true
                             onToggled: on => root.useFixes = on
+                        }
+
+                        SettingsToggleRow {
+                            text: I18n.tr("DXVK")
+                            description: {
+                                if (!root.known)
+                                    return "";
+                                if (root.known.proton)
+                                    return I18n.tr("Part of Proton");
+                                return root.known.vulkan ? I18n.tr("Direct3D through Vulkan") : I18n.tr("Needs Vulkan");
+                            }
+                            checked: root.useDXVK && root.known?.vulkan !== false
+                            enabled: root.known?.vulkan === true && root.known?.proton === false
+                            onToggled: on => root.useDXVK = on
                         }
                     }
 

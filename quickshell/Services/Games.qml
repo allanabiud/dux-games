@@ -93,6 +93,7 @@ Singleton {
     }
 
     signal removeAsked(var game)
+    signal runnersAsked
 
     function launch(game, makeExecutable) {
         if (find(game.id)?.gone) {
@@ -108,6 +109,12 @@ Singleton {
             "id": game.id,
             "makeExecutable": makeExecutable === true
         }, result => {
+            if (result.missing32)
+                ToastService.show(I18n.tr("%1 is a 32-bit game, and the 32-bit graphics drivers are missing").arg(game.name), {
+                    "duration": 8000,
+                    "actionLabel": I18n.tr("Settings"),
+                    "action": () => root.runnersAsked()
+                });
             if (!result.needsExecutable) {
                 focusUntil = Date.now() + 120000;
                 if (result.settingUp)

@@ -16,7 +16,22 @@ Singleton {
     property string automatic: ""
     property string chosen: ""
     property bool vulkan: true
+    // Whether 32-bit games can draw, and what to install for that.
+    property var graphics: ({
+            "openGL32": true,
+            "vulkan32": true,
+            "packages": ""
+        })
     property bool loaded: false
+    property var umu: ({
+            "from": "system",
+            "python": true
+        })
+    property var dxvk: ({
+            "usable": false,
+            "downloaded": false,
+            "progress": -1
+        })
     property var builds: []
     property bool loadingBuilds: false
     property string buildsFailure: ""
@@ -27,6 +42,9 @@ Singleton {
         automatic = state.automatic;
         chosen = state.chosen;
         vulkan = state.vulkan;
+        graphics = state.graphics ?? graphics;
+        dxvk = state.dxvk ?? dxvk;
+        umu = state.umu ?? umu;
         loaded = true;
     }
 
@@ -49,6 +67,14 @@ Singleton {
             if (!result.error)
                 root.builds = result.builds;
         });
+    }
+
+    function getDXVK() {
+        Games.call("runners.getDXVK", {}, () => ToastService.info(I18n.tr("DXVK is ready")));
+    }
+
+    function removeDXVK() {
+        Games.call("runners.removeDXVK", {});
     }
 
     function label(id) {
