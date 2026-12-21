@@ -28,6 +28,11 @@ FocusScope {
             "label": I18n.tr("Last played"),
             "value": Games.lastPlayed(game)
         },
+        {
+            "label": I18n.tr("Platform"),
+            "value": windows ? I18n.tr("Windows") : I18n.tr("Linux"),
+            "logo": true
+        },
         ...(windows ? [
             {
                 "label": I18n.tr("Runs with"),
@@ -158,12 +163,22 @@ FocusScope {
                             color: Theme.surfaceTextMedium
                         }
 
-                        StyledText {
-                            width: Math.min(implicitWidth, body.width)
-                            text: info.modelData.value
-                            font.pixelSize: Theme.fontSizeLarge
-                            elide: Text.ElideMiddle
-                            wrapMode: Text.NoWrap
+                        Row {
+                            spacing: Theme.spacingS
+
+                            PlatformLogo {
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: info.modelData.logo === true
+                                game: root.game
+                            }
+
+                            StyledText {
+                                width: Math.min(implicitWidth, body.width)
+                                text: info.modelData.value
+                                font.pixelSize: Theme.fontSizeLarge
+                                elide: Text.ElideMiddle
+                                wrapMode: Text.NoWrap
+                            }
                         }
                     }
                 }

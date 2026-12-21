@@ -21,6 +21,9 @@ OverlayDialog {
     // Answers that arrive after the user moved on are dropped.
     property int request: 0
     readonly property var game: Games.find(gameId)
+    // The editor this was opened from, which keeps what is picked until the game is saved.
+    property var draft: null
+    readonly property string chosen: draft?.artOf(kind)?.url ?? ""
     readonly property var kinds: ["grid", "hero", "logo", "icon"]
     readonly property var ratios: ({
             "grid": 1.5,
@@ -32,12 +35,22 @@ OverlayDialog {
     signal settingsRequested
 
     function show(target) {
-        gameId = target.id;
-        sgdbId = target.sgdbId || 0;
+        draft = null;
+        start(target.id, target.name, target.sgdbId || 0);
+    }
+
+    function showFor(editor) {
+        draft = editor;
+        start(editor.game.id || "", editor.gameName, editor.sgdbId);
+    }
+
+    function start(id, name, match) {
+        gameId = id;
+        sgdbId = match;
         matches = [];
         images = [];
         kind = "grid";
-        searchField.text = target.name;
+        searchField.text = name;
         open();
         search();
     }
@@ -84,6 +97,10 @@ OverlayDialog {
     }
 
     function apply(image) {
+        if (draft) {
+            draft.pick(kind, image, sgdbId);
+            return;
+        }
         applying = image.url;
         Games.call("art.apply", {
             "id": gameId,
@@ -98,8 +115,10 @@ OverlayDialog {
         return year ? `${match.name} (${year})` : match.name;
     }
 
-    title: I18n.tr("Artwork for %1").arg(game?.name ?? "")
+    title: draft && !draft.gameName ? I18n.tr("Artwork") : I18n.tr("Artwork for %1").arg(draft?.gameName ?? game?.name ?? "")
+    showCancel: !draft
     cancelText: I18n.tr("Close")
+    onClosed: draft?.returnFromArtwork()
     maximumWidth: 760
 
     Connections {
@@ -129,6 +148,7 @@ OverlayDialog {
             if (!picked)
                 return;
             root.sgdbId = picked.id;
+            root.draft?.useMatch(picked.id);
             root.loadImages();
         }
     }
@@ -214,6 +234,24 @@ OverlayDialog {
                         visible: root.applying === option.modelData.url
                         contained: true
                     }
+
+                    Rectangle {
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: Theme.spacingXS
+                        width: Theme.iconSize
+                        height: width
+                        radius: Theme.fullRadius(width, height)
+                        color: Theme.primary
+                        visible: root.chosen === option.modelData.url
+
+                        DIcon {
+                            anchors.centerIn: parent
+                            name: "check"
+                            size: Theme.iconSizeSmall
+                            color: Theme.onPrimary
+                        }
+                    }
                 }
 
                 Rectangle {
@@ -246,12 +284,26 @@ OverlayDialog {
     actions: [
         DButton {
             variant: "text"
-            visible: !!root.game?.art?.[root.kind]
-            text: I18n.tr("Remove current")
-            onClicked: Games.call("art.clear", {
-                "id": root.gameId,
-                "kind": root.kind
-            })
+            visible: root.draft ? root.draft.hasArt(root.kind) : !!root.game?.art?.[root.kind]
+            text: root.draft ? I18n.tr("Use none") : I18n.tr("Remove current")
+            onClicked: {
+                if (root.draft) {
+                    root.draft.pick(root.kind, {
+                        "url": "",
+                        "thumb": ""
+                    }, root.draft.sgdbId);
+                    return;
+                }
+                Games.call("art.clear", {
+                    "id": root.gameId,
+                    "kind": root.kind
+                });
+            }
+        },
+        DButton {
+            visible: root.draft !== null
+            text: I18n.tr("Done")
+            onClicked: root.close()
         }
     ]
 }

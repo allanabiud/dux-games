@@ -23,7 +23,7 @@ FloatingWindow {
     property bool settingsOpen: false
     property int settingsPage: 0
     readonly property int artworkSettings: 1
-    readonly property var dialogs: [editor.item, importer.item, artwork.item, removal.item, library.toolbar.downloadsPopup, settings.item?.page?.dialog].filter(dialog => !!dialog)
+    readonly property var dialogs: [artwork.item, editor.item, importer.item, removal.item, library.toolbar.downloadsPopup, settings.item?.page?.dialog].filter(dialog => !!dialog)
     readonly property var game: gameId ? Games.find(gameId) : null
     readonly property bool onLibrary: !settingsOpen && !game
     // The game page stays until it has shrunk back into the library.
@@ -340,7 +340,7 @@ FloatingWindow {
             id: editor
 
             sourceComponent: GameEditor {
-                onArtworkRequested: game => Artwork.hasKey ? artwork.get().show(game) : window.openSettings(window.artworkSettings)
+                onArtworkRequested: artwork.get().showFor(this)
             }
         }
 

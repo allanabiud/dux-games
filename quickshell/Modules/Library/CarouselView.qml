@@ -86,9 +86,10 @@ FocusScope {
                 Keys.onUpPressed: root.searchRequested()
             }
 
-            WindowsLogo {
+            PlatformLogo {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: Games.isWindows(root.game)
+                game: root.game
+                visible: windows
             }
 
             StyledText {

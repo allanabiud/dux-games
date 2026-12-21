@@ -121,8 +121,9 @@ Item {
             color: Theme.withAlpha(Theme.hostSurface, 0.75)
             visible: Games.isWindows(root.game)
 
-            WindowsLogo {
+            PlatformLogo {
                 id: logo
+                game: root.game
                 anchors.centerIn: parent
                 size: root.small ? 10 : 14
             }
