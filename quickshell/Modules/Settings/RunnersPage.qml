@@ -16,15 +16,13 @@ SettingsPage {
             "about": I18n.tr("Best for most games")
         },
         {
-            "key": "UMU-Proton",
-            "about": I18n.tr("Closest to Steam's own Proton")
+            "key": "Proton-CachyOS",
+            "about": I18n.tr("Tuned for performance by CachyOS")
         }
     ]
-    property int familyIndex: 0
-    readonly property var older: Runners.builds.filter(build => build.project === families[familyIndex].key && !build.newest && !Downloads.names.includes(build.name) && !Runners.runners.some(runner => runner.name === build.name))
-    // The newest builds show their progress where they are offered.
-    readonly property var newest: Runners.builds.filter(build => build.newest).map(build => build.name)
-    readonly property var otherDownloads: Downloads.names.filter(name => !newest.includes(name))
+    // 0 shows what is installed, the others the builds of a family.
+    property int view: Runners.runners.length > 0 ? 0 : 1
+    readonly property var family: view > 0 ? families[view - 1] : null
     // For the gamepad, which follows open dialogs.
     readonly property var dialog: removal.item
 
@@ -67,14 +65,6 @@ SettingsPage {
     onEnabledChanged: start()
     Component.onCompleted: start()
 
-    // A row that says whether something games need is there.
-    component StatusRow: SettingsRow {
-        property bool ok: true
-
-        iconName: ok ? "check_circle" : "warning"
-        iconColor: ok ? Theme.success : Theme.error
-    }
-
     SettingsCard {
         title: I18n.tr("Default runner")
 
@@ -102,127 +92,86 @@ SettingsPage {
     }
 
     SettingsCard {
-        title: I18n.tr("Installed runners")
-        visible: Runners.runners.length > 0
+        title: I18n.tr("Runners")
+
+        SettingsRow {
+            body: DTabBar {
+                id: viewTabs
+                width: parent.width
+                tabHeight: Theme.buttonHeightS
+                showIcons: false
+                model: [
+                    {
+                        "text": I18n.tr("Installed (%1)").arg(Runners.runners.length)
+                    },
+                    ...root.families.map(family => ({
+                                "text": family.key
+                            }))]
+                currentIndex: root.view
+                onTabClicked: index => root.view = index
+            }
+        }
+
+        // Updates and other downloads, whose builds are not installed yet.
+        Repeater {
+            model: root.view === 0 ? Downloads.names : []
+
+            DownloadRow {
+                required property string modelData
+
+                name: modelData
+                keywords: "download progress pause cancel"
+            }
+        }
 
         Repeater {
-            model: Runners.runners
+            model: root.view === 0 ? Runners.runners : []
 
             SettingsRow {
                 id: installed
 
                 required property var modelData
+                readonly property var update: Runners.updateFor(modelData)
 
                 iconName: modelData.id === "wine" || !modelData.id.includes("roton") ? "wine_bar" : "deployed_code"
                 title: modelData.name
                 subtitle: root.describe(modelData)
-                keywords: "runner wine proton installed remove"
+                keywords: "runner wine proton installed remove update"
 
-                DActionButton {
+                Row {
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: installed.modelData.own
-                    enabled: !Downloads.names.includes(installed.modelData.name)
-                    buttonSize: Theme.iconButtonSize
-                    iconName: "delete"
-                    tooltipText: I18n.tr("Remove")
-                    onClicked: removal.get().ask(installed.modelData)
+                    spacing: Theme.spacingXS
+
+                    DButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: installed.update !== null
+                        enabled: !Downloads.names.includes(installed.update?.name ?? "")
+                        variant: "tonal"
+                        iconName: "upgrade"
+                        text: I18n.tr("Update")
+                        tooltipText: I18n.tr("To %1").arg(installed.update?.name ?? "")
+                        onClicked: {
+                            if (activeFocus)
+                                viewTabs.forceActiveFocus(Qt.TabFocusReason);
+                            Runners.update(installed.modelData);
+                        }
+                    }
+
+                    DActionButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: installed.modelData.own
+                        enabled: !Downloads.names.includes(installed.modelData.name)
+                        buttonSize: Theme.iconButtonSize
+                        iconName: "delete"
+                        tooltipText: I18n.tr("Remove")
+                        onClicked: removal.get().ask(installed.modelData)
+                    }
                 }
             }
         }
-    }
-
-    SettingsCard {
-        title: I18n.tr("Dependencies")
-        visible: Runners.loaded
-
-        StatusRow {
-            ok: Runners.vulkan
-            title: ok ? I18n.tr("Vulkan 1.3") : I18n.tr("No Vulkan 1.3")
-            subtitle: ok ? I18n.tr("DirectX games draw through Vulkan") : I18n.tr("DirectX games use OpenGL. Some are slower or don't start.")
-            keywords: "vulkan directx opengl graphics"
-        }
-
-        StatusRow {
-            readonly property var graphics: Runners.graphics
-            readonly property string install: graphics.packages ? " " + I18n.tr("Install %1").arg(graphics.packages) : ""
-
-            ok: graphics.openGL32 && (graphics.vulkan32 || !Runners.vulkan)
-            title: I18n.tr("32-bit graphics drivers")
-            subtitle: {
-                if (!graphics.openGL32)
-                    return I18n.tr("Missing. 32-bit games don't start.") + install;
-                if (!ok)
-                    return I18n.tr("No Vulkan driver. 32-bit DirectX games use OpenGL.") + install;
-                return I18n.tr("Installed");
-            }
-            keywords: "32-bit lib32 i386 drivers mesa vulkan opengl graphics"
-        }
-
-        StatusRow {
-            id: dxvkRow
-
-            readonly property var dxvk: Runners.dxvk
-            readonly property bool downloading: dxvk.progress >= 0
-
-            ok: dxvk.downloaded || dxvk.usable
-            iconName: dxvk.downloaded ? "check_circle" : dxvk.usable ? "download" : "block"
-            iconColor: dxvk.downloaded ? Theme.success : Theme.surfaceVariantText
-            title: I18n.tr("DXVK")
-            subtitle: {
-                if (downloading)
-                    return I18n.tr("Downloading… %1%").arg(Math.round(dxvk.progress * 100));
-                if (dxvk.downloaded)
-                    return I18n.tr("%1 · %2 · Direct3D through Vulkan for Wine").arg(dxvk.version).arg(Downloads.size(dxvk.size));
-                if (!Runners.vulkan)
-                    return I18n.tr("Needs Vulkan");
-                return dxvk.usable ? I18n.tr("Downloads when a Wine game first needs it") : I18n.tr("Only for Wine, which is not installed");
-            }
-            keywords: "dxvk directx direct3d vulkan wine"
-
-            DButton {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: dxvkRow.dxvk.usable && !dxvkRow.dxvk.downloaded
-                enabled: !dxvkRow.downloading
-                busy: dxvkRow.downloading
-                variant: "tonal"
-                iconName: "download"
-                text: I18n.tr("Download")
-                onClicked: Runners.getDXVK()
-            }
-
-            DActionButton {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: dxvkRow.dxvk.downloaded
-                buttonSize: Theme.iconButtonSize
-                iconName: "delete"
-                tooltipText: I18n.tr("Remove")
-                onClicked: Runners.removeDXVK()
-            }
-        }
-
-        StatusRow {
-            readonly property string from: Runners.umu.from ?? ""
-
-            ok: from !== "" && (from === "system" || Runners.umu.python)
-            iconName: ok ? "check_circle" : Runners.umu.python ? "download" : "warning"
-            iconColor: ok ? Theme.success : Runners.umu.python ? Theme.surfaceVariantText : Theme.error
-            title: I18n.tr("umu-launcher")
-            subtitle: {
-                if (!Runners.umu.python && from !== "system")
-                    return I18n.tr("Needs Python to start Proton");
-                if (from === "system")
-                    return I18n.tr("From your system · Starts Proton");
-                return from === "app" ? I18n.tr("Downloaded · Starts Proton") : I18n.tr("Downloads with the first Proton build");
-            }
-            keywords: "umu launcher proton python"
-        }
-    }
-
-    SettingsCard {
-        title: I18n.tr("Get Proton")
 
         SettingsRow {
-            visible: Runners.buildsFailure !== "" || Runners.loadingBuilds && Runners.builds.length === 0
+            visible: root.view > 0 && (Runners.buildsFailure !== "" || Runners.loadingBuilds && Runners.builds.length === 0)
             title: Runners.loadingBuilds ? I18n.tr("Looking for builds…") : I18n.tr("Cannot list the builds")
             subtitle: Runners.buildsFailure
 
@@ -236,71 +185,13 @@ SettingsPage {
         }
 
         Repeater {
-            model: root.families
+            model: root.family ? Runners.builds.filter(build => build.project === root.family.key) : []
 
             ProtonOffer {
                 required property var modelData
 
-                family: modelData
-                build: Runners.builds.find(build => build.newest && build.project === modelData.key) ?? null
-            }
-        }
-
-        Repeater {
-            model: root.otherDownloads
-
-            DownloadRow {
-                required property string modelData
-
-                name: modelData
-                keywords: "download progress pause cancel"
-            }
-        }
-    }
-
-    SettingsCard {
-        title: I18n.tr("Older builds")
-        visible: Runners.builds.length > 0
-        collapsible: true
-        expanded: false
-
-        SettingsRow {
-            body: DTabBar {
-                id: familyTabs
-                width: parent.width
-                tabHeight: Theme.buttonHeightS
-                showIcons: false
-                model: root.families.map(family => ({
-                            "text": family.key
-                        }))
-                currentIndex: root.familyIndex
-                onTabClicked: index => root.familyIndex = index
-            }
-        }
-
-        Repeater {
-            model: root.older
-
-            SettingsRow {
-                id: offer
-
-                required property var modelData
-
-                title: modelData.name
-                subtitle: Downloads.size(modelData.size)
-                keywords: "proton ge umu download install old previous version"
-
-                DButton {
-                    anchors.verticalCenter: parent.verticalCenter
-                    variant: "text"
-                    text: I18n.tr("Download")
-                    onClicked: {
-                        // The row goes away, and the focus should not jump to the top of the page.
-                        if (activeFocus)
-                            familyTabs.forceActiveFocus(Qt.TabFocusReason);
-                        Downloads.start(offer.modelData.name);
-                    }
-                }
+                build: modelData
+                about: modelData.newest ? root.family.about : ""
             }
         }
     }

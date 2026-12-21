@@ -23,7 +23,8 @@ FloatingWindow {
     property bool settingsOpen: false
     property int settingsPage: 0
     readonly property int artworkSettings: 1
-    readonly property int runnersSettings: 4
+    readonly property int runnersSettings: 2
+    readonly property int systemSettings: 4
     readonly property var dialogs: [artwork.item, editor.item, discarding.item, installer.item, importer.item, components.item, collection.item, ungrouping.item, removal.item, steamClosing.item, library.toolbar.downloadsPopup, settings.item?.page?.dialog].filter(dialog => !!dialog)
     readonly property var game: gameId ? Games.find(gameId) : null
     readonly property bool onLibrary: !settingsOpen && !game
@@ -503,8 +504,8 @@ FloatingWindow {
                 removal.get().ask(game);
             }
 
-            function onRunnersAsked() {
-                window.openSettings(window.runnersSettings);
+            function onSystemAsked() {
+                window.openSettings(window.systemSettings);
             }
         }
 

@@ -71,9 +71,9 @@ Item {
             {
                 accent: "blue",
                 index: 2,
-                label: I18n.tr("Playing"),
-                hint: I18n.tr("Window, tray and logs"),
-                icon: "play_circle"
+                label: I18n.tr("Runners"),
+                hint: I18n.tr("Wine and Proton for Windows games"),
+                icon: "wine_bar"
             },
             {
                 accent: "blue",
@@ -81,15 +81,15 @@ Item {
                 label: I18n.tr("Controls"),
                 hint: I18n.tr("Gamepad and keyboard shortcuts"),
                 icon: "stadia_controller"
-            },
+            }
+        ], [
             {
                 accent: "blue",
                 index: 4,
-                label: I18n.tr("Runners"),
-                hint: I18n.tr("Wine and Proton for Windows games"),
-                icon: "wine_bar"
-            }
-        ], [
+                label: I18n.tr("System"),
+                hint: I18n.tr("Dependencies, window and logs"),
+                icon: "memory"
+            },
             {
                 accent: "blue",
                 index: 5,

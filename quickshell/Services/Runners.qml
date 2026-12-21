@@ -69,6 +69,20 @@ Singleton {
         });
     }
 
+    // updateFor is the newest build of the runner's project when the runner is an older one downloaded here.
+    function updateFor(runner) {
+        if (!runner.project)
+            return null;
+        const newest = builds.find(build => build.newest && build.project === runner.project);
+        return newest && newest.name !== runner.name ? newest : null;
+    }
+
+    function update(runner) {
+        Games.call("runners.update", {
+            "id": runner.id
+        });
+    }
+
     function getDXVK() {
         Games.call("runners.getDXVK", {}, () => ToastService.info(I18n.tr("DXVK is ready")));
     }

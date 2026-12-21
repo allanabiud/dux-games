@@ -5,12 +5,12 @@ import qs.DCommon.Widgets
 import qs.Services
 import qs.Widgets
 
-// The newest build of a Proton project, with its download in the same place.
+// A Proton build that can be downloaded, with its download in the same place.
 Column {
     id: root
 
-    property var family: null
     property var build: null
+    property string about: ""
     readonly property bool installed: build !== null && Runners.runners.some(runner => runner.name === build.name)
     readonly property bool loading: build !== null && Downloads.names.includes(build.name)
 
@@ -19,15 +19,15 @@ Column {
 
     SettingsRow {
         visible: !root.loading
-        iconName: "deployed_code"
+        iconName: root.build?.newest ? "new_releases" : "deployed_code"
         title: root.build?.name ?? ""
-        subtitle: root.family.about + " · " + Downloads.size(root.build?.size ?? 0)
-        keywords: "proton ge umu download install newest"
+        subtitle: [root.build?.newest ? I18n.tr("Newest") : "", root.about, Downloads.size(root.build?.size ?? 0)].filter(part => part !== "").join(" · ")
+        keywords: "proton ge cachyos download install newest older version"
 
         DButton {
             anchors.verticalCenter: parent.verticalCenter
             visible: !root.installed
-            variant: "tonal"
+            variant: root.build?.newest ? "tonal" : "text"
             iconName: "download"
             text: I18n.tr("Download")
             onClicked: {
