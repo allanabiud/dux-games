@@ -2,6 +2,7 @@ package runner
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -17,17 +18,23 @@ import (
 // followCommand makes this binary the parent of one game instead of the app.
 const (
 	followCommand = "follow-game"
-	statusFD      = 3
-	killInterval  = 100 * time.Millisecond
+	// awaitCommand is for games that another launcher starts, which are no children of ours.
+	awaitCommand = "await-game"
+	statusFD     = 3
+	killInterval = 100 * time.Millisecond
 )
 
 // MaybeFollowAndExit has to run before anything else in main. Launch starts this binary again with followCommand, and
 // that process stays with the game whether the app is running or not.
 func MaybeFollowAndExit() {
-	if len(os.Args) < 4 || os.Args[1] != followCommand {
+	switch {
+	case len(os.Args) >= 4 && os.Args[1] == followCommand:
+		follow(os.Args[2], os.Args[3], os.Args[4:])
+	case len(os.Args) >= 5 && os.Args[1] == awaitCommand:
+		await(os.Args[2], os.Args[3], os.Args[4], os.Args[5:])
+	default:
 		return
 	}
-	follow(os.Args[2], os.Args[3], os.Args[4:])
 	os.Exit(0)
 }
 
@@ -64,7 +71,7 @@ func follow(endFile, game string, args []string) {
 			break
 		}
 	}
-	writeEnd(endFile)
+	writeEnd(endFile, 0)
 }
 
 func startGame(game string, args []string) error {
@@ -123,17 +130,19 @@ func statFields(stat string) []string {
 	return strings.Fields(stat[strings.LastIndexByte(stat, ')')+1:])
 }
 
-func writeEnd(path string) {
-	_ = os.WriteFile(path, []byte(bootID()+" "+strconv.FormatInt(int64(awakeTime()), 10)), 0o600)
+// writeEnd also keeps how long there was no game yet, which is not time played.
+func writeEnd(path string, waited time.Duration) {
+	_ = os.WriteFile(path, fmt.Appendf(nil, "%s %d %d", bootID(), awakeTime(), waited), 0o600)
 }
 
 // readEnd is when a game ended in awakeTime of the given boot.
-func readEnd(path, boot string) (time.Duration, bool) {
+func readEnd(path, boot string) (at, waited time.Duration, ok bool) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return 0, false
+		return 0, 0, false
 	}
-	endBoot, at, _ := strings.Cut(string(data), " ")
-	ns, err := strconv.ParseInt(at, 10, 64)
-	return time.Duration(ns), err == nil && endBoot == boot
+	endBoot := ""
+	// Versions before 0.2 did not write how long they waited.
+	read, _ := fmt.Sscan(string(data), &endBoot, (*int64)(&at), (*int64)(&waited))
+	return at, waited, read >= 2 && endBoot == boot
 }

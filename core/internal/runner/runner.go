@@ -78,8 +78,18 @@ func (r *Runner) Run(key string, g library.Game, argv []string) error {
 	return err
 }
 
+// RunThrough asks another launcher for the game, and follows the process that the expression finds.
+func (r *Runner) RunThrough(g library.Game, argv []string, process string) error {
+	_, err := r.run(g.ID, g, argv, "", process)
+	return err
+}
+
 // RunWithOutput also tells where the output goes, which is spare when no logs are kept.
 func (r *Runner) RunWithOutput(key string, g library.Game, argv []string, spare string) (string, error) {
+	return r.run(key, g, argv, spare, "")
+}
+
+func (r *Runner) run(key string, g library.Game, argv []string, spare, process string) (string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.sessions[key] != nil {
@@ -98,7 +108,11 @@ func (r *Runner) RunWithOutput(key string, g library.Game, argv []string, spare 
 		defer out.Close()
 		output = out.Name()
 	}
-	pid, err := r.start(key, g, argv, out)
+	follow := []string{followCommand, r.endFile(key)}
+	if process != "" {
+		follow = []string{awaitCommand, r.endFile(key), process}
+	}
+	pid, err := r.start(key, g, append(follow, argv...), out)
 	if err != nil {
 		return "", fmt.Errorf("cannot start %s: %w", g.Name, err)
 	}
@@ -130,7 +144,7 @@ func (r *Runner) start(key string, g library.Game, argv []string, out *os.File) 
 	defer status.Close()
 
 	// This path keeps working when an update replaces the binary.
-	cmd := exec.Command("/proc/self/exe", append([]string{followCommand, r.endFile(key)}, argv...)...)
+	cmd := exec.Command("/proc/self/exe", argv...)
 	cmd.Args[0] = "dgames"
 	cmd.Dir = g.Dir
 	cmd.Env = environment(g.Env)
@@ -173,6 +187,9 @@ func (r *Runner) ended(id string) {
 	s := r.sessions[id]
 	delete(r.sessions, id)
 	seconds := s.take()
+	if _, waited, ok := readEnd(r.endFile(id), bootID()); ok {
+		seconds = max(0, seconds-int64(waited.Seconds()))
+	}
 	r.save()
 	_ = os.Remove(r.endFile(id))
 	r.mu.Unlock()

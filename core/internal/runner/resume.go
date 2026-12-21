@@ -49,8 +49,8 @@ func (r *Runner) Resume() {
 			}()
 			continue
 		}
-		if end, ok := readEnd(r.endFile(id), rec.Boot); ok {
-			missed[id] = int64((end - rec.Counted).Seconds())
+		if end, waited, ok := readEnd(r.endFile(id), rec.Boot); ok {
+			missed[id] = max(0, int64((end - waited - rec.Counted).Seconds()))
 		}
 		_ = os.Remove(r.endFile(id))
 	}
