@@ -16,13 +16,16 @@ Dux Games is a standalone game launcher for Linux. It looks and feels like the r
 ## Features
 
 **Game library**
-Import from your games folders or add games one by one. Search, sort and hide games, put them in collections, and see your playtime.
+Import from your games folders, Lutris and Steam, or add games one by one. Search, sort and hide games, put them in collections, and see your playtime.
 
 **Views**
 Covers, banners, icons and a carousel, with a page for each game.
 
 **Artwork**
 Covers, banners, logos and icons from [SteamGridDB](https://www.steamgriddb.com). Needs a free API key.
+
+**Steam**
+Add any game to Steam, with its artwork. Steam starts it through Dux Games, so its settings and playtime stay here.
 
 **Gamepad support**
 Browse and play with Xbox, PlayStation and Nintendo controllers.
@@ -51,8 +54,7 @@ Arguments, working folder and environment variables for each game, and MangoHud,
 
 ## Planned
 
-- [ ] Import from Steam and Heroic
-- [ ] Add games to Steam
+- [ ] Import from Heroic
 
 ## Installation
 
