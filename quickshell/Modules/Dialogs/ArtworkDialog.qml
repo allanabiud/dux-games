@@ -39,17 +39,17 @@ OverlayDialog {
         start(target.id, target.name, target.sgdbId || 0);
     }
 
-    function showFor(editor) {
+    function showFor(editor, wanted) {
         draft = editor;
-        start(editor.game.id || "", editor.gameName, editor.sgdbId);
+        start(editor.game.id || "", editor.gameName, editor.sgdbId, wanted);
     }
 
-    function start(id, name, match) {
+    function start(id, name, match, wanted) {
         gameId = id;
         sgdbId = match;
         matches = [];
         images = [];
-        kind = "grid";
+        kind = wanted ?? "grid";
         searchField.text = name;
         open();
         search();

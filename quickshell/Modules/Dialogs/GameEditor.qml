@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell.Widgets
 import qs.Common
 import qs.DCommon.Settings
 import qs.DCommon.Widgets
@@ -51,7 +50,15 @@ OverlayDialog {
     property int request: 0
     readonly property string gameName: nameField.text.trim()
 
-    signal artworkRequested
+    // Gets the focus back once the choices are closed.
+    property Item openedTile: null
+
+    signal artworkRequested(string kind)
+
+    function chooseArt(tile) {
+        openedTile = tile;
+        artworkRequested(tile.kind);
+    }
 
     function artOf(kind) {
         return picks[kind] ?? (isNew ? suggested[kind] : null) ?? null;
@@ -79,7 +86,7 @@ OverlayDialog {
 
     function returnFromArtwork() {
         if (opened)
-            (artButton.visible ? artButton : narrowArtButton).forceActiveFocus();
+            openedTile?.forceActiveFocus(Qt.TabFocusReason);
     }
 
     // Asks for the artwork a new game would get, by its name or by the match that was picked.
@@ -206,7 +213,7 @@ OverlayDialog {
     }
 
     title: !isNew ? I18n.tr("Edit game") : windows ? I18n.tr("Add a Windows game") : I18n.tr("Add a Linux game")
-    maximumWidth: 920
+    maximumWidth: 720
     acceptEnabled: complete
 
     component Pane: Column {
@@ -218,232 +225,198 @@ OverlayDialog {
     }
 
     Row {
-        id: layout
-
-        readonly property bool wide: width > 640
-
         width: parent.width
-        spacing: Theme.spacingXL
+        spacing: Theme.spacingS
 
-        Column {
-            id: side
-
-            width: 208
-            spacing: Theme.spacingM
-            visible: layout.wide
-
-            ClippingRectangle {
-                width: parent.width
-                height: Math.round(width * 1.5)
-                radius: Theme.cornerRadiusL
-                color: Theme.cardSurface
-
-                GameArt {
-                    anchors.fill: parent
-                    game: root.isNew || root.picks.grid ? null : Games.find(root.game.id)
-                    kind: "grid"
-                    iconSize: 56
-                    visible: preview.status !== Image.Ready
-                }
-
-                Image {
-                    id: preview
-                    anchors.fill: parent
-                    source: root.artOf("grid")?.thumb ?? ""
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    visible: status === Image.Ready
-                }
-
-                DLoadingIndicator {
-                    anchors.centerIn: parent
-                    visible: root.suggesting || preview.status === Image.Loading
-                    contained: true
-                }
-            }
-
-            DButton {
-                id: artButton
-                width: parent.width
-                variant: "tonal"
-                iconName: "image"
-                text: I18n.tr("Change artwork")
-                onClicked: root.artworkRequested()
-            }
-
-            Row {
-                anchors.horizontalCenter: parent.horizontalCenter
-                spacing: Theme.spacingS
-                visible: root.isNew
-
-                PlatformLogo {
-                    anchors.verticalCenter: parent.verticalCenter
-                    game: root.game
-                    color: Theme.surfaceVariantText
-                }
-
-                StyledText {
-                    text: root.windows ? I18n.tr("Windows game") : I18n.tr("Linux game")
-                    color: Theme.surfaceVariantText
-                }
-            }
+        PadButton {
+            id: previousHint
+            anchors.verticalCenter: parent.verticalCenter
+            visible: Gamepad.inUse
+            text: Gamepad.labels.previous
         }
 
+        DTabBar {
+            width: parent.width - (Gamepad.inUse ? previousHint.width + nextHint.width + parent.spacing * 2 : 0)
+            model: root.tabs
+            currentIndex: root.tabIndex
+            onTabClicked: index => root.tab = root.tabs[index].key
+        }
+
+        PadButton {
+            id: nextHint
+            anchors.verticalCenter: parent.verticalCenter
+            visible: Gamepad.inUse
+            text: Gamepad.labels.next
+        }
+    }
+
+    Row {
+        width: parent.width
+        spacing: Theme.spacingS
+        visible: root.failure !== ""
+
+        DIcon {
+            id: failureIcon
+            name: "error"
+            size: Theme.iconSizeMedium
+            color: Theme.error
+        }
+
+        StyledText {
+            width: parent.width - failureIcon.width - parent.spacing
+            text: root.failure
+            color: Theme.error
+            wrapMode: Text.Wrap
+        }
+    }
+
+    // As high as the first tab, so that the dialog keeps its size from tab to tab.
+    Item {
+        width: parent.width
+        height: Math.max(gamePane.height, panes.height)
+
         Column {
-            width: parent.width - (side.visible ? side.width + parent.spacing : 0)
-            spacing: Theme.spacingL
+            id: panes
 
-            Row {
-                width: parent.width
-                spacing: Theme.spacingS
+            width: parent.width
 
-                PadButton {
-                    id: previousHint
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: Gamepad.inUse
-                    text: Gamepad.labels.previous
+            Pane {
+                id: gamePane
+                key: "game"
+
+                DTextField {
+                    id: nameField
+                    width: parent.width
+                    outlined: true
+                    labelText: I18n.tr("Name")
+                    onTextChanged: {
+                        if (root.isNew && !root.matched)
+                            typing.restart();
+                    }
+                    onAccepted: root.submit()
                 }
 
-                DTabBar {
-                    width: parent.width - (Gamepad.inUse ? previousHint.width + nextHint.width + parent.spacing * 2 : 0)
-                    model: root.tabs
-                    currentIndex: root.tabIndex
-                    onTabClicked: index => root.tab = root.tabs[index].key
+                PathField {
+                    id: execField
+                    width: parent.width
+                    label: root.windows ? I18n.tr("Windows executable") : I18n.tr("Executable, AppImage or start script")
+                    dialogTitle: I18n.tr("Choose the file that starts the game")
+                    startDir: root.game.dir || (SettingsData.gamesFolders[0] ?? "")
+                    onAccepted: root.submit()
+                    onPicked: path => {
+                        dirField.text = path.slice(0, path.lastIndexOf("/")) || "/";
+                        if (nameField.text.trim() === "")
+                            nameField.text = root.nameFrom(path);
+                    }
                 }
 
-                PadButton {
-                    id: nextHint
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: Gamepad.inUse
-                    text: Gamepad.labels.next
-                }
-            }
+                Item {
+                    id: art
 
-            Row {
-                width: parent.width
-                spacing: Theme.spacingS
-                visible: root.failure !== ""
-
-                DIcon {
-                    id: failureIcon
-                    name: "error"
-                    size: Theme.iconSizeMedium
-                    color: Theme.error
-                }
-
-                StyledText {
-                    width: parent.width - failureIcon.width - parent.spacing
-                    text: root.failure
-                    color: Theme.error
-                    wrapMode: Text.Wrap
-                }
-            }
-
-            // As high as the cover, so that the dialog keeps its size from tab to tab.
-            Item {
-                width: parent.width
-                height: Math.max(layout.wide ? 270 : 180, panes.height)
-
-                Column {
-                    id: panes
+                    readonly property real gap: Theme.spacingS
+                    readonly property real side: width - cover.width - gap
 
                     width: parent.width
+                    height: cover.height
 
-                    Pane {
-                        key: "game"
-
-                        DTextField {
-                            id: nameField
-                            width: parent.width
-                            outlined: true
-                            labelText: I18n.tr("Name")
-                            onTextChanged: {
-                                if (root.isNew && !root.matched)
-                                    typing.restart();
-                            }
-                            onAccepted: root.submit()
-                        }
-
-                        PathField {
-                            id: execField
-                            width: parent.width
-                            label: root.windows ? I18n.tr("Windows executable") : I18n.tr("Executable, AppImage or start script")
-                            dialogTitle: I18n.tr("Choose the file that starts the game")
-                            startDir: root.game.dir || (SettingsData.gamesFolders[0] ?? "")
-                            onAccepted: root.submit()
-                            onPicked: path => {
-                                dirField.text = path.slice(0, path.lastIndexOf("/")) || "/";
-                                if (nameField.text.trim() === "")
-                                    nameField.text = root.nameFrom(path);
-                            }
-                        }
-
-                        DButton {
-                            id: narrowArtButton
-                            visible: !layout.wide
-                            variant: "tonal"
-                            iconName: "image"
-                            text: I18n.tr("Change artwork")
-                            onClicked: root.artworkRequested()
-                        }
+                    ArtworkTile {
+                        id: cover
+                        width: Math.round(parent.width * 0.24)
+                        height: Math.round(width * 1.5)
+                        editor: root
+                        kind: "grid"
+                        label: I18n.tr("Cover")
                     }
 
-                    Pane {
-                        key: "windows"
-
-                        SettingsGroup {
-                            SettingsDropdownRow {
-                                text: I18n.tr("Runs with")
-                                description: Runners.loaded && Runners.runners.length === 0 ? I18n.tr("Get a runner in the settings first") : ""
-                                dropdownWidth: 260
-                                optionValues: [root.automatic, ...Runners.runners.map(runner => runner.id), ...(root.runner === root.automatic || Runners.runners.some(runner => runner.id === root.runner) ? [] : [root.runner])]
-                                options: optionValues.map(id => id !== root.automatic ? Runners.label(id) : Runners.standard ? I18n.tr("Default (%1)").arg(Runners.label(Runners.standard)) : I18n.tr("Default"))
-                                currentValue: root.runner
-                                onValueChanged: id => root.runner = id
-                            }
-                        }
-
-                        PathField {
-                            id: prefixField
-                            width: parent.width
-                            folder: true
-                            label: I18n.tr("Windows prefix")
-                            placeholder: I18n.tr("A new one for this game")
-                            dialogTitle: I18n.tr("Choose the prefix folder")
-                            onAccepted: root.submit()
-                        }
+                    ArtworkTile {
+                        id: banner
+                        anchors.right: parent.right
+                        width: art.side
+                        height: parent.height - icon.height - art.gap
+                        editor: root
+                        kind: "hero"
+                        label: I18n.tr("Banner")
                     }
 
-                    Pane {
-                        key: "launch"
-
-                        DTextField {
-                            id: argsField
-                            width: parent.width
-                            outlined: true
-                            labelText: I18n.tr("Arguments")
-                            onAccepted: root.submit()
-                        }
-
-                        PathField {
-                            id: dirField
-                            width: parent.width
-                            folder: true
-                            label: I18n.tr("Working folder")
-                            placeholder: I18n.tr("The executable's own folder")
-                            dialogTitle: I18n.tr("Choose the working folder")
-                            onAccepted: root.submit()
-                        }
+                    ArtworkTile {
+                        anchors.left: banner.left
+                        anchors.bottom: parent.bottom
+                        width: art.side - icon.width - art.gap
+                        height: icon.height
+                        editor: root
+                        kind: "logo"
+                        label: I18n.tr("Logo")
+                        crop: false
                     }
 
-                    Pane {
-                        key: "environment"
-
-                        VariableList {
-                            id: variables
-                            width: parent.width
-                        }
+                    ArtworkTile {
+                        id: icon
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        width: Math.round(parent.height / 3)
+                        height: width
+                        editor: root
+                        kind: "icon"
+                        label: I18n.tr("Icon")
+                        crop: false
                     }
+                }
+            }
+
+            Pane {
+                key: "windows"
+
+                SettingsGroup {
+                    SettingsDropdownRow {
+                        text: I18n.tr("Runs with")
+                        description: Runners.loaded && Runners.runners.length === 0 ? I18n.tr("Get a runner in the settings first") : ""
+                        dropdownWidth: 260
+                        optionValues: [root.automatic, ...Runners.runners.map(runner => runner.id), ...(root.runner === root.automatic || Runners.runners.some(runner => runner.id === root.runner) ? [] : [root.runner])]
+                        options: optionValues.map(id => id !== root.automatic ? Runners.label(id) : Runners.standard ? I18n.tr("Default (%1)").arg(Runners.label(Runners.standard)) : I18n.tr("Default"))
+                        currentValue: root.runner
+                        onValueChanged: id => root.runner = id
+                    }
+                }
+
+                PathField {
+                    id: prefixField
+                    width: parent.width
+                    folder: true
+                    label: I18n.tr("Windows prefix")
+                    placeholder: I18n.tr("A new one for this game")
+                    dialogTitle: I18n.tr("Choose the prefix folder")
+                    onAccepted: root.submit()
+                }
+            }
+
+            Pane {
+                key: "launch"
+
+                DTextField {
+                    id: argsField
+                    width: parent.width
+                    outlined: true
+                    labelText: I18n.tr("Arguments")
+                    onAccepted: root.submit()
+                }
+
+                PathField {
+                    id: dirField
+                    width: parent.width
+                    folder: true
+                    label: I18n.tr("Working folder")
+                    placeholder: I18n.tr("The executable's own folder")
+                    dialogTitle: I18n.tr("Choose the working folder")
+                    onAccepted: root.submit()
+                }
+            }
+
+            Pane {
+                key: "environment"
+
+                VariableList {
+                    id: variables
+                    width: parent.width
                 }
             }
         }

@@ -340,7 +340,7 @@ FloatingWindow {
             id: editor
 
             sourceComponent: GameEditor {
-                onArtworkRequested: artwork.get().showFor(this)
+                onArtworkRequested: kind => artwork.get().showFor(this, kind)
             }
         }
 
