@@ -32,7 +32,7 @@ func (b *Backend) showWindow(selected string) {
 
 // staysHidden tells whether anything keeps the app going without a window.
 func (b *Backend) staysHidden() bool {
-	if len(b.runner.Running()) > 0 || b.compat.Installing() != "" {
+	if len(b.runner.Running()) > 0 || b.compat.Installing() != "" || b.setup.busy() {
 		return true
 	}
 	b.mu.Lock()

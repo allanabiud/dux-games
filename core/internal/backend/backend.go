@@ -31,6 +31,7 @@ const (
 	topicPress     = "gamepad"
 	topicRunners   = "runners"
 	topicDownloads = "downloads"
+	topicInstall   = "install"
 
 	playtimeInterval = time.Minute
 
@@ -51,6 +52,7 @@ type Backend struct {
 	scheme  *colorscheme.Watcher
 	pads    *gamepad.Watcher
 	awake   *awake.Keeper
+	setup   *setup
 
 	// publishing keeps snapshots in order when several goroutines report a change.
 	publishing sync.Mutex
@@ -101,14 +103,17 @@ func Start(ctx context.Context, appID, version string) (*Backend, error) {
 		quit:    func() { _ = syscall.Kill(os.Getpid(), syscall.SIGTERM) },
 	}
 	b.compat = compat.NewManager(dataDir, cacheDir, configDir, b.publishRunners, b.downloadsChanged)
+	b.compat.Folder = func() string { return readSettings(settings).RunnersDir }
 	b.compat.Clean()
+	lib.PrefixDir = func() string { return readSettings(settings).PrefixesDir }
+	b.setup = newSetup(filepath.Join(stateDir, "install.json"), filepath.Join(cacheDir, "license.txt"))
 	b.runner = runner.New(stateDir, b.played)
 	b.runner.SaveLogs = func() bool { return readSettings(settings).SaveLogs }
 	b.art = newArtwork(filepath.Join(configDir, "steamgriddb-key"), lib, b.publishGames, b.publishArt)
 	b.server = ipc.NewServer(ipc.Config{
 		AppName:                appID,
 		APIVersion:             APIVersion,
-		Capabilities:           []string{"subscribe", topicUI, topicGames, topicArt, topicPads, topicPress, topicRunners, topicDownloads, colorscheme.Topic},
+		Capabilities:           []string{"subscribe", topicUI, topicGames, topicArt, topicPads, topicPress, topicRunners, topicDownloads, topicInstall, colorscheme.Topic},
 		DefaultSubscribeTopics: []string{topicUI},
 		Bus:                    b.bus,
 		OnSubscribe:            b.replayState,
@@ -123,6 +128,7 @@ func Start(ctx context.Context, appID, version string) (*Backend, error) {
 		log.Warnf("gamepads are not available: %v", err)
 	}
 	b.runner.Resume()
+	b.resumeSetup()
 	go b.keepAwake()
 	go b.startTray(appName)
 	go func() { b.done <- b.server.Serve(ctx) }()
@@ -162,6 +168,9 @@ func (b *Backend) replayState(topics []string, _ *ipc.Subscriber) {
 	if slices.Contains(topics, topicDownloads) {
 		b.publishDownloads("")
 	}
+	if slices.Contains(topics, topicInstall) {
+		b.publishSetup()
+	}
 	if slices.Contains(topics, topicRunners) {
 		b.publishRunners()
 	}
@@ -186,6 +195,12 @@ func (b *Backend) routes() *ipc.Mux {
 	mux.Handle("games.remove", b.handleRemove)
 	mux.Handle("games.launch", b.handleLaunch)
 	mux.Handle("games.stop", b.handleStop)
+	mux.Handle("games.tool", b.handleTool)
+	mux.Handle("install.inspect", b.handleInspect)
+	mux.Handle("install.license", b.handleLicense)
+	mux.Handle("install.start", b.handleInstall)
+	mux.Handle("install.stop", b.handleInstallStop)
+	mux.Handle("install.discard", b.handleInstallDiscard)
 	mux.Handle("runners.list", b.handleRunners)
 	mux.Handle("runners.available", b.handleRunnersAvailable)
 	mux.Handle("runners.install", b.handleRunnerInstall)
@@ -209,12 +224,19 @@ type listedGame struct {
 	library.Game
 	OwnsPrefix bool   `json:"ownsPrefix,omitempty"`
 	Logs       string `json:"logs,omitempty"`
+	// HasPrefix is false until the game or a tool was started once.
+	HasPrefix bool `json:"hasPrefix,omitempty"`
 }
 
 func (b *Backend) snapshot() map[string]any {
 	games, logs := []listedGame{}, b.runner.LogDirs()
 	for _, game := range b.library.List() {
-		games = append(games, listedGame{Game: game, OwnsPrefix: b.library.OwnsPrefix(game.ID), Logs: logs[game.ID]})
+		games = append(games, listedGame{
+			Game:       game,
+			OwnsPrefix: b.library.OwnsPrefix(game.ID),
+			Logs:       logs[game.ID],
+			HasPrefix:  game.Prefix != "" && compat.IsPrefix(game.Prefix),
+		})
 	}
 	return map[string]any{"games": games, "running": b.runner.Running()}
 }
@@ -263,6 +285,7 @@ func (b *Backend) played(id string, seconds int64, ended bool) {
 		b.publishGames()
 	}
 	if ended {
+		b.setupEnded(id)
 		go b.keepAwake()
 		b.idle(id)
 	}

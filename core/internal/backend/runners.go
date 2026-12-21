@@ -3,6 +3,7 @@ package backend
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/allanabiud/dux-games/core/internal/library"
 	"github.com/duxlabs-dev/dux-go/ipc"
@@ -87,8 +88,11 @@ func (b *Backend) handleRunnerRemove(_ context.Context, w *ipc.ConnWriter, req i
 
 func (b *Backend) runnerInUse(id string) bool {
 	standard := b.compat.Default(b.compat.List())
+	if b.setup.uses(id, standard) {
+		return true
+	}
 	for running := range b.runner.Running() {
-		game, err := b.library.Get(running)
+		game, err := b.library.Get(strings.TrimPrefix(running, toolKey("")))
 		if err != nil || game.Platform != library.Windows {
 			continue
 		}

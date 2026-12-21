@@ -25,6 +25,9 @@ const (
 type uiSettings struct {
 	TrayIcon string `json:"trayIcon"`
 	SaveLogs bool   `json:"saveLogs"`
+	// Empty for the app's own folders.
+	PrefixesDir string `json:"prefixesDir"`
+	RunnersDir  string `json:"runnersDir"`
 }
 
 func readSettings(path string) uiSettings {

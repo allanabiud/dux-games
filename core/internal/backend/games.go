@@ -66,7 +66,12 @@ func (b *Backend) handleSave(_ context.Context, w *ipc.ConnWriter, req ipc.Reque
 		}
 	}
 	isNew := game.ID == ""
-	saved, err := b.library.Save(game)
+	save := b.library.Save
+	installed := isNew && params.BoolOpt(req.Params, "installed", false)
+	if installed {
+		save = b.saveInstalled
+	}
+	saved, err := save(game)
 	if err != nil {
 		respond(w, req, nil, err)
 		return
@@ -123,8 +128,13 @@ func (b *Backend) handleHide(_ context.Context, w *ipc.ConnWriter, req ipc.Reque
 
 func (b *Backend) handleRemove(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
 	id := params.StringOpt(req.Params, "id", "")
-	if _, running := b.runner.Running()[id]; running {
+	running := b.runner.Running()
+	if _, is := running[id]; is {
 		respond(w, req, nil, runner.ErrRunning)
+		return
+	}
+	if _, is := running[toolKey(id)]; is {
+		respond(w, req, nil, errToolRunning)
 		return
 	}
 	game, err := b.library.Get(id)
@@ -175,6 +185,9 @@ func (b *Backend) launch(id string) (settingUp bool, err error) {
 		return false, err
 	}
 	var command []string
+	if _, is := b.runner.Running()[toolKey(id)]; is {
+		return false, errToolRunning
+	}
 	if game.Platform == library.Windows {
 		through, err := b.compat.Prepare(b.ctx, game)
 		if err != nil {
