@@ -7,6 +7,8 @@
 - Favorites, and collections with names of your own. The library can show just one of them, and LT and RT go through them.
 - Import from Lutris, in the same dialog as games folders. Linux and Windows games keep their settings and prefix and start without it, others start through Lutris. Its playtime comes along, also for games you already have.
 - Import from Heroic. GOG games and the ones added by hand start directly, with Heroic's prefix and settings; Epic and Amazon games through Heroic.
+- DXVK for games on Wine where Vulkan works. It is downloaded the first time a game needs it or from the runner settings, and can be turned off for each game.
+- A warning when 32-bit graphics drivers are missing, in the runner settings and when a 32-bit game starts.
 - Games that are not installed any more say so, and offer to remove them.
 - Wine and Proton builds of Lutris and Heroic can be chosen as runners.
 - Steam gets a game's new name and artwork the next time it is closed, or through Update in Steam.
