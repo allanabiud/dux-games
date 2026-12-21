@@ -22,7 +22,7 @@ import (
 
 var ErrNotFound = errors.New("game not found")
 
-var launcherID = regexp.MustCompile(`^(lutris):[^\s/]+$`)
+var launcherID = regexp.MustCompile(`^(lutris|steam):[^\s/]+$`)
 
 var dllName = regexp.MustCompile(`^\*?[A-Za-z0-9_.+-]+$`)
 

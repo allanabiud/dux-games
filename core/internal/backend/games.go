@@ -123,6 +123,7 @@ func (b *Backend) handleImport(_ context.Context, w *ipc.ConnWriter, req ipc.Req
 			failed = append(failed, game.Name+": "+err.Error())
 			continue
 		}
+		b.art.takeOver(saved)
 		ids = append(ids, saved.ID)
 	}
 	b.publishGames()

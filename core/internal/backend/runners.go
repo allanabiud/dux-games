@@ -93,7 +93,7 @@ func (b *Backend) runnerInUse(id string) bool {
 	}
 	for running := range b.runner.Running() {
 		game, err := b.library.Get(strings.TrimPrefix(running, toolKey("")))
-		if err != nil || game.Platform != library.Windows {
+		if err != nil || game.Platform != library.Windows || game.Launcher != "" {
 			continue
 		}
 		if game.Runner == id || game.Runner == "" && standard == id {

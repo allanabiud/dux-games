@@ -459,8 +459,8 @@ func toolProgram(path string) ([]string, error) {
 // runTool leaves it to complete what is called through the runner. The output goes to the game's logs, or to spare
 // when these are off.
 func (b *Backend) runTool(game library.Game, spare string, complete func(*compat.Launch) error) (settingUp bool, output string, err error) {
-	if game.Platform != library.Windows {
-		return false, "", errors.New("this is not a Windows game")
+	if game.Platform != library.Windows || game.Launcher != "" {
+		return false, "", errors.New("this is not a Windows game that starts from here")
 	}
 	if _, running := b.runner.Running()[game.ID]; running {
 		return false, "", errGameRunning
