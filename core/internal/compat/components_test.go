@@ -46,10 +46,10 @@ func TestComponents(t *testing.T) {
 	list, err := f.Components(g)
 	require.NoError(t, err)
 	assert.Equal(t, []Component{
-		{"vcrun2022", "Visual C++ 2015-2022 libraries", "dlls", false},
-		{"corefonts", "MS Arial, Courier, Times fonts", "fonts", true},
-		{"odd", "", "dlls", false},
-		{"remove_mono", "Remove builtin wine-mono", "settings", false},
+		{"vcrun2022", "Visual C++ 2015-2022 libraries", "dlls", true, false},
+		{"corefonts", "MS Arial, Courier, Times fonts", "fonts", true, true},
+		{"odd", "", "dlls", false, false},
+		{"remove_mono", "Remove builtin wine-mono", "settings", false, false},
 	}, list)
 
 	add := func(g library.Game, names ...string) ([]string, error) {

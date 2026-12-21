@@ -32,10 +32,12 @@ var (
 
 // Component is something winetricks can put into a prefix or change in it.
 type Component struct {
-	Name      string `json:"name"`
-	Title     string `json:"title"`
-	Kind      string `json:"kind"`
-	Installed bool   `json:"installed"`
+	Name  string `json:"name"`
+	Title string `json:"title"`
+	Kind  string `json:"kind"`
+	// Common is set for what games ask for the most.
+	Common    bool `json:"common"`
+	Installed bool `json:"installed"`
 }
 
 func (f *Finder) runnerOf(g library.Game) string {
@@ -89,7 +91,7 @@ func (f *Finder) Components(g library.Game) ([]Component, error) {
 			fields := strings.Fields(rest)
 			open = len(fields) > 1 && componentName.MatchString(fields[0]) && slices.Contains(componentKinds, fields[1])
 			if open {
-				list = append(list, Component{Name: fields[0], Kind: fields[1], Installed: fields[1] != settingKind && slices.Contains(installed, fields[0])})
+				list = append(list, Component{Name: fields[0], Kind: fields[1], Common: slices.Contains(usuallyAsked, fields[0]), Installed: fields[1] != settingKind && slices.Contains(installed, fields[0])})
 			}
 		}
 		if title, ok := strings.CutPrefix(line, "title="); ok && open {
