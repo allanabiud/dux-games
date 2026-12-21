@@ -19,6 +19,7 @@ Go backend and CLI. `dgames run` serves a unix socket and starts the UI as `dgam
 - internal/launchers/ - reads the games of other launchers. What they start themselves has a `launcher` such as `lutris:12` or `heroic:legendary:ID` instead of an `exec`, and `runner/await.go` follows it by its process name. `shortcuts.go` adds our games to Steam's list, which Steam only takes while it is closed; Steam then starts them with `dgames play ID`.
 - internal/runner/ - starts, follows and stops games. Each game is started by a small `dgames follow-game` process that outlives the app and records when the game ended.
 - internal/awake/ - keeps the screen awake while a game runs
+- internal/osrelease/ - which distribution this is, to name the packages to install
 - internal/gamepad/ - reads evdev devices
 - internal/tray/ - tray icon and its menu
 - internal/uihost/ - sits between the app and the UI process, so the UI can end while the app stays. The UI asks for that by exiting with 75.
