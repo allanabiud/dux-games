@@ -183,20 +183,22 @@ Item {
             parent: addButton
 
             MenuAction {
-                text: I18n.tr("Import a folder of games")
+                text: I18n.tr("Linux game")
+                logo: "\uf17c"
+                onClicked: {
+                    addMenu.item.close();
+                    root.addRequested();
+                }
+            }
+
+            DMenuDivider {}
+
+            MenuAction {
+                text: I18n.tr("Import games")
                 iconName: "create_new_folder"
                 onClicked: {
                     addMenu.item.close();
                     root.importRequested();
-                }
-            }
-
-            MenuAction {
-                text: I18n.tr("Add one game")
-                iconName: "stadia_controller"
-                onClicked: {
-                    addMenu.item.close();
-                    root.addRequested();
                 }
             }
         }

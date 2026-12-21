@@ -72,7 +72,7 @@ OverlayDialog {
         });
     }
 
-    title: isNew ? I18n.tr("Add a game") : I18n.tr("Edit game")
+    title: isNew ? I18n.tr("Add a Linux game") : I18n.tr("Edit game")
     maximumWidth: 640
     acceptEnabled: complete
 
@@ -135,7 +135,7 @@ OverlayDialog {
 
             StyledText {
                 width: parent.width
-                text: nameField.text.trim() || I18n.tr("New game")
+                text: nameField.text.trim() || I18n.tr("New Linux game")
                 font.pixelSize: Theme.fontSizeXLarge
                 font.weight: Theme.fontWeightMedium
                 wrapMode: Text.Wrap
@@ -210,8 +210,8 @@ OverlayDialog {
             PathField {
                 id: execField
                 width: parent.width
-                label: I18n.tr("Executable or start script")
-                dialogTitle: I18n.tr("Choose what starts the game")
+                label: I18n.tr("Executable, AppImage or start script")
+                dialogTitle: I18n.tr("Choose the file that starts the game")
                 startDir: root.game.dir || (SettingsData.gamesFolders[0] ?? "")
                 onAccepted: root.submit()
                 onPicked: path => {
