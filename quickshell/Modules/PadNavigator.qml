@@ -1,0 +1,312 @@
+import QtQuick
+import qs.Common
+import qs.DCommon.Widgets
+import qs.Services
+import "../DCommon/Common/FocusNavigation.js" as FocusNavigation
+
+// Moves through the window with a gamepad. Lists, menus and buttons get the keys they already know; forms and
+// settings, which the keyboard crosses with Tab, are crossed by where things are on screen.
+Item {
+    id: root
+
+    required property var hostWindow
+    required property Item surface
+    required property LibraryPage library
+    required property Loader settings
+    required property var dialogs
+    required property AppMenu menu
+    readonly property Item focusItem: Window.activeFocusItem
+    readonly property bool ready: sender.item !== null
+    // Menus and dialogs take the focus a moment after the press that opens them, so settling waits for it.
+    property bool settling: false
+
+    onFocusItemChanged: {
+        if (settling)
+            Qt.callLater(settle);
+    }
+
+    function find(item, matches) {
+        for (let at = item; at; at = at.parent) {
+            if (matches(at))
+                return at;
+        }
+        return null;
+    }
+
+    function within(item, ancestor) {
+        return ancestor !== null && find(item, at => at === ancestor) !== null;
+    }
+
+    // What the focus is in, and the item to stay inside of when it is crossed by position.
+    function place() {
+        const dialog = dialogs.find(dialog => dialog.visible);
+        if (dialog)
+            return within(focusItem, dialog.contentItem) || focusItem === null ? {
+                "name": "form",
+                "scope": dialog.contentItem
+            } : {
+                "name": "menu"
+            };
+        if (hostWindow.settingsOpen && (focusItem === null || within(focusItem, surface)))
+            return {
+                "name": "settings",
+                "scope": settings.item?.page ?? null
+            };
+        if (within(focusItem, library.toolbarItem))
+            return {
+                "name": "toolbar",
+                "scope": library.toolbarItem
+            };
+        return {
+            "name": focusItem === null || within(focusItem, surface) ? "page" : "menu"
+        };
+    }
+
+    function stops(scope) {
+        return FocusNavigation.tabStops(scope).filter(item => item.width > 0 && item.height > 0).map(item => {
+            const at = item.mapToItem(scope, item.width / 2, item.height / 2);
+            return {
+                "item": item,
+                "x": at.x,
+                "row": Math.round(at.y / 16)
+            };
+        }).sort((a, b) => a.row - b.row || a.x - b.x);
+    }
+
+    function step(scope, action) {
+        const all = stops(scope);
+        const here = all.find(stop => within(focusItem, stop.item));
+        let next = null;
+        if (!here)
+            next = all[0];
+        else if (action === "left" || action === "right") {
+            const row = all.filter(stop => stop.row === here.row);
+            next = row[row.indexOf(here) + (action === "left" ? -1 : 1)];
+        } else {
+            const down = action === "down";
+            const beyond = all.filter(stop => down ? stop.row > here.row : stop.row < here.row);
+            const row = (down ? beyond[0] : beyond[beyond.length - 1])?.row;
+            next = beyond.filter(stop => stop.row === row).sort((a, b) => Math.abs(a.x - here.x) - Math.abs(b.x - here.x))[0];
+        }
+        if (!next)
+            return false;
+        FocusNavigation.focusItem(next.item, action === "up" || action === "left");
+        if (typeof scope.revealRow === "function")
+            scope.revealRow(find(next.item, item => item.isSettingsRow === true) ?? next.item);
+        return true;
+    }
+
+    // A dropdown opens in a window of its own, so its value is changed in place.
+    function turn(dropdown, delta) {
+        const keys = dropdown.optionKeys;
+        if (keys.length > 0)
+            dropdown.commitOption(keys[(keys.indexOf(dropdown.currentValue) + delta + keys.length) % keys.length]);
+    }
+
+    function dropdownAt(item) {
+        return find(item, at => at.optionKeys !== undefined && typeof at.commitOption === "function");
+    }
+
+    function move(action) {
+        const at = place();
+        const key = {
+            "up": Qt.Key_Up,
+            "down": Qt.Key_Down,
+            "left": Qt.Key_Left,
+            "right": Qt.Key_Right
+        }[action];
+        const sideways = action === "left" || action === "right";
+        if (at.name === "page" || at.name === "menu") {
+            if (at.name === "page" && (focusItem === null || focusItem === surface))
+                hostWindow.focusContent();
+            else
+                sender.item.press(key);
+            return;
+        }
+        if (at.name === "toolbar" && action === "down") {
+            library.focusGrid();
+            return;
+        }
+        if (!at.scope)
+            return;
+        // The focus sits on the picture inside the grid.
+        const pictures = find(focusItem, item => item instanceof GridView);
+        if (pictures && pictures.count > 0) {
+            const before = pictures.currentIndex;
+            sender.item.press(key);
+            if (pictures.currentIndex !== before || sideways)
+                return;
+        }
+        if (sideways) {
+            const dropdown = dropdownAt(focusItem);
+            if (dropdown) {
+                turn(dropdown, action === "left" ? -1 : 1);
+                return;
+            }
+            if (find(focusItem, item => typeof item.stepBy === "function" || typeof item.focusSegment === "function")) {
+                sender.item.press(key);
+                return;
+            }
+        }
+        step(at.scope, action);
+    }
+
+    function accept() {
+        const at = place();
+        if (focusItem instanceof TextInput) {
+            move("down");
+            return;
+        }
+        const dropdown = dropdownAt(focusItem);
+        if (dropdown && at.name !== "menu") {
+            turn(dropdown, 1);
+            return;
+        }
+        // A second press while a game is still starting would stop it.
+        if (focusItem instanceof PlayButton && Date.now() - Games.launchedAt < 4000)
+            return;
+        sender.item.press(Qt.Key_Return);
+        settling = true;
+        Qt.callLater(settle);
+    }
+
+    // Shows where you are in what just opened. A dialog that asks starts on its first button, which is Cancel, so
+    // that pressing twice confirms nothing.
+    function settle() {
+        if (!settling)
+            return;
+        const at = place();
+        if (at.name === "menu")
+            sender.item.press(Qt.Key_Home);
+        else if (at.name === "form" && !stops(at.scope).some(stop => within(focusItem, stop.item)))
+            step(at.scope, "down");
+    }
+
+    // The button that opened a menu closes it again.
+    property string menuButton: ""
+
+    function handle(action, repeated) {
+        settling = false;
+        if (hostWindow.asleep) {
+            hostWindow.wake();
+            return;
+        }
+        switch (action) {
+        case "up":
+        case "down":
+        case "left":
+        case "right":
+            move(action);
+            return;
+        }
+        if (action === "accept") {
+            menuButton = "";
+            accept();
+            return;
+        }
+        if (action === "back") {
+            sender.item.press(Qt.Key_Escape);
+            return;
+        }
+        if (action === "play" && ToastService.actionLabel !== "") {
+            ToastService.runAction();
+            return;
+        }
+        const name = place().name;
+        if (name === "form") {
+            const dialog = dialogs.find(dialog => dialog.visible);
+            if (typeof dialog.turnPage === "function" && (action === "next" || action === "previous"))
+                dialog.turnPage(action === "next" ? 1 : -1);
+            return;
+        }
+        if (name === "menu") {
+            if (action === menuButton)
+                sender.item.press(Qt.Key_Escape);
+            return;
+        }
+        menuButton = action;
+        switch (action) {
+        case "settings":
+            if (hostWindow.settingsOpen) {
+                hostWindow.goBack();
+                return;
+            }
+            hostWindow.openSettings(0);
+            Qt.callLater(enterSettings);
+            return;
+        case "previous":
+        case "next":
+            if (hostWindow.settingsOpen) {
+                settings.item.turnPage(action === "next" ? 1 : -1);
+                Qt.callLater(enterSettings);
+            } else if (hostWindow.onLibrary) {
+                library.turnView(action === "next" ? 1 : -1);
+                Qt.callLater(library.focusGrid);
+            }
+            return;
+        case "more":
+            menu.show();
+            settling = true;
+            Qt.callLater(settle);
+            return;
+        case "menu":
+            if (!hostWindow.onLibrary || library.shown.length === 0)
+                return;
+            library.focusGrid();
+            library.openMenu();
+            settling = true;
+            Qt.callLater(settle);
+            return;
+        case "play":
+            const game = hostWindow.game ?? (hostWindow.onLibrary ? library.shown[library.selected] : null);
+            if (game && !Games.isRunning(game.id) && Date.now() - Games.launchedAt > 4000)
+                Games.launch(game);
+            return;
+        }
+    }
+
+    function enterSettings() {
+        const page = settings.item?.page;
+        const all = page ? stops(page) : [];
+        // The last of the first row: a changed setting has a reset button before its control.
+        const first = all.filter(stop => stop.row === all[0].row).pop();
+        if (first)
+            FocusNavigation.focusItem(first.item, false);
+        if (page)
+            page.contentY = 0;
+    }
+
+    Connections {
+        target: Gamepad
+        enabled: root.ready
+        function onPressed(action, repeated) {
+            root.handle(action, repeated);
+        }
+    }
+
+    Loader {
+        id: sender
+        active: Gamepad.connected && SettingsData.gamepad
+        source: "KeySender.qml"
+    }
+
+    Component.onDestruction: Gamepad.wanted = false
+
+    Binding {
+        target: Gamepad
+        property: "wanted"
+        value: root.Window.active
+    }
+
+    HoverHandler {
+        property point last
+
+        onPointChanged: {
+            const at = point.scenePosition;
+            if (Math.abs(at.x - last.x) + Math.abs(at.y - last.y) > 6) {
+                last = Qt.point(at.x, at.y);
+                Gamepad.inUse = false;
+            }
+        }
+    }
+}
