@@ -61,25 +61,27 @@ OverlayDialog {
     readonly property var tabs: [
         {
             "key": "game",
-            "text": I18n.tr("Game")
+            "label": I18n.tr("Game"),
+            "icon": "stadia_controller"
         },
         ...(windows ? [
-            {
-                "key": "windows",
-                "text": I18n.tr("Windows")
-            }
-        ] : []),
-        ...(launcher ? [] : [
-            {
-                "key": "launch",
-                "text": I18n.tr("Launch")
-            },
-            {
-                "key": "environment",
-                "text": I18n.tr("Environment")
-            }
-        ])
-    ]
+                {
+                    "key": "windows",
+                    "label": I18n.tr("Windows"),
+                    "icon": "window"
+                }
+            ] : []), ...(launcher ? [] : [
+                {
+                    "key": "launch",
+                    "label": I18n.tr("Launch"),
+                    "icon": "terminal"
+                },
+                {
+                    "key": "performance",
+                    "label": I18n.tr("Performance"),
+                    "icon": "speed"
+                }
+            ])]
     readonly property int tabIndex: tabs.findIndex(entry => entry.key === tab)
 
     // What the user chose for each kind, with an empty address for none, and what a new game gets for the others.
@@ -252,7 +254,7 @@ OverlayDialog {
         if (!complete)
             return;
         if (!variables.valid) {
-            tab = "environment";
+            tab = "launch";
             failure = I18n.tr("Variable names use letters, digits and underscores, and don't start with a digit.");
             return;
         }
@@ -295,42 +297,15 @@ OverlayDialog {
     }
 
     title: !isNew ? I18n.tr("Edit game") : windows ? I18n.tr("Add a Windows game") : I18n.tr("Add a Linux game")
-    maximumWidth: 720
+    maximumWidth: 860
     acceptEnabled: complete
 
     component Pane: Column {
         property string key: ""
 
-        width: parent.width
-        spacing: Theme.spacingXL
+        width: parent?.width ?? 0
+        spacing: Theme.spacingL
         visible: root.tab === key
-    }
-
-    Row {
-        width: parent.width
-        spacing: Theme.spacingS
-        visible: root.tabs.length > 1
-
-        PadButton {
-            id: previousHint
-            anchors.verticalCenter: parent.verticalCenter
-            visible: Gamepad.hinting
-            text: Gamepad.labels.previous
-        }
-
-        DTabBar {
-            width: parent.width - (Gamepad.hinting ? previousHint.width + nextHint.width + parent.spacing * 2 : 0)
-            model: root.tabs
-            currentIndex: root.tabIndex
-            onTabClicked: index => root.tab = root.tabs[index].key
-        }
-
-        PadButton {
-            id: nextHint
-            anchors.verticalCenter: parent.verticalCenter
-            visible: Gamepad.hinting
-            text: Gamepad.labels.next
-        }
     }
 
     Row {
@@ -353,18 +328,29 @@ OverlayDialog {
         }
     }
 
-    // As high as the first tab, so that the dialog keeps its size from tab to tab.
-    Item {
-        width: parent.width
-        height: Math.max(gamePane.height, panes.height)
+    SidePanes {
+        id: panes
 
-        Column {
-            id: panes
+        // Taller than other dialogs where it fits, for a larger cover.
+        height: Math.max(root.paneHeight, Math.min(root.paneHeight + 36, root.height - 190))
+        framed: false
+        tabs: root.tabs
+        current: root.tab
+        onPicked: key => root.tab = key
 
-            width: parent.width
+        header: ArtworkTile {
+            anchors.horizontalCenter: parent?.horizontalCenter
+            width: Math.round(height / 1.5)
+            height: Math.round(Math.max(120, Math.min(panes.headerRoom, panes.sideWidth * 1.5)))
+            editor: root
+            kind: "grid"
+            label: I18n.tr("Cover")
+        }
+
+        PaneScroll {
+            shown: root.tab
 
             Pane {
-                id: gamePane
                 key: "game"
 
                 DialogSection {
@@ -401,55 +387,54 @@ OverlayDialog {
                 DialogSection {
                     title: I18n.tr("Artwork")
 
-                    Item {
+                    Row {
                         id: art
 
-                        readonly property real gap: Theme.spacingS
-                        readonly property real side: width - cover.width - gap
+                        readonly property real side: Math.round(width * 0.3)
 
                         width: parent.width
-                        height: cover.height
+                        height: 156
+                        spacing: Theme.spacingS
 
                         ArtworkTile {
                             id: cover
-                            width: Math.round(parent.width * 0.24)
-                            height: Math.round(width * 1.5)
+                            visible: !panes.wide
+                            width: 104
+                            height: parent.height
                             editor: root
                             kind: "grid"
                             label: I18n.tr("Cover")
                         }
 
                         ArtworkTile {
-                            id: banner
-                            anchors.right: parent.right
-                            width: art.side
-                            height: parent.height - icon.height - art.gap
+                            width: parent.width - art.side - art.spacing - (cover.visible ? cover.width + art.spacing : 0)
+                            height: parent.height
                             editor: root
                             kind: "hero"
                             label: I18n.tr("Banner")
                         }
 
-                        ArtworkTile {
-                            anchors.left: banner.left
-                            anchors.bottom: parent.bottom
-                            width: art.side - icon.width - art.gap
-                            height: icon.height
-                            editor: root
-                            kind: "logo"
-                            label: I18n.tr("Logo")
-                            crop: false
-                        }
+                        Column {
+                            width: art.side
+                            spacing: art.spacing
 
-                        ArtworkTile {
-                            id: icon
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            width: Math.round(parent.height / 3)
-                            height: width
-                            editor: root
-                            kind: "icon"
-                            label: I18n.tr("Icon")
-                            crop: false
+                            ArtworkTile {
+                                width: parent.width
+                                height: (art.height - art.spacing) / 2
+                                editor: root
+                                kind: "logo"
+                                label: I18n.tr("Logo")
+                                crop: false
+                            }
+
+                            ArtworkTile {
+                                width: parent.width
+                                height: (art.height - art.spacing) / 2
+                                editor: root
+                                kind: "icon"
+                                label: I18n.tr("Icon")
+                                crop: false
+                            }
                         }
                     }
                 }
@@ -545,6 +530,28 @@ OverlayDialog {
                 }
 
                 DialogSection {
+                    title: I18n.tr("Environment variables")
+                    headerActions: DButton {
+                        variant: "text"
+                        iconName: "add"
+                        text: I18n.tr("Add")
+                        onClicked: variables.add()
+                    }
+
+                    SettingsGroup {
+                        VariableList {
+                            id: variables
+                            width: parent.width
+                            emptyText: I18n.tr("None. The game gets these when it starts.")
+                        }
+                    }
+                }
+            }
+
+            Pane {
+                key: "performance"
+
+                DialogSection {
                     title: I18n.tr("Performance")
 
                     SettingsGroup {
@@ -571,28 +578,6 @@ OverlayDialog {
                         outlined: true
                         labelText: I18n.tr("gamescope options")
                         onAccepted: root.submit()
-                    }
-                }
-            }
-
-            Pane {
-                key: "environment"
-
-                DialogSection {
-                    title: I18n.tr("Environment variables")
-                    headerActions: DButton {
-                        variant: "text"
-                        iconName: "add"
-                        text: I18n.tr("Add")
-                        onClicked: variables.add()
-                    }
-
-                    SettingsGroup {
-                        VariableList {
-                            id: variables
-                            width: parent.width
-                            emptyText: I18n.tr("None. The game gets these when it starts.")
-                        }
                     }
                 }
             }

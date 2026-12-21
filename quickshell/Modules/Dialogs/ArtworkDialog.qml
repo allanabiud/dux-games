@@ -32,6 +32,13 @@ OverlayDialog {
             "icon": 1
         })
 
+    readonly property var columns: ({
+            "grid": 4,
+            "hero": 2,
+            "logo": 3,
+            "icon": 5
+        })
+
     signal settingsRequested
 
     function show(target) {
@@ -110,6 +117,24 @@ OverlayDialog {
         }, () => ToastService.info(I18n.tr("Artwork updated")));
     }
 
+    // The picture the game has now, or will have once the editor saves it.
+    function currentArt(name) {
+        const picked = draft?.artOf(name);
+        return picked ? picked.thumb : Paths.fileUrl(game?.art?.[name] ?? "");
+    }
+
+    function tabFor(name, label, icon) {
+        const image = currentArt(name);
+        return {
+            "key": name,
+            "label": label,
+            "icon": icon,
+            "image": image,
+            "cropImage": name === "grid" || name === "hero",
+            "detail": image ? I18n.tr("Set") : I18n.tr("None")
+        };
+    }
+
     function matchLabel(match) {
         const year = match.release_date ? new Date(match.release_date * 1000).getFullYear() : 0;
         return year ? `${match.name} (${year})` : match.name;
@@ -119,7 +144,7 @@ OverlayDialog {
     showCancel: !draft
     cancelText: I18n.tr("Close")
     onClosed: draft?.returnFromArtwork()
-    maximumWidth: 760
+    maximumWidth: 920
 
     Connections {
         target: Games
@@ -128,69 +153,59 @@ OverlayDialog {
         }
     }
 
-    DSearchField {
-        id: searchField
-        width: parent.width
-        placeholderText: I18n.tr("Search SteamGridDB")
-        onAccepted: root.search()
-    }
-
-    DDropdown {
-        dropdownWidth: parent.width
-        visible: root.matches.length > 0
-        options: root.matches.map(match => root.matchLabel(match))
-        optionValues: root.matches.map(match => String(match.id))
-        Binding on currentValue {
-            value: String(root.sgdbId)
-        }
-        onValueChanged: value => {
-            const picked = root.matches.find(match => String(match.id) === value);
-            if (!picked)
-                return;
-            root.sgdbId = picked.id;
-            root.draft?.useMatch(picked.id);
+    SidePanes {
+        height: root.paneHeight
+        tabs: [root.tabFor("grid", I18n.tr("Cover"), "image"), root.tabFor("hero", I18n.tr("Banner"), "panorama"), root.tabFor("logo", I18n.tr("Logo"), "title"), root.tabFor("icon", I18n.tr("Icon"), "apps")]
+        current: root.kind
+        onPicked: key => {
+            root.kind = key;
             root.loadImages();
         }
-    }
 
-    Row {
-        spacing: Theme.spacingS
+        DSearchField {
+            id: searchField
 
-        PadButton {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: Gamepad.hinting
-            text: Gamepad.labels.previous
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.margins: Theme.spacingM
+            width: (parent.width - Theme.spacingM * 2 - Theme.spacingS) * (match.visible ? 0.5 : 1)
+            placeholderText: I18n.tr("Search SteamGridDB")
+            onAccepted: root.search()
         }
 
-        DButtonGroup {
-            anchors.verticalCenter: parent.verticalCenter
-            model: [I18n.tr("Cover"), I18n.tr("Banner"), I18n.tr("Logo"), I18n.tr("Icon")]
-            currentIndex: root.kinds.indexOf(root.kind)
-            onSelectionChanged: (index, selected) => {
-                if (!selected)
+        DDropdown {
+            id: match
+
+            anchors.verticalCenter: searchField.verticalCenter
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.spacingM
+            dropdownWidth: searchField.width
+            visible: root.matches.length > 0
+            options: root.matches.map(match => root.matchLabel(match))
+            optionValues: root.matches.map(match => String(match.id))
+            Binding on currentValue {
+                value: String(root.sgdbId)
+            }
+            onValueChanged: value => {
+                const picked = root.matches.find(match => String(match.id) === value);
+                if (!picked)
                     return;
-                root.kind = root.kinds[index];
+                root.sgdbId = picked.id;
+                root.draft?.useMatch(picked.id);
                 root.loadImages();
             }
         }
 
-        PadButton {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: Gamepad.hinting
-            text: Gamepad.labels.next
-        }
-    }
-
-    Item {
-        width: parent.width
-        height: 360
-
         DGridView {
             id: grid
 
-            anchors.fill: parent
+            anchors.top: searchField.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: Theme.spacingM
             clip: true
-            cellWidth: Math.floor(width / (root.kind === "hero" ? 2 : 4))
+            cellWidth: Math.floor(width / root.columns[root.kind])
             cellHeight: Math.round((cellWidth - Theme.spacingS) * root.ratios[root.kind]) + Theme.spacingS
             model: root.images
             activeFocusOnTab: count > 0 || activeFocus
@@ -272,7 +287,7 @@ OverlayDialog {
 
         StyledText {
             anchors.centerIn: parent
-            width: parent.width
+            width: parent.width - Theme.spacingXL * 2
             horizontalAlignment: Text.AlignHCenter
             visible: !root.loading && root.images.length === 0
             text: root.failure || (root.sgdbId === 0 ? I18n.tr("No game with this name on SteamGridDB") : I18n.tr("Nothing of this type yet"))

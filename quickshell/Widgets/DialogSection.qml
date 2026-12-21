@@ -14,6 +14,8 @@ Column {
 
     SettingsSectionLabel {
         id: label
+        // The focus ring of a button reaches over what is below.
+        z: 1
         topGap: 0
         bottomGap: 0
     }

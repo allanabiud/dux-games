@@ -18,6 +18,8 @@ OverlayDialog {
 
     // What the backend knows about the chosen file.
     property var info: null
+    // The other fields wait until it is known what the file is.
+    readonly property bool known: info !== null
     property bool needsExecutable: false
     property bool starting: false
     readonly property string windowsPath: "Z:" + (install?.dir ?? "").replace(/\//g, "\\")
@@ -77,7 +79,16 @@ OverlayDialog {
             root.info = result;
             if (!root.ownName)
                 nameField.text = result.name;
+            nameField.forceActiveFocus();
         });
+    }
+
+    function change() {
+        request++;
+        info = null;
+        needsExecutable = false;
+        failure = "";
+        pathField.forceActiveFocus();
     }
 
     function suggestFolder() {
@@ -135,7 +146,7 @@ OverlayDialog {
     title: asking ? I18n.tr("Install a game") : running ? I18n.tr("Installing %1").arg(install.name) : install.error ? I18n.tr("Could not install %1").arg(install.name) : choices.length > 0 ? I18n.tr("Installed %1").arg(install.name) : I18n.tr("No new game found")
     maximumWidth: 640
     cancelText: asking ? I18n.tr("Cancel") : running ? I18n.tr("Hide") : I18n.tr("Later")
-    acceptEnabled: asking ? complete && !starting : Installer.done
+    acceptEnabled: asking ? known && complete && !starting : Installer.done
     onAccepted: asking ? start() : next()
 
     StyledText {
@@ -151,14 +162,66 @@ OverlayDialog {
         spacing: Theme.spacingM
         visible: root.asking
 
+        Column {
+            width: parent.width
+            spacing: Theme.spacingS
+            visible: !root.known
+
+            DIcon {
+                anchors.horizontalCenter: parent.horizontalCenter
+                name: "install_desktop"
+                size: Theme.iconSizeLarge * 1.5
+                color: Theme.primary
+            }
+
+            StyledText {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: I18n.tr("Choose an installer")
+                font.pixelSize: Theme.fontSizeLarge
+                font.weight: Theme.fontWeightMedium
+            }
+
+            StyledText {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: I18n.tr("A Windows setup, or a Linux installer such as GOG's.")
+                color: Theme.surfaceVariantText
+                wrapMode: Text.Wrap
+            }
+        }
+
+        SettingsGroup {
+            visible: root.known
+
+            SettingsRow {
+                title: pathField.text.split("/").pop()
+                subtitle: (Games.isWindows(root.info) ? I18n.tr("Windows installer") : I18n.tr("Linux installer")) + (root.info?.kind === "gog" ? " · GOG" : "")
+                leading: PlatformLogo {
+                    anchors.verticalCenter: parent?.verticalCenter
+                    game: root.info
+                    size: Theme.iconSize
+                    color: Theme.primary
+                }
+
+                DButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    variant: "text"
+                    text: I18n.tr("Change")
+                    onClicked: root.change()
+                }
+            }
+        }
+
         PathField {
             id: pathField
             width: parent.width
+            visible: !root.known
             label: I18n.tr("Windows or Linux installer")
             dialogTitle: I18n.tr("Choose the installer")
             startDir: text ? text.slice(0, text.lastIndexOf("/")) : ""
             onTextChanged: inspecting.restart()
-            onAccepted: root.start()
+            onAccepted: root.inspect()
 
             Timer {
                 id: inspecting
@@ -170,6 +233,7 @@ OverlayDialog {
         DTextField {
             id: nameField
             width: parent.width
+            visible: root.known
             outlined: true
             labelText: I18n.tr("Name")
             onTextEdited: root.ownName = text !== ""
@@ -180,6 +244,7 @@ OverlayDialog {
         PathField {
             id: folderField
             width: parent.width
+            visible: root.known
             folder: true
             label: I18n.tr("Install folder")
             dialogTitle: I18n.tr("Choose the install folder")
@@ -308,7 +373,7 @@ OverlayDialog {
             onClicked: root.discardRequested()
         },
         DButton {
-            visible: !root.running
+            visible: !root.running && (!root.asking || root.known)
             text: root.asking ? root.needsExecutable ? I18n.tr("Allow and install") : I18n.tr("Install") : root.choices.length > 0 ? I18n.tr("Continue") : I18n.tr("Choose file")
             enabled: root.acceptEnabled
             onClicked: root.asking ? root.start() : root.next()

@@ -20,7 +20,37 @@ OverlayDialog {
     property bool resultSeen: true
     readonly property bool progressShown: Components.current?.game === gameId && (Components.working || !resultSeen)
     readonly property string filter: searchField.text.trim().toLowerCase()
-    readonly property var shown: filter === "" ? components : components.filter(entry => (entry.name + " " + entry.title).toLowerCase().includes(filter))
+    property string group: "common"
+    readonly property var groups: [["common", I18n.tr("Common"), "star"], ["dlls", I18n.tr("Libraries"), "extension"], ["fonts", I18n.tr("Fonts"), "text_fields"], ["settings", I18n.tr("Settings"), "tune"]]
+    // A search goes through all groups.
+    readonly property var shown: filter === "" ? inGroup(group) : components.filter(entry => (entry.name + " " + entry.title).toLowerCase().includes(filter))
+
+    function inGroup(key) {
+        return components.filter(entry => key === "common" ? entry.common : entry.kind === key);
+    }
+
+    function openGroup(key) {
+        searchField.text = "";
+        group = key;
+    }
+
+    // For the gamepad's shoulder buttons.
+    function turnPage(delta) {
+        const keys = groups.map(entry => entry[0]);
+        openGroup(keys[(keys.indexOf(group) + delta + keys.length) % keys.length]);
+    }
+
+    function tabFor(entry) {
+        const all = inGroup(entry[0]);
+        const picked = all.filter(component => chosen.includes(component.name)).length;
+        return {
+            "key": entry[0],
+            "label": entry[1],
+            "icon": entry[2],
+            "detail": loading ? "…" : picked > 0 ? I18n.tr("%1 chosen").arg(picked) : I18n.tr("%1 available").arg(all.length),
+            "accented": picked > 0
+        };
+    }
 
     function show(game) {
         gameId = game.id;
@@ -30,6 +60,7 @@ OverlayDialog {
         failure = "";
         resultSeen = true;
         searchField.text = "";
+        group = "common";
         open();
         if (!progressShown)
             searchField.forceActiveFocus();
@@ -122,16 +153,8 @@ OverlayDialog {
 
     title: !progressShown ? I18n.tr("Add components") : I18n.tr("%1 of %2 added").arg(Components.current.done.length).arg(Components.current.names.length)
     supportingText: progressShown ? (Components.working ? I18n.tr("For the prefix of %1. This goes on when you close the dialog.") : I18n.tr("For the prefix of %1.")).arg(gameName) : I18n.tr("For the prefix of %1, with winetricks. Add only what the game needs.").arg(gameName)
-    maximumWidth: 680
+    maximumWidth: progressShown ? 680 : 900
     cancelText: I18n.tr("Close")
-
-    DTextField {
-        id: searchField
-        width: parent.width
-        visible: !root.progressShown
-        outlined: true
-        labelText: I18n.tr("Search, such as vcrun2022")
-    }
 
     StyledText {
         width: parent.width
@@ -141,95 +164,70 @@ OverlayDialog {
         wrapMode: Text.Wrap
     }
 
-    StyledText {
-        width: parent.width
-        visible: root.failure === "" && !root.loading && !root.progressShown && root.shown.length === 0
-        text: I18n.tr("Nothing found")
-        color: Theme.surfaceVariantText
-    }
+    SidePanes {
+        height: root.paneHeight - Theme.spacingXL
+        visible: !root.progressShown
+        tabs: root.groups.map(entry => root.tabFor(entry))
+        current: root.filter === "" ? root.group : ""
+        onPicked: key => root.openGroup(key)
 
-    DLoadingIndicator {
-        anchors.horizontalCenter: parent.horizontalCenter
-        visible: root.loading && !root.progressShown
-    }
+        DSearchField {
+            id: searchField
 
-    DListView {
-        id: list
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.margins: Theme.spacingM
+            placeholderText: I18n.tr("Search, such as vcrun2022")
+        }
 
-        width: parent.width
-        height: 340
-        visible: root.components.length > 0 && !root.progressShown
-        clip: true
-        spacing: Theme.groupedListGap
-        model: root.shown
+        DLoadingIndicator {
+            anchors.centerIn: parent
+            visible: root.loading
+        }
 
-        delegate: Rectangle {
-            id: row
+        StyledText {
+            anchors.centerIn: parent
+            visible: root.failure === "" && !root.loading && root.shown.length === 0
+            text: I18n.tr("Nothing found")
+            color: Theme.surfaceVariantText
+        }
 
-            required property var modelData
-            required property int index
-            readonly property bool picked: modelData.installed || root.chosen.includes(modelData.name)
+        DListView {
+            id: list
 
-            width: list.width
-            height: Theme.listItemTwoLineHeight
-            radius: Theme.groupedListInnerRadius
-            color: Theme.floatingWindowNestedSurface
+            readonly property int columns: width > 520 ? 2 : 1
 
-            DActionButton {
-                id: check
+            anchors.top: searchField.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: Theme.spacingM
+            clip: true
+            spacing: Theme.spacingXS
+            cacheBuffer: 600
+            model: Math.ceil(root.shown.length / columns)
 
-                anchors.left: parent.left
-                anchors.leftMargin: Theme.spacingS
-                anchors.verticalCenter: parent.verticalCenter
-                buttonSize: Theme.iconButtonSize
-                enabled: !row.modelData.installed
-                iconFilled: row.picked
-                iconName: row.picked ? "check_box" : "check_box_outline_blank"
-                iconColor: row.picked ? Theme.primary : Theme.surfaceVariantText
-                Accessible.name: row.modelData.name
-                Accessible.checkable: true
-                Accessible.checked: row.picked
-                onClicked: root.toggle(row.modelData)
-                onActiveFocusChanged: {
-                    if (activeFocus)
-                        list.positionViewAtIndex(row.index, ListView.Contain);
+            delegate: Row {
+                id: line
+
+                required property int index
+
+                spacing: Theme.spacingXS
+
+                Repeater {
+                    model: list.columns
+
+                    ComponentTile {
+                        required property int index
+
+                        width: (list.width - line.spacing * (list.columns - 1)) / list.columns
+                        entry: root.shown[line.index * list.columns + index] ?? null
+                        chosen: entry !== null && root.chosen.includes(entry.name)
+                        onToggled: root.toggle(entry)
+                        onReached: list.positionViewAtIndex(line.index, ListView.Contain)
+                    }
                 }
-            }
-
-            Column {
-                anchors.left: check.right
-                anchors.right: state.left
-                anchors.margins: Theme.spacingS
-                anchors.verticalCenter: parent.verticalCenter
-
-                StyledText {
-                    width: parent.width
-                    text: row.modelData.name
-                    elide: Text.ElideRight
-                    wrapMode: Text.NoWrap
-                }
-
-                StyledText {
-                    width: parent.width
-                    visible: text !== ""
-                    text: row.modelData.title
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.surfaceVariantText
-                    elide: Text.ElideRight
-                    wrapMode: Text.NoWrap
-                }
-            }
-
-            StyledText {
-                id: state
-
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.spacingM
-                anchors.verticalCenter: parent.verticalCenter
-                text: row.modelData.installed ? I18n.tr("Installed") : row.modelData.kind === "fonts" ? I18n.tr("Font") : row.modelData.kind === "settings" ? I18n.tr("Setting") : ""
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.surfaceVariantText
-                wrapMode: Text.NoWrap
             }
         }
     }

@@ -19,6 +19,8 @@ Popup {
     default property alias content: dialog.content
     property alias actions: dialog.actions
 
+    // What a SidePanes can take without making the dialog scroll.
+    readonly property real paneHeight: Math.max(260, Math.min(460, height - 190))
     readonly property bool fieldFocused: dialog.Window.activeFocusItem instanceof TextInput
 
     signal accepted
