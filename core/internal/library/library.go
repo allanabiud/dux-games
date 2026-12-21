@@ -22,6 +22,8 @@ import (
 
 var ErrNotFound = errors.New("game not found")
 
+var launcherID = regexp.MustCompile(`^(lutris):[^\s/]+$`)
+
 var dllName = regexp.MustCompile(`^\*?[A-Za-z0-9_.+-]+$`)
 
 const (
@@ -63,6 +65,10 @@ type Game struct {
 	Added      int64             `json:"added"`
 	LastPlayed int64             `json:"lastPlayed,omitempty"`
 	Playtime   int64             `json:"playtime,omitempty"`
+	// Launcher is the other launcher this game only starts through, and its ID there: "lutris:12". It has no Exec then.
+	Launcher string `json:"launcher,omitempty"`
+	// Counted is the playtime that was already taken over from each launcher, in seconds.
+	Counted map[string]int64 `json:"counted,omitempty"`
 }
 
 func (g Game) clone() Game {
@@ -70,6 +76,7 @@ func (g Game) clone() Game {
 	g.Art = maps.Clone(g.Art)
 	g.Dlls = maps.Clone(g.Dlls)
 	g.Tools = slices.Clone(g.Tools)
+	g.Counted = maps.Clone(g.Counted)
 	g.Collections = slices.Clone(g.Collections)
 	return g
 }
@@ -146,6 +153,7 @@ func (l *Library) Save(g Game) (Game, error) {
 		old.Name, old.Exec, old.Args, old.Dir = g.Name, g.Exec, g.Args, g.Dir
 		old.Env, old.Hidden, old.NoFixes = maps.Clone(g.Env), g.Hidden, g.NoFixes
 		old.Wrapper, old.Tools, old.Gamescope = g.Wrapper, slices.Clone(g.Tools), g.Gamescope
+		old.Launcher = g.Launcher
 		old.Platform, old.Runner, old.Prefix, old.Dlls = g.Platform, g.Runner, g.Prefix, maps.Clone(g.Dlls)
 		saved = old.clone()
 	})
@@ -159,7 +167,7 @@ func (l *Library) Add(id string, g Game) (Game, error) {
 		return Game{}, err
 	}
 	g.Added = time.Now().Unix()
-	g.LastPlayed, g.Playtime, g.Art = 0, 0, nil
+	g.LastPlayed, g.Playtime, g.Counted, g.Art = 0, 0, nil, nil
 	return g, l.change(func(games []Game) ([]Game, error) { return append(games, g.clone()), nil })
 }
 
@@ -175,7 +183,7 @@ func (l *Library) complete(g *Game) error {
 	if err := validate(*g); err != nil {
 		return err
 	}
-	if g.Dir == "" {
+	if g.Dir == "" && g.Launcher == "" {
 		g.Dir = filepath.Dir(g.Exec)
 	}
 	l.setPrefix(g)
@@ -195,9 +203,26 @@ func (l *Library) Update(id string, edit func(*Game)) error {
 	})
 }
 
+// AddPlaytime takes over what was played in another launcher, in all so far. What was counted before is left out.
+func (l *Library) AddPlaytime(id, launcher string, total, lastPlayed int64) error {
+	return l.Update(id, func(g *Game) {
+		g.Playtime += g.Uncounted(launcher, total)
+		g.LastPlayed = max(g.LastPlayed, lastPlayed)
+		if g.Counted == nil {
+			g.Counted = map[string]int64{}
+		}
+		g.Counted[launcher] = max(g.Counted[launcher], total)
+	})
+}
+
+// Uncounted is how much of the time played in another launcher is missing here.
+func (g Game) Uncounted(launcher string, total int64) int64 {
+	return max(0, total-g.Counted[launcher])
+}
+
 func (l *Library) setPrefix(g *Game) {
 	switch {
-	case g.Platform != Windows:
+	case g.Platform != Windows, g.Launcher != "":
 		g.Runner, g.Prefix, g.Dlls = "", "", nil
 	case g.Prefix == "":
 		dir := l.PrefixDir()
@@ -303,7 +328,7 @@ func (l *Library) change(edit func([]Game) ([]Game, error)) error {
 		return err
 	}
 	version := linuxOnlyVersion
-	if slices.ContainsFunc(next, func(g Game) bool { return g.Platform == Windows }) {
+	if slices.ContainsFunc(next, func(g Game) bool { return g.Platform == Windows || g.Launcher != "" }) {
 		version = fileVersion
 	}
 	data, err := json.MarshalIndent(file{Version: version, Games: next}, "", "  ")
@@ -321,13 +346,18 @@ func validate(g Game) error {
 	switch {
 	case g.Name == "":
 		return errors.New("a game needs a name")
+	case g.Launcher != "":
+		if !launcherID.MatchString(g.Launcher) {
+			return fmt.Errorf("unknown launcher %q", g.Launcher)
+		}
+		return nil
 	case !filepath.IsAbs(g.Exec):
 		return errors.New("the executable has to be a full path")
 	case g.Dir != "" && !filepath.IsAbs(g.Dir):
 		return errors.New("the working folder has to be a full path")
 	case g.Platform != "" && g.Platform != Windows:
 		return fmt.Errorf("unknown platform %q", g.Platform)
-	case g.Platform == Windows && !isWindowsProgram(g.Exec):
+	case g.Platform == Windows && !IsWindowsProgram(g.Exec):
 		return errors.New("a Windows game starts with an .exe or .bat file")
 	case g.Prefix != "" && !filepath.IsAbs(g.Prefix):
 		return errors.New("the prefix has to be a full path")
@@ -355,7 +385,7 @@ func validate(g Game) error {
 		}
 	}
 	for name, order := range g.Dlls {
-		if !dllName.MatchString(name) {
+		if !IsDLLName(name) {
 			return fmt.Errorf("%q is not a valid DLL name", name)
 		}
 		if !slices.Contains([]string{"n,b", "b,n", "n", "b", ""}, order) {
@@ -365,13 +395,17 @@ func validate(g Game) error {
 	return nil
 }
 
-func isWindowsProgram(path string) bool {
+// IsWindowsProgram is whether Windows would start a file of this name.
+func IsWindowsProgram(path string) bool {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".exe", ".bat", ".cmd":
 		return true
 	}
 	return false
 }
+
+// IsDLLName also takes the star that Wine knows for DLLs loaded by path.
+func IsDLLName(name string) bool { return dllName.MatchString(name) }
 
 func newID() string {
 	raw := make([]byte, 6)
