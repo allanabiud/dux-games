@@ -12,6 +12,26 @@ OverlayDialog {
     property string failure: ""
     readonly property bool isNew: !game.id
     readonly property bool windows: Games.isWindows(game)
+    property bool useFixes: true
+    // What Proton knows the game as, null until the answer is there.
+    property var known: null
+    readonly property string fixesFor: opened && tab === "windows" ? JSON.stringify([gameName, execField.text.trim(), runnerRow.runner]) : ""
+
+    onFixesForChanged: {
+        const asked = fixesFor;
+        if (asked === "")
+            return;
+        const [name, exec, runner] = JSON.parse(asked);
+        Backend.call("games.fixes", {
+            "name": name,
+            "exec": exec,
+            "runner": runner
+        }, result => {
+            if (asked === root.fixesFor)
+                root.known = result.error ? null : result;
+        });
+    }
+
     // What a game can be started with, and which of it this one uses.
     readonly property var toolRows: [["mangohud", "MangoHud", I18n.tr("Shows the frame rate and temperatures")], ["gamemode", "GameMode", I18n.tr("Sets the system up for speed while you play")], ["gamescope", "gamescope", I18n.tr("Scales the picture and limits the frame rate")]]
     property var launchTools: null
@@ -194,6 +214,8 @@ OverlayDialog {
         prefixField.text = next.prefix || "";
         runnerRow.runner = next.runner || "";
         dlls.load(next.dlls || {});
+        useFixes = next.noFixes !== true;
+        known = null;
         wrapperField.text = next.wrapper || "";
         gamescopeField.text = next.gamescope || "";
         tools = next.tools || [];
@@ -250,6 +272,7 @@ OverlayDialog {
                 "runner": runnerRow.runner,
                 "prefix": prefixField.text.trim(),
                 "dlls": dlls.collect(),
+                "noFixes": !useFixes,
                 "wrapper": wrapperField.text.trim(),
                 "tools": tools,
                 "gamescope": gamescopeField.text.trim()
@@ -434,6 +457,20 @@ OverlayDialog {
                     SettingsGroup {
                         RunnerRow {
                             id: runnerRow
+                        }
+
+                        SettingsToggleRow {
+                            text: I18n.tr("Game fixes")
+                            description: {
+                                if (!root.known)
+                                    return "";
+                                if (!root.known.proton)
+                                    return I18n.tr("Only with Proton");
+                                return root.known.fixes.found ? I18n.tr("Known for %1").arg(root.known.fixes.title) : I18n.tr("None known for this game");
+                            }
+                            checked: root.useFixes
+                            enabled: root.known?.proton === true
+                            onToggled: on => root.useFixes = on
                         }
                     }
 

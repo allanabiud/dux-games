@@ -195,6 +195,7 @@ func (b *Backend) routes() *ipc.Mux {
 	mux.Handle("games.remove", b.handleRemove)
 	mux.Handle("games.launch", b.handleLaunch)
 	mux.Handle("games.stop", b.handleStop)
+	mux.Handle("games.fixes", b.handleFixes)
 	mux.Handle("games.launchTools", b.handleLaunchTools)
 	mux.Handle("games.tool", b.handleTool)
 	mux.Handle("install.inspect", b.handleInspect)

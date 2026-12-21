@@ -191,6 +191,7 @@ func (b *Backend) launch(id string) (settingUp bool, err error) {
 		return false, errToolRunning
 	}
 	if game.Platform == library.Windows {
+		b.compat.UseFixes(&game)
 		through, err := b.compat.Prepare(b.ctx, game)
 		if err != nil {
 			return false, err
@@ -222,6 +223,16 @@ func isExecutable(path string) bool {
 // handleLaunchTools tells which tools can be used for games here.
 func (b *Backend) handleLaunchTools(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
 	w.Respond(req.ID, map[string]any{"installed": runner.Installed(), "vulkan": b.compat.HasVulkan()})
+}
+
+// handleFixes tells what Proton would do for a game as it stands in the dialog.
+func (b *Backend) handleFixes(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	fixes, proton := b.compat.Fixes(library.Game{
+		Name:   params.StringOpt(req.Params, "name", ""),
+		Exec:   params.StringOpt(req.Params, "exec", ""),
+		Runner: params.StringOpt(req.Params, "runner", ""),
+	})
+	w.Respond(req.ID, map[string]any{"fixes": fixes, "proton": proton})
 }
 
 func makeExecutable(path string) error {
