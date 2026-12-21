@@ -20,6 +20,7 @@ const (
 	btnTR2    = 0x139
 	btnSelect = 0x13a
 	btnStart  = 0x13b
+	btnThumbR = 0x13e
 	btnUp     = 0x220
 	btnDown   = 0x221
 	btnLeft   = 0x222
@@ -80,6 +81,7 @@ func actionsOf(layout, vendor, driver string) map[uint16]string {
 		btnTR:     "next",
 		btnStart:  "settings",
 		btnSelect: "more",
+		btnThumbR: "search",
 	}
 	if layout == LayoutNintendo {
 		actions[btnSouth], actions[btnEast] = actions[btnEast], actions[btnSouth]

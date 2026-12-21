@@ -75,6 +75,7 @@ func TestButtonsFollowTheirPlaceOnThePad(t *testing.T) {
 	assert.Equal(t, "play", xbox[btnNorth])
 	assert.Equal(t, "menu", xbox[btnWest])
 	assert.Equal(t, "accept", xbox[btnSouth])
+	assert.Equal(t, "search", xbox[btnThumbR])
 	sony := actionsOf(LayoutPlayStation, vendorSony, "playstation")
 	assert.Equal(t, "menu", sony[btnNorth])
 	nintendo := actionsOf(LayoutNintendo, vendorNintendo, "nintendo")

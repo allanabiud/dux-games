@@ -46,7 +46,7 @@ func prepare(file *os.File) map[uint16]axis {
 			}
 		}
 		setMask(fd, evAbs, used, axisCount/8)
-		setMask(fd, evKey, []uint16{btnSouth, btnEast, btnNorth, btnWest, btnTL, btnTR, btnTL2, btnTR2, btnSelect, btnStart, btnUp, btnDown, btnLeft, btnRight}, keyMaskSize)
+		setMask(fd, evKey, []uint16{btnSouth, btnEast, btnNorth, btnWest, btnTL, btnTR, btnTL2, btnTR2, btnSelect, btnStart, btnThumbR, btnUp, btnDown, btnLeft, btnRight}, keyMaskSize)
 	})
 	return axes
 }
