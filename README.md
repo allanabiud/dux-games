@@ -32,9 +32,13 @@ Arguments, working folder and environment variables for each game.
 
 ## Screenshots
 
-| Covers | Game page | Settings |
-| --- | --- | --- |
-| <img src="assets/screenshots/library.webp" alt="The covers view"> | <img src="assets/screenshots/game.webp" alt="The page of a game"> | <img src="assets/screenshots/settings.webp" alt="The appearance settings"> |
+| Covers | Banners |
+| --- | --- |
+| <img src="assets/screenshots/library.webp" alt="The covers view"> | <img src="assets/screenshots/banners.webp" alt="The banners view"> |
+
+| Game page | Settings |
+| --- | --- |
+| <img src="assets/screenshots/game.webp" alt="The page of a game"> | <img src="assets/screenshots/settings.webp" alt="The appearance settings"> |
 
 ## Planned
 
