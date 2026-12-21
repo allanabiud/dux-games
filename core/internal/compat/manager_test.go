@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/allanabiud/dux-games/core/internal/library"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -330,6 +331,16 @@ func TestGetsUmuWhenThereIsNone(t *testing.T) {
 	path, err := m.umu()
 	require.NoError(t, err)
 	assert.Equal(t, m.ownUmu, path)
+
+	// A build from elsewhere is there without it.
+	require.NoError(t, os.RemoveAll(m.umuDir))
+	launch, err := m.Prepare(t.Context(), library.Game{Platform: library.Windows, Runner: m.target("GE-Proton9-1"), Prefix: t.TempDir()})
+	require.NoError(t, err)
+	assert.Equal(t, []string{path}, launch.Command)
+	require.NoError(t, os.RemoveAll(m.umuDir))
+	github.serve = func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) }
+	_, err = m.Prepare(t.Context(), library.Game{Platform: library.Windows, Runner: m.target("GE-Proton9-1"), Prefix: t.TempDir()})
+	assert.ErrorContains(t, err, "cannot get umu")
 }
 
 func TestExtractStaysInItsFolder(t *testing.T) {

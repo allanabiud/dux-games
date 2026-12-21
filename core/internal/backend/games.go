@@ -176,7 +176,7 @@ func (b *Backend) launch(id string) (settingUp bool, err error) {
 	}
 	var command []string
 	if game.Platform == library.Windows {
-		through, err := b.compat.Prepare(game)
+		through, err := b.compat.Prepare(b.ctx, game)
 		if err != nil {
 			return false, err
 		}

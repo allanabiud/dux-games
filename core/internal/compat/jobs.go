@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"time"
 
+	"github.com/allanabiud/dux-games/core/internal/library"
 	"github.com/duxlabs-dev/dux-go/atomicfile"
 	"github.com/duxlabs-dev/dux-go/log"
 )
@@ -23,6 +25,7 @@ const (
 	StageCancel   = "cancel"
 
 	reportInterval = 500 * time.Millisecond
+	umuLimit       = 30 * time.Second
 	jobsFile       = "downloads.json"
 )
 
@@ -307,6 +310,23 @@ func (m *Manager) hold(ctx context.Context) (release func(), err error) {
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
+}
+
+// Prepare also gets umu for a Proton build that did not come from here.
+func (m *Manager) Prepare(ctx context.Context, g library.Game) (Launch, error) {
+	launch, err := m.Finder.Prepare(g)
+	if !errors.Is(err, ErrNoUmu) {
+		return launch, err
+	}
+	if _, err := exec.LookPath("python3"); err != nil {
+		return Launch{}, ErrNoPython
+	}
+	ctx, cancel := context.WithTimeout(ctx, umuLimit)
+	defer cancel()
+	if _, err := m.needUmu(ctx); err != nil {
+		return Launch{}, fmt.Errorf("cannot get umu, which starts Proton: %w", err)
+	}
+	return m.Finder.Prepare(g)
 }
 
 // needUmu downloads umu when neither the system nor an earlier download has it.
