@@ -128,6 +128,25 @@ func (b *Backend) handleHide(_ context.Context, w *ipc.ConnWriter, req ipc.Reque
 	respond(w, req, nil, err)
 }
 
+func (b *Backend) handleFavorite(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	favorite := params.BoolOpt(req.Params, "favorite", true)
+	err := b.library.Update(params.StringOpt(req.Params, "id", ""), func(g *library.Game) { g.Favorite = favorite })
+	b.publishGames()
+	respond(w, req, nil, err)
+}
+
+func (b *Backend) handleSetCollections(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	err := b.library.SetCollections(params.StringOpt(req.Params, "id", ""), params.StringSlice(req.Params, "names"))
+	b.publishGames()
+	respond(w, req, nil, err)
+}
+
+func (b *Backend) handleRenameCollection(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	err := b.library.RenameCollection(params.StringOpt(req.Params, "from", ""), params.StringOpt(req.Params, "to", ""))
+	b.publishGames()
+	respond(w, req, nil, err)
+}
+
 func (b *Backend) handleRemove(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
 	id := params.StringOpt(req.Params, "id", "")
 	running := b.runner.Running()
