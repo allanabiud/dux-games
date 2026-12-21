@@ -43,7 +43,7 @@ Item {
                 if (root.source.error)
                     return I18n.tr("Can't be read");
                 if (root.source.new + root.source.known === 0)
-                    return I18n.tr("No Linux games found");
+                    return I18n.tr("No games found");
                 if (root.source.known === 0)
                     return I18n.tr("%1 new").arg(root.source.new);
                 return I18n.tr("%1 new, %2 already in your library").arg(root.source.new).arg(root.source.known);

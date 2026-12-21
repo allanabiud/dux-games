@@ -7,8 +7,10 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
+	"github.com/allanabiud/dux-games/core/internal/install"
 	"github.com/allanabiud/dux-games/core/internal/library"
 	"github.com/allanabiud/dux-games/core/internal/runner"
 	"github.com/allanabiud/dux-games/core/internal/scan"
@@ -290,7 +292,14 @@ func scanFolder(path string) (string, []scan.Found, error) {
 		return dir, nil, errors.New(dir + ": not a full path")
 	}
 	found, err := scan.Folder(dir)
-	return dir, found, err
+	if err != nil {
+		return dir, nil, err
+	}
+	found = append(found, install.WindowsGames(dir, found)...)
+	slices.SortStableFunc(found, func(a, b scan.Found) int {
+		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+	})
+	return dir, found, nil
 }
 
 // handleDialog answers when the user is done with the desktop's file chooser.

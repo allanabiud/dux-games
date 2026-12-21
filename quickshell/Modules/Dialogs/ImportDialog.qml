@@ -76,7 +76,9 @@ OverlayDialog {
             return {
                 "name": item.name,
                 "exec": exec,
-                "dir": exec.slice(0, exec.lastIndexOf("/")),
+                "dir": exec === item.exec && item.workDir || exec.slice(0, exec.lastIndexOf("/")),
+                "args": exec === item.exec && item.args || "",
+                "platform": item.platform || "",
                 "icon": item.icon
             };
         });
@@ -186,8 +188,21 @@ OverlayDialog {
                 }
             }
 
-            StyledText {
+            PlatformLogo {
+                id: logo
+
                 anchors.left: check.right
+                anchors.leftMargin: Theme.spacingS
+                anchors.verticalCenter: parent.verticalCenter
+                width: Theme.iconSizeMedium
+                horizontalAlignment: Text.AlignHCenter
+                game: row.modelData
+                color: Theme.surfaceVariantText
+                opacity: row.picked ? 1 : 0.6
+            }
+
+            StyledText {
+                anchors.left: logo.right
                 anchors.right: launcher.left
                 anchors.margins: Theme.spacingS
                 anchors.verticalCenter: parent.verticalCenter

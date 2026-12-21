@@ -340,7 +340,7 @@ FocusScope {
             width: parent.width
             visible: !toolbar.searchText
             horizontalAlignment: Text.AlignHCenter
-            text: I18n.tr("Pick the folder you keep your Linux games in, and choose which ones to add.")
+            text: I18n.tr("Pick the folder you keep your games in, and choose which ones to add.")
             color: Theme.surfaceVariantText
             wrapMode: Text.Wrap
         }
