@@ -10,6 +10,8 @@ Singleton {
     id: root
 
     property var pads: []
+    // The package with udev rules that lets games open controllers.
+    property string rulesPackage: ""
     readonly property bool connected: pads.length > 0
     // The window asks for presses only while it is in use. A running game has the pad to itself.
     property bool wanted: false
@@ -103,6 +105,7 @@ Singleton {
         Backend.subscribe("gamepads", state => {
             const before = root.pads;
             root.pads = state.pads || [];
+            root.rulesPackage = state.rules || "";
             if (root.connected)
                 root.layout = root.pads[root.pads.length - 1].layout;
             if (root.known && SettingsData.gamepad && root.pads.length > before.length)

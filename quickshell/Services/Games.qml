@@ -118,7 +118,7 @@ Singleton {
             if (!result.needsExecutable) {
                 focusUntil = Date.now() + 120000;
                 if (result.settingUp)
-                    ToastService.show(I18n.tr("Setting up the prefix for %1. This takes longer the first time.").arg(game.name), {
+                    ToastService.show(game.steamRuntime && !root.isWindows(game) ? I18n.tr("Getting the Steam runtime for %1. This takes a while the first time.").arg(game.name) : I18n.tr("Setting up the prefix for %1. This takes longer the first time.").arg(game.name), {
                         "duration": 6000
                     });
                 return;

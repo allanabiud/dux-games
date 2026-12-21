@@ -18,6 +18,17 @@ SettingsPage {
             settingKey: "gamepad"
         }
 
+        SettingsRow {
+            readonly property var closed: Gamepad.pads.filter(pad => pad.closed).map(pad => pad.name)
+
+            visible: closed.length > 0
+            iconName: "warning"
+            iconColor: Theme.error
+            title: I18n.tr("Some games can't use %1").arg(closed.join(", "))
+            subtitle: Gamepad.rulesPackage ? I18n.tr("Install %1, then reconnect it").arg(Gamepad.rulesPackage) : I18n.tr("Install udev rules for controllers, then reconnect it")
+            keywords: "controller udev rules permissions steam-devices playstation nintendo"
+        }
+
         Repeater {
             model: SettingsData.gamepad && Gamepad.connected ? [["accept", I18n.tr("Select")], ["back", I18n.tr("Back")], ["play", I18n.tr("Play")], ["menu", I18n.tr("Game options")], ["previous", I18n.tr("Previous tab")], ["next", I18n.tr("Next tab")], ["previousGroup", I18n.tr("Previous collection")], ["nextGroup", I18n.tr("Next collection")], ["search", I18n.tr("Search")], ["settings", I18n.tr("Settings")], ["more", I18n.tr("Menu")]] : []
 

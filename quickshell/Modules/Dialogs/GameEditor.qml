@@ -15,6 +15,7 @@ OverlayDialog {
     readonly property string launcher: game.launcher || ""
     readonly property bool windows: Games.isWindows(game) && launcher === ""
     property bool useFixes: true
+    property bool steamRuntime: false
     property bool useDXVK: true
     // What Proton knows the game as, null until the answer is there.
     property var known: null
@@ -222,6 +223,7 @@ OverlayDialog {
         runnerRow.runner = next.runner || "";
         dlls.load(next.dlls || {});
         useFixes = next.noFixes !== true;
+        steamRuntime = next.steamRuntime === true;
         useDXVK = next.noDxvk !== true;
         known = null;
         wrapperField.text = next.wrapper || "";
@@ -282,6 +284,7 @@ OverlayDialog {
                 "prefix": prefixField.text.trim(),
                 "dlls": dlls.collect(),
                 "noFixes": !useFixes,
+                "steamRuntime": !windows && steamRuntime,
                 "noDxvk": !useDXVK,
                 "wrapper": wrapperField.text.trim(),
                 "tools": tools,
@@ -518,6 +521,18 @@ OverlayDialog {
 
                 DialogSection {
                     title: I18n.tr("Launch options")
+
+                    SettingsGroup {
+                        visible: !root.windows
+
+                        SettingsToggleRow {
+                            text: I18n.tr("Steam runtime")
+                            description: Runners.umu.python || Runners.umu.from === "system" ? I18n.tr("For games that don't open. Downloaded the first time.") : I18n.tr("Needs Python")
+                            checked: root.steamRuntime
+                            enabled: checked || Runners.umu.python || Runners.umu.from === "system"
+                            onToggled: on => root.steamRuntime = on
+                        }
+                    }
 
                     DTextField {
                         id: argsField
