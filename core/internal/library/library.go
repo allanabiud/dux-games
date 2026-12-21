@@ -44,6 +44,8 @@ type Game struct {
 	Dir    string            `json:"dir,omitempty"`
 	Env    map[string]string `json:"env,omitempty"`
 	Hidden bool              `json:"hidden,omitempty"`
+	// NoFixes keeps Proton from using what umu knows about the game.
+	NoFixes bool `json:"noFixes,omitempty"`
 	// Wrapper is a command that gets the game's own as its arguments, and Gamescope the options for that tool.
 	Wrapper   string   `json:"wrapper,omitempty"`
 	Tools     []string `json:"tools,omitempty"`
@@ -139,7 +141,7 @@ func (l *Library) Save(g Game) (Game, error) {
 	var saved Game
 	err := l.Update(g.ID, func(old *Game) {
 		old.Name, old.Exec, old.Args, old.Dir = g.Name, g.Exec, g.Args, g.Dir
-		old.Env, old.Hidden = maps.Clone(g.Env), g.Hidden
+		old.Env, old.Hidden, old.NoFixes = maps.Clone(g.Env), g.Hidden, g.NoFixes
 		old.Wrapper, old.Tools, old.Gamescope = g.Wrapper, slices.Clone(g.Tools), g.Gamescope
 		old.Platform, old.Runner, old.Prefix, old.Dlls = g.Platform, g.Runner, g.Prefix, maps.Clone(g.Dlls)
 		saved = old.clone()
