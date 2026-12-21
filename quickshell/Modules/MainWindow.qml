@@ -1,0 +1,365 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Widgets
+import qs.Common
+import qs.DCommon.Widgets
+import qs.Modules.Settings
+import qs.Services
+import "../DCommon/Common/WindowFit.js" as WindowFit
+
+FloatingWindow {
+    id: window
+
+    property string gameId: ""
+    property bool settingsOpen: false
+    property int settingsPage: 0
+    readonly property int artworkSettings: 1
+    readonly property var game: gameId ? Games.find(gameId) : null
+    readonly property bool onLibrary: !settingsOpen && !game
+    // The game page stays until it has shrunk back into the library.
+    property string pageId: ""
+    property var pageOrigin: null
+    property real openness: gameId ? 1 : 0
+
+    onGameIdChanged: {
+        pageOrigin = library.artworkRect(gameId || pageId);
+        if (gameId)
+            pageId = gameId;
+    }
+
+    Behavior on openness {
+        enabled: Theme.animationsEnabled
+
+        NumberAnimation {
+            duration: window.gameId ? Theme.expressiveDurations.expressiveDefaultSpatial : Theme.expressiveDurations.expressiveFastSpatial
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.expressiveCurves.expressiveSlowEffects
+        }
+    }
+
+    readonly property bool overArtwork: !settingsOpen && (game !== null || library.immersive)
+
+    title: settingsOpen ? I18n.tr("Settings") : game ? game.name : I18n.tr("Games")
+    implicitWidth: WindowFit.width(window, SettingsData.windowWidth)
+    implicitHeight: WindowFit.height(window, SettingsData.windowHeight)
+    minimumSize: WindowFit.minimumSize(window, 480, 420)
+    color: Theme.windowSurface
+    surfaceFormat.opaque: false
+
+    // Not a binding: the setting only decides how the window opens.
+    Component.onCompleted: fullscreen = SettingsData.startFullscreen
+
+    Connections {
+        target: surface.Window.window
+
+        function onActiveChanged() {
+            if (surface.Window.active)
+                window.wake();
+            const item = surface.Window.activeFocusItem;
+            if (surface.Window.active && (!item || !item.visible || item === surface))
+                window.focusContent();
+        }
+    }
+
+    // What had the focus can disappear behind a menu or dialog, like a game that gets hidden. Without this nothing
+    // would hear the keyboard or gamepad again until the next click.
+    Timer {
+        readonly property Item focusItem: surface.Window.activeFocusItem
+
+        interval: 100
+        repeat: true
+        running: surface.Window.active && !window.asleep && (focusItem === null || focusItem.parent === null)
+        onTriggered: {
+            if (![editor, importer, artwork, removal].some(dialog => dialog.opened))
+                window.focusContent();
+        }
+    }
+
+    readonly property var playing: Games.games.find(game => Games.isRunning(game.id)) ?? null
+    // Behind a running game the pictures are dropped, from memory and from the graphics card.
+    property bool asleep: false
+
+    onPlayingChanged: {
+        if (!playing)
+            wake();
+    }
+
+    function wake() {
+        if (!asleep)
+            return;
+        asleep = false;
+        Qt.callLater(focusContent);
+    }
+
+    Timer {
+        interval: 4000
+        running: window.playing !== null && !surface.Window.active && !window.asleep && !window.settingsOpen
+        onTriggered: {
+            window.asleep = true;
+            Qt.callLater(gc);
+        }
+    }
+
+    onWidthChanged: {
+        if (!maximized && !fullscreen && backingWindowVisible)
+            SettingsData.windowWidth = width;
+    }
+    onHeightChanged: {
+        if (!maximized && !fullscreen && backingWindowVisible)
+            SettingsData.windowHeight = height;
+    }
+
+    function openSettings(page) {
+        settingsPage = page;
+        settingsOpen = true;
+    }
+
+    function goBack() {
+        if (settingsOpen)
+            settingsOpen = false;
+        else
+            gameId = "";
+        focusContent();
+    }
+
+    function showLibrary() {
+        settingsOpen = false;
+        gameId = "";
+        focusContent();
+    }
+
+    function focusContent() {
+        if (settingsOpen)
+            settings.item.focusStart();
+        else if (game)
+            gamePage.forceActiveFocus();
+        else
+            library.focusGrid();
+    }
+
+    FloatingWindowControls {
+        id: resizeEdges
+        targetWindow: window
+    }
+
+    FocusScope {
+        id: surface
+
+        anchors.fill: parent
+        focus: true
+        LayoutMirroring.enabled: I18n.isRtl
+        LayoutMirroring.childrenInherit: true
+
+        Keys.onEscapePressed: event => {
+            event.accepted = !window.onLibrary || library.endSearch();
+            if (!window.onLibrary)
+                window.goBack();
+        }
+
+        Shortcut {
+            sequences: [StandardKey.Find]
+            enabled: window.onLibrary
+            onActivated: library.focusSearch()
+        }
+
+        Shortcut {
+            sequences: ["Ctrl+Q"]
+            onActivated: window.closed()
+        }
+
+        Shortcut {
+            sequences: ["F11"]
+            onActivated: window.fullscreen = !window.fullscreen
+        }
+
+        Instantiator {
+            model: library.views
+
+            Shortcut {
+                required property var modelData
+                required property int index
+
+                sequences: ["Ctrl+" + (index + 1)]
+                enabled: window.onLibrary
+                onActivated: SettingsData.viewMode = modelData.key
+            }
+        }
+
+        DWindowHeader {
+            id: header
+
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            controls: resizeEdges
+            z: 1
+            visible: !window.settingsOpen
+            // Over artwork the page names the game itself.
+            title: window.overArtwork ? "" : window.title
+            onCloseRequested: window.closed()
+        }
+
+        LibraryPage {
+            id: library
+
+            anchors.fill: parent
+            topInset: header.height
+            asleep: window.asleep
+            visible: !window.asleep && !window.settingsOpen && (window.onLibrary || window.openness < 1)
+            focus: visible
+            onGameOpened: id => window.gameId = id
+            onAddRequested: editor.create()
+            onImportRequested: importer.start()
+            onSettingsRequested: window.openSettings(0)
+            onEditRequested: game => editor.edit(game)
+            onArtworkRequested: game => Artwork.hasKey ? artwork.show(game) : window.openSettings(window.artworkSettings)
+            onRemoveRequested: game => removal.ask(game)
+        }
+
+        // The page grows out of the artwork that was clicked, and fades where there is none to grow from.
+        ClippingRectangle {
+            id: reveal
+
+            readonly property real progress: window.openness
+            readonly property var origin: window.pageOrigin ?? Qt.rect(0, 0, surface.width, surface.height)
+
+            function between(from, to) {
+                return from + (to - from) * progress;
+            }
+
+            x: between(origin.x, 0)
+            y: between(origin.y, 0)
+            width: between(origin.width, surface.width)
+            height: between(origin.height, surface.height)
+            radius: window.pageOrigin ? between(Theme.cornerRadiusL, 0) : 0
+            color: Theme.hostSurface
+            opacity: window.pageOrigin ? 1 : progress
+            visible: progress > 0 && !window.settingsOpen && !window.asleep
+            enabled: window.game !== null
+
+            Loader {
+                id: gamePage
+
+                x: (reveal.width - width) / 2
+                y: (reveal.height - height) / 2
+                width: surface.width
+                height: surface.height
+                scale: Math.max(reveal.width / width, reveal.height / height)
+                active: window.openness > 0 && !window.asleep && Games.find(window.pageId) !== null
+                focus: active
+                sourceComponent: GamePage {
+                    arrival: window.openness
+                    topInset: header.height
+                    game: Games.find(window.pageId)
+                    onBackRequested: window.goBack()
+                    onEditRequested: editor.edit(window.game)
+                    onArtworkRequested: artwork.show(window.game)
+                    onRemoveRequested: removal.ask(window.game)
+                    onSettingsRequested: window.openSettings(window.artworkSettings)
+                }
+            }
+
+            GameArt {
+                anchors.fill: parent
+                visible: window.pageOrigin !== null && opacity > 0
+                opacity: 1 - Math.min(1, reveal.progress * 2.2)
+                game: Games.find(window.pageId)
+                kind: library.artKind
+                shownSize: Math.max(reveal.origin.width, reveal.origin.height)
+            }
+        }
+
+        PlayingNotice {
+            anchors.fill: parent
+            visible: window.asleep && !window.settingsOpen
+            game: window.playing
+        }
+
+        Loader {
+            id: settings
+
+            anchors.fill: parent
+            active: window.settingsOpen
+            focus: active
+            sourceComponent: SettingsView {
+                windowControls: resizeEdges
+                hostWindow: window
+                currentTabIndex: window.settingsPage
+                onCloseRequested: window.goBack()
+                onWindowCloseRequested: window.closed()
+            }
+            onLoaded: item.focusStart()
+        }
+
+        PadHints {
+            readonly property bool fits: window.onLibrary ? library.toolbarRoom > width : surface.width > width + Theme.iconButtonSize * 4
+
+            x: window.onLibrary ? library.toolbarMiddle - width / 2 : (surface.width - width) / 2
+            y: window.onLibrary ? header.height + (Theme.fieldHeightLarge - height) / 2 : Math.max(header.height, Theme.spacingL)
+            visible: Gamepad.inUse && fits && !window.settingsOpen && !window.asleep
+            hints: window.onLibrary ? [[Gamepad.labels.accept, I18n.tr("Open")], [Gamepad.labels.play, I18n.tr("Play")], [Gamepad.labels.menu, I18n.tr("Options")], [Gamepad.labels.previous + " " + Gamepad.labels.next, I18n.tr("View")], [Gamepad.labels.more, I18n.tr("Menu")]] : [[Gamepad.labels.accept, I18n.tr("Select")], [Gamepad.labels.play, I18n.tr("Play")], [Gamepad.labels.back, I18n.tr("Back")]]
+        }
+
+        PadNavigator {
+            anchors.fill: parent
+            hostWindow: window
+            surface: surface
+            library: library
+            settings: settings
+            dialogs: [editor, importer, artwork, removal]
+            menu: appMenu
+        }
+
+        AppMenu {
+            id: appMenu
+
+            parent: surface
+            hostWindow: window
+            library: library
+        }
+
+        Toast {
+            anchors.fill: parent
+        }
+    }
+
+    GameEditor {
+        id: editor
+        onArtworkRequested: game => Artwork.hasKey ? artwork.show(game) : window.openSettings(window.artworkSettings)
+    }
+
+    ImportDialog {
+        id: importer
+    }
+
+    ArtworkDialog {
+        id: artwork
+        onSettingsRequested: {
+            close();
+            window.openSettings(window.artworkSettings);
+        }
+    }
+
+    ConfirmDialog {
+        id: removal
+
+        property string removedId: ""
+
+        function ask(game) {
+            removedId = game.id;
+            title = I18n.tr("Remove %1?").arg(game.name);
+            open();
+        }
+
+        message: I18n.tr("Its playtime and artwork are deleted. The game's own files stay where they are.")
+        confirmText: I18n.tr("Remove")
+        onConfirmed: Games.call("games.remove", {
+            "id": removedId
+        }, () => {
+            if (window.gameId)
+                window.goBack();
+        })
+    }
+}
