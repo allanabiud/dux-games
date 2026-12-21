@@ -13,6 +13,9 @@ Item {
     required property var view
     property bool canShowHidden: false
     property bool showingHidden: false
+    // Empty for every game. Only there to choose while the library has both kinds.
+    property string platform: ""
+    property bool canChoosePlatform: false
     property alias searchText: search.text
     // The space between the search and the buttons.
     readonly property real room: width - actions.width - search.width - Theme.spacingL * 2
@@ -24,7 +27,8 @@ Item {
     signal searchAccepted
     signal settingsRequested
     signal importRequested
-    signal addRequested
+    signal addRequested(string platform)
+    signal platformChosen(string platform)
 
     function focusSearch() {
         search.forceActiveFocus();
@@ -87,7 +91,8 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             buttonSize: Theme.iconButtonSize
             iconName: "sort"
-            tooltipText: I18n.tr("Sort")
+            iconColor: root.platform ? Theme.primary : Theme.surfaceVariantText
+            tooltipText: root.canChoosePlatform ? I18n.tr("Sort and filter") : I18n.tr("Sort")
             onClicked: sortMenu.get().openAt(0, height)
         }
 
@@ -173,6 +178,25 @@ Item {
                     }
                 }
             }
+
+            DMenuDivider {
+                visible: root.canChoosePlatform
+            }
+
+            Repeater {
+                model: root.canChoosePlatform ? [["", I18n.tr("All games")], ["linux", I18n.tr("Linux")], ["windows", I18n.tr("Windows")]] : []
+
+                MenuAction {
+                    required property var modelData
+
+                    text: modelData[1]
+                    checked: root.platform === modelData[0]
+                    onClicked: {
+                        root.platformChosen(modelData[0]);
+                        sortMenu.item.close();
+                    }
+                }
+            }
         }
     }
 
@@ -187,7 +211,16 @@ Item {
                 logo: "\uf17c"
                 onClicked: {
                     addMenu.item.close();
-                    root.addRequested();
+                    root.addRequested("");
+                }
+            }
+
+            MenuAction {
+                text: I18n.tr("Windows game")
+                logo: "\uf17a"
+                onClicked: {
+                    addMenu.item.close();
+                    root.addRequested("windows");
                 }
             }
 

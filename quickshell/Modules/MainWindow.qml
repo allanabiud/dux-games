@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Widgets
 import qs.Common
+import qs.DCommon.Settings
 import qs.DCommon.Widgets
 import qs.Modules.Dialogs
 import qs.Modules.Gamepad
@@ -223,7 +224,7 @@ FloatingWindow {
             visible: !window.asleep && !window.settingsOpen && (window.onLibrary || window.openness < 1)
             focus: visible
             onGameOpened: id => window.gameId = id
-            onAddRequested: editor.get().create()
+            onAddRequested: platform => editor.get().create(platform)
             onImportRequested: importer.get().start()
             onSettingsRequested: window.openSettings(0)
             onEditRequested: game => editor.get().edit(game)
@@ -365,9 +366,15 @@ FloatingWindow {
 
             sourceComponent: ConfirmDialog {
                 property string removedId: ""
+                property string prefix: ""
+                property bool insidePrefix: false
+                property bool deletePrefix: false
 
                 function ask(game) {
                     removedId = game.id;
+                    prefix = game.ownsPrefix ? game.prefix : "";
+                    insidePrefix = prefix !== "" && game.exec.startsWith(prefix + "/");
+                    deletePrefix = false;
                     title = I18n.tr("Remove %1?").arg(game.name);
                     open();
                 }
@@ -375,11 +382,23 @@ FloatingWindow {
                 message: I18n.tr("Its playtime and artwork are deleted. The game's own files stay where they are.")
                 confirmText: I18n.tr("Remove")
                 onConfirmed: Games.call("games.remove", {
-                    "id": removedId
+                    "id": removedId,
+                    "deletePrefix": deletePrefix
                 }, () => {
                     if (window.gameId)
                         window.goBack();
                 })
+
+                SettingsGroup {
+                    visible: removal.item?.prefix !== ""
+
+                    SettingsToggleRow {
+                        text: I18n.tr("Delete its Windows prefix too")
+                        description: removal.item?.insidePrefix ? I18n.tr("The game itself and its saves are in there") : I18n.tr("Saves are often in there")
+                        checked: removal.item?.deletePrefix ?? false
+                        onToggled: checked => removal.item.deletePrefix = checked
+                    }
+                }
             }
         }
 

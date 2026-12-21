@@ -111,6 +111,23 @@ Item {
             }
         }
 
+        Rectangle {
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.margins: root.small ? Theme.spacingXS : Theme.spacingS
+            width: logo.size + Theme.spacingS
+            height: width
+            radius: height / 2
+            color: Theme.withAlpha(Theme.hostSurface, 0.75)
+            visible: Games.isWindows(root.game)
+
+            WindowsLogo {
+                id: logo
+                anchors.centerIn: parent
+                size: root.small ? 10 : 14
+            }
+        }
+
         DActionButton {
             anchors.right: parent.right
             anchors.bottom: parent.bottom

@@ -28,6 +28,10 @@ Singleton {
         return games.find(game => game.id === id) ?? null;
     }
 
+    function isWindows(game) {
+        return game?.platform === "windows";
+    }
+
     function isRunning(id) {
         return running[id] !== undefined;
     }

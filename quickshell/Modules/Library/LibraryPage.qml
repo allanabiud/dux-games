@@ -49,13 +49,19 @@ FocusScope {
             "playtime": (a, b) => (b.playtime || 0) - (a.playtime || 0) || a.name.localeCompare(b.name),
             "added": (a, b) => b.added - a.added || a.name.localeCompare(b.name)
         })
+    property string wantedPlatform: ""
+    readonly property bool hasBothPlatforms: {
+        const here = Games.games.filter(game => !!game.hidden === showingHidden);
+        return here.some(game => Games.isWindows(game)) && here.some(game => !Games.isWindows(game));
+    }
+    readonly property string platform: hasBothPlatforms ? wantedPlatform : ""
     readonly property var shown: {
         const words = toolbar.searchText.trim().toLowerCase().split(/\s+/);
-        return Games.games.filter(game => !!game.hidden === showingHidden && words.every(word => game.name.toLowerCase().includes(word))).sort(sorters[SettingsData.sortBy] ?? sorters.name);
+        return Games.games.filter(game => !!game.hidden === showingHidden && (platform === "" || Games.isWindows(game) === (platform === "windows")) && words.every(word => game.name.toLowerCase().includes(word))).sort(sorters[SettingsData.sortBy] ?? sorters.name);
     }
 
     signal gameOpened(string id)
-    signal addRequested
+    signal addRequested(string platform)
     signal importRequested
     signal settingsRequested
     signal editRequested(var game)
@@ -192,7 +198,13 @@ FocusScope {
         }
         onSettingsRequested: root.settingsRequested()
         onImportRequested: root.importRequested()
-        onAddRequested: root.addRequested()
+        onAddRequested: platform => root.addRequested(platform)
+        platform: root.platform
+        canChoosePlatform: root.hasBothPlatforms
+        onPlatformChosen: platform => {
+            root.wantedPlatform = platform;
+            root.focusGrid();
+        }
     }
 
     DLinearProgress {

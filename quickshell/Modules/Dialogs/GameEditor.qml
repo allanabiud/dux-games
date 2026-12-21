@@ -12,12 +12,17 @@ OverlayDialog {
     property var game: ({})
     property string failure: ""
     readonly property bool isNew: !game.id
+    readonly property bool windows: Games.isWindows(game)
+    readonly property string automatic: "automatic"
+    property string runner: automatic
     readonly property bool complete: nameField.text.trim() !== "" && execField.text.trim() !== ""
 
     signal artworkRequested(var game)
 
-    function create() {
-        load({});
+    function create(platform) {
+        load({
+            "platform": platform
+        });
         execField.forceActiveFocus();
     }
 
@@ -33,6 +38,10 @@ OverlayDialog {
         execField.text = next.exec || "";
         argsField.text = next.args || "";
         dirField.text = next.dir || "";
+        prefixField.text = next.prefix || "";
+        runner = next.runner || automatic;
+        if (windows)
+            Runners.refresh();
         variables.load(next.env || {});
         launchOptions.expanded = !!next.args || Object.keys(next.env || {}).length > 0;
         open();
@@ -40,9 +49,9 @@ OverlayDialog {
 
     // The folder usually carries the game's name: super-meat-boy/bin/start becomes Super Meat Boy.
     function nameFrom(path) {
-        const folders = path.split("/").slice(1, -1).filter(part => !/^(bin(32|64)?|game|linux\w*|x86(_64)?|x64|data)$/i.test(part));
+        const folders = path.split("/").slice(1, -1).filter(part => !/^(bin(32|64)?|game|linux\w*|win(32|64|dows)?|binaries|x86(_64)?|x64|data)$/i.test(part));
         const folder = folders.length > 0 ? folders[folders.length - 1] : path.split("/").pop();
-        return folder.replace(/[-_]+/g, " ").trim().replace(/(^|\s)\S/g, letter => letter.toUpperCase());
+        return folder.replace(/[-_ ](win|windows|linux)(32|64)?$/i, "").replace(/[-_]+/g, " ").trim().replace(/(^|\s)\S/g, letter => letter.toUpperCase());
     }
 
     function submit() {
@@ -61,7 +70,10 @@ OverlayDialog {
                 "args": argsField.text.trim(),
                 "dir": dirField.text.trim(),
                 "hidden": game.hidden === true,
-                "env": variables.collect()
+                "env": variables.collect(),
+                "platform": game.platform || "",
+                "runner": runner === automatic ? "" : runner,
+                "prefix": prefixField.text.trim()
             }
         }, result => {
             if (result.error) {
@@ -72,7 +84,7 @@ OverlayDialog {
         });
     }
 
-    title: isNew ? I18n.tr("Add a Linux game") : I18n.tr("Edit game")
+    title: !isNew ? I18n.tr("Edit game") : windows ? I18n.tr("Add a Windows game") : I18n.tr("Add a Linux game")
     maximumWidth: 640
     acceptEnabled: complete
 
@@ -135,7 +147,7 @@ OverlayDialog {
 
             StyledText {
                 width: parent.width
-                text: nameField.text.trim() || I18n.tr("New Linux game")
+                text: nameField.text.trim() || (root.windows ? I18n.tr("New Windows game") : I18n.tr("New Linux game"))
                 font.pixelSize: Theme.fontSizeXLarge
                 font.weight: Theme.fontWeightMedium
                 wrapMode: Text.Wrap
@@ -210,7 +222,7 @@ OverlayDialog {
             PathField {
                 id: execField
                 width: parent.width
-                label: I18n.tr("Executable, AppImage or start script")
+                label: root.windows ? I18n.tr("Windows executable") : I18n.tr("Executable, AppImage or start script")
                 dialogTitle: I18n.tr("Choose the file that starts the game")
                 startDir: root.game.dir || (SettingsData.gamesFolders[0] ?? "")
                 onAccepted: root.submit()
@@ -220,6 +232,19 @@ OverlayDialog {
                         nameField.text = root.nameFrom(path);
                 }
             }
+        }
+    }
+
+    SettingsGroup {
+        visible: root.windows
+
+        SettingsDropdownRow {
+            text: I18n.tr("Runs with")
+            description: Runners.loaded && Runners.runners.length === 0 ? I18n.tr("Install Wine to play Windows games") : ""
+            optionValues: [root.automatic, ...Runners.runners.map(runner => runner.id), ...(root.runner === root.automatic || Runners.runners.some(runner => runner.id === root.runner) ? [] : [root.runner])]
+            options: optionValues.map(id => id !== root.automatic ? Runners.label(id) : Runners.standard ? I18n.tr("Automatic (%1)").arg(Runners.label(Runners.standard)) : I18n.tr("Automatic"))
+            currentValue: root.runner
+            onValueChanged: id => root.runner = id
         }
     }
 
@@ -248,6 +273,17 @@ OverlayDialog {
                 label: I18n.tr("Working folder")
                 placeholder: I18n.tr("The executable's own folder")
                 dialogTitle: I18n.tr("Choose the working folder")
+                onAccepted: root.submit()
+            }
+
+            PathField {
+                id: prefixField
+                width: parent.width
+                visible: root.windows
+                folder: true
+                label: I18n.tr("Windows prefix")
+                placeholder: I18n.tr("A new one for this game")
+                dialogTitle: I18n.tr("Choose the prefix folder")
                 onAccepted: root.submit()
             }
         }

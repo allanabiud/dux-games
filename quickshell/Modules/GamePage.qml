@@ -17,6 +17,7 @@ FocusScope {
     property real arrival: 1
     readonly property real textArrival: Math.max(0, Math.min(1, (arrival - 0.45) / 0.55))
     readonly property bool running: Games.isRunning(game?.id ?? "")
+    readonly property bool windows: Games.isWindows(game)
     readonly property real sideInset: width > 720 ? Theme.spacingXL * 2 : Theme.spacingL
     readonly property var details: game ? [
         {
@@ -27,11 +28,22 @@ FocusScope {
             "label": I18n.tr("Last played"),
             "value": Games.lastPlayed(game)
         },
+        ...(windows ? [
+            {
+                "label": I18n.tr("Runs with"),
+                "value": Runners.nameFor(game)
+            }
+        ] : []),
         {
             "label": I18n.tr("Starts"),
             "value": Paths.shortenHome(game.exec) + (game.args ? " " + game.args : "")
         }
     ] : []
+
+    onWindowsChanged: {
+        if (windows)
+            Runners.refresh();
+    }
 
     signal backRequested
     signal editRequested

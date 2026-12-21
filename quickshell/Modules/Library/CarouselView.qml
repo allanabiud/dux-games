@@ -86,6 +86,11 @@ FocusScope {
                 Keys.onUpPressed: root.searchRequested()
             }
 
+            WindowsLogo {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: Games.isWindows(root.game)
+            }
+
             StyledText {
                 anchors.verticalCenter: parent.verticalCenter
                 text: play.running ? I18n.tr("Playing") : root.game ? Games.summary(root.game) : ""
