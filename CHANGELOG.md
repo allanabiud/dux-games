@@ -6,6 +6,7 @@
 
 - Favorites, and collections with names of your own. The library can show just one of them, and LT and RT go through them.
 - Import from Lutris, in the same dialog as games folders. Linux and Windows games keep their settings and prefix and start without it, others start through Lutris. Its playtime comes along, also for games you already have.
+- Import from Heroic. GOG games and the ones added by hand start directly, with Heroic's prefix and settings; Epic and Amazon games through Heroic.
 - Add to Steam in a game's menu. Steam starts it through Dux Games, with its artwork.
 - Import from Steam. Installed games start through it, and bring their playtime, cover, banner and logo.
 - An on-screen keyboard for gamepads. A on a text field opens it.
