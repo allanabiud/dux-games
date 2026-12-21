@@ -14,7 +14,7 @@ Go backend and CLI. `dgames run` serves a unix socket and starts the UI as `dgam
 - internal/backend/ - socket handlers (`routes()` lists them all), artwork, file dialogs. State goes to the UI over topics, and `replayState` sends it to a UI that subscribes later.
 - internal/library/ - the stored games, `library.json`
 - internal/scan/ - finds games in a folder and what starts them
-- internal/compat/ - finds Wine and Proton builds, and prepares a Windows game for the runner
+- internal/compat/ - finds, downloads and removes Proton builds, and prepares a Windows game for the runner. umu-launcher starts Proton; its version and checksum are pinned in `manager.go`.
 - internal/runner/ - starts, follows and stops games. Each game is started by a small `dgames follow-game` process that outlives the app and records when the game ended.
 - internal/awake/ - keeps the screen awake while a game runs
 - internal/gamepad/ - reads evdev devices
@@ -27,7 +27,7 @@ Go backend and CLI. `dgames run` serves a unix socket and starts the UI as `dgam
 ### 2- quickshell
 
 - Common/ - Theme, SettingsData, SettingsDefaults, I18n, Paths
-- Services/ - Backend (the socket client), Games, Artwork, Gamepad, ToastService
+- Services/ - Backend (the socket client), Games, Artwork, Runners, Downloads, Gamepad, ToastService
 - Widgets/ - artwork, buttons, menus and dialog bases that several modules use
 - Modules/ - MainWindow and GamePage, with Library/, Dialogs/, Gamepad/ and Settings/ in folders of their own
 

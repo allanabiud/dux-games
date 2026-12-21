@@ -4,8 +4,12 @@
 
 ### New Features
 
-- Windows games through Wine, or Proton when umu-launcher is installed. Each game gets its own prefix.
+- Windows games through Wine or Proton. Each game gets its own prefix.
+- Runners page in the settings to download and remove GE-Proton and UMU-Proton builds, and choose the default.
 - Windows games are marked in the library, which can show only Linux or only Windows games.
+- Wider dialog for adding and editing games, with tabs. Artwork shows up once the name is entered, and can be changed before the game is added.
+- Downloads can be paused, continued and cancelled, from the Runners page or the library.
+- Game logs are off until turned on in the settings, and then kept for the last 10 runs of each game.
 
 ## v0.1.0 (2026-12-21)
 

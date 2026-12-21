@@ -31,7 +31,7 @@ Browse and play with Xbox, PlayStation and Nintendo controllers.
 Close to the tray while you play, and stop or start games from there.
 
 **Windows games**
-Played through Wine, or Proton with [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher). Each game gets its own prefix.
+Played through Wine or Proton, with each game in its own prefix. GE-Proton and UMU-Proton builds are downloaded from the settings and started by [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher), which needs Python.
 
 **Launch options**
 Arguments, working folder and environment variables for each game.
@@ -48,7 +48,7 @@ Arguments, working folder and environment variables for each game.
 
 ## Planned
 
-- [ ] Download Proton builds, and run Windows installers
+- [ ] Windows installers
 - [ ] Gamescope, MangoHud and GameMode options for each game
 - [ ] On-screen keyboard for gamepads
 - [ ] Import from Steam, Heroic and Lutris
@@ -123,10 +123,10 @@ Typing and picking files need a keyboard or mouse.
 
 | Path | Content |
 | --- | --- |
-| `~/.local/share/dgames` | `library.json`, the artwork and the prefixes of Windows games |
+| `~/.local/share/dgames` | `library.json`, the artwork, and the prefixes and Proton builds for Windows games |
 | `~/.config/dgames` | Settings and the SteamGridDB key |
-| `~/.local/state/dgames/logs` | Game logs |
-| `~/.cache/dgames` | Thumbnails |
+| `~/.local/state/dgames/logs` | Game logs, when turned on in the settings |
+| `~/.cache/dgames` | Thumbnails and unfinished downloads |
 
 ## Repository Structure
 
