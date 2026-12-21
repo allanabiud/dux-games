@@ -25,6 +25,8 @@ Singleton {
                 "menu": "Y",
                 "previous": "LB",
                 "next": "RB",
+                "previousGroup": "LT",
+                "nextGroup": "RT",
                 "settings": "Start",
                 "more": "Back"
             },
@@ -35,6 +37,8 @@ Singleton {
                 "menu": "△",
                 "previous": "L1",
                 "next": "R1",
+                "previousGroup": "L2",
+                "nextGroup": "R2",
                 "settings": "Options",
                 "more": "Create"
             },
@@ -45,6 +49,8 @@ Singleton {
                 "menu": "X",
                 "previous": "L",
                 "next": "R",
+                "previousGroup": "ZL",
+                "nextGroup": "ZR",
                 "settings": "+",
                 "more": "−"
             }

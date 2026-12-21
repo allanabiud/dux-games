@@ -23,7 +23,7 @@ FloatingWindow {
     property bool settingsOpen: false
     property int settingsPage: 0
     readonly property int artworkSettings: 1
-    readonly property var dialogs: [artwork.item, editor.item, discarding.item, installer.item, importer.item, components.item, removal.item, library.toolbar.downloadsPopup, settings.item?.page?.dialog].filter(dialog => !!dialog)
+    readonly property var dialogs: [artwork.item, editor.item, discarding.item, installer.item, importer.item, components.item, collection.item, ungrouping.item, removal.item, library.toolbar.downloadsPopup, settings.item?.page?.dialog].filter(dialog => !!dialog)
     readonly property var game: gameId ? Games.find(gameId) : null
     readonly property bool onLibrary: !settingsOpen && !game
     // The game page stays until it has shrunk back into the library.
@@ -249,6 +249,9 @@ FloatingWindow {
             onArtworkRequested: game => Artwork.hasKey ? artwork.get().show(game) : window.openSettings(window.artworkSettings)
             onRemoveRequested: game => removal.get().ask(game)
             onComponentsRequested: game => components.get().show(game)
+            onCollectionRequested: game => collection.get().create(game)
+            onRenameRequested: name => collection.get().rename(name)
+            onDeleteRequested: name => ungrouping.get().ask(name)
         }
 
         // The page grows out of the artwork that was clicked, and fades where there is none to grow from.
@@ -290,6 +293,7 @@ FloatingWindow {
                     onEditRequested: editor.get().edit(window.game)
                     onArtworkRequested: artwork.get().show(window.game)
                     onRemoveRequested: removal.get().ask(window.game)
+                    onCollectionRequested: collection.get().create(window.game)
                     onSettingsRequested: window.openSettings(window.artworkSettings)
                 }
             }
@@ -400,6 +404,34 @@ FloatingWindow {
             id: components
 
             sourceComponent: ComponentsDialog {}
+        }
+
+        OnDemand {
+            id: collection
+
+            sourceComponent: CollectionDialog {
+                onNamed: (from, to) => library.followRename(from, to)
+            }
+        }
+
+        OnDemand {
+            id: ungrouping
+
+            sourceComponent: ConfirmDialog {
+                property string name: ""
+
+                function ask(collection) {
+                    name = collection;
+                    open();
+                }
+
+                title: I18n.tr("Delete %1?").arg(name)
+                message: I18n.tr("Its games stay in the library.")
+                onConfirmed: Games.call("collections.rename", {
+                    "from": name,
+                    "to": ""
+                })
+            }
         }
 
         OnDemand {

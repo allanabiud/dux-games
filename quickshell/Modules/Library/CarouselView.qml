@@ -92,6 +92,16 @@ FocusScope {
                 visible: windows
             }
 
+            DIcon {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.game?.favorite === true
+                name: "star"
+                filled: true
+                size: Theme.iconSizeSmall
+                color: Theme.primary
+                Accessible.name: I18n.tr("Favorite")
+            }
+
             StyledText {
                 anchors.verticalCenter: parent.verticalCenter
                 text: play.running ? I18n.tr("Playing") : root.game ? Games.summary(root.game) : ""

@@ -129,6 +129,27 @@ Item {
             }
         }
 
+        Rectangle {
+            anchors.top: parent.top
+            anchors.right: parent.right
+            anchors.margins: root.small ? Theme.spacingXS : Theme.spacingS
+            width: star.size + Theme.spacingS
+            height: width
+            radius: height / 2
+            color: Theme.withAlpha(Theme.hostSurface, 0.75)
+            visible: root.game.favorite === true
+
+            DIcon {
+                id: star
+                anchors.centerIn: parent
+                name: "star"
+                filled: true
+                size: root.small ? 10 : 14
+                color: Theme.primary
+                Accessible.name: I18n.tr("Favorite")
+            }
+        }
+
         DActionButton {
             anchors.right: parent.right
             anchors.bottom: parent.bottom

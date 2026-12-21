@@ -252,6 +252,11 @@ Item {
                 Qt.callLater(library.focusGrid);
             }
             return;
+        case "previousGroup":
+        case "nextGroup":
+            if (hostWindow.onLibrary && library.turnGroup(action === "nextGroup" ? 1 : -1))
+                Qt.callLater(library.focusGrid);
+            return;
         case "more":
             menu.get().show();
             settling = true;

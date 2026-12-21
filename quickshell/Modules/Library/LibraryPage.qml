@@ -50,14 +50,67 @@ FocusScope {
             "added": (a, b) => b.added - a.added || a.name.localeCompare(b.name)
         })
     property string wantedPlatform: ""
+    readonly property var here: Games.games.filter(game => !!game.hidden === showingHidden)
+    // Empty for every game, "favorites", or a collection behind "in:". Falls back to every game when it has none left.
+    property string wantedGroup: ""
+    readonly property string group: here.some(game => inGroup(game, wantedGroup)) ? wantedGroup : ""
+    readonly property var groups: {
+        const favorites = here.filter(game => game.favorite).length;
+        const collections = Games.collections.map(name => ({
+                    "key": "in:" + name,
+                    "label": name,
+                    "count": here.filter(game => Games.isIn(game, name)).length
+                })).filter(entry => entry.count > 0);
+        if (favorites === 0 && collections.length === 0)
+            return [];
+        return [
+            {
+                "key": "",
+                "label": I18n.tr("All"),
+                "count": here.length
+            },
+            ...(favorites > 0 ? [
+                {
+                    "key": "favorites",
+                    "label": I18n.tr("Favorites"),
+                    "icon": "star",
+                    "count": favorites
+                }
+            ] : []),
+            ...collections
+        ];
+    }
+
+    onGroupChanged: {
+        selected = 0;
+        grid.currentIndex = 0;
+        carousel.item?.select(0);
+    }
+
+    function inGroup(game, group) {
+        switch (group) {
+        case "":
+            return true;
+        case "favorites":
+            return game.favorite === true;
+        }
+        return Games.isIn(game, group.slice(3));
+    }
+
+    function followRename(from, to) {
+        if (wantedGroup === "in:" + from)
+            wantedGroup = "in:" + (Games.collections.find(name => name.toLowerCase() === to.toLowerCase()) ?? to);
+    }
+
+    readonly property var grouped: here.filter(game => inGroup(game, group))
     readonly property bool hasBothPlatforms: {
-        const here = Games.games.filter(game => !!game.hidden === showingHidden);
+        const here = grouped;
         return here.some(game => Games.isWindows(game)) && here.some(game => !Games.isWindows(game));
     }
     readonly property string platform: hasBothPlatforms ? wantedPlatform : ""
     readonly property var shown: {
         const words = toolbar.searchText.trim().toLowerCase().split(/\s+/);
-        return Games.games.filter(game => !!game.hidden === showingHidden && (platform === "" || Games.isWindows(game) === (platform === "windows")) && words.every(word => game.name.toLowerCase().includes(word))).sort(sorters[SettingsData.sortBy] ?? sorters.name);
+        return grouped.filter(game => (platform === "" || Games.isWindows(game) === (platform === "windows")) && words.every(word => game.name.toLowerCase().includes(word))).sort(sorters[SettingsData.sortBy] ?? sorters.name);
     }
 
     signal gameOpened(string id)
@@ -69,6 +122,9 @@ FocusScope {
     signal artworkRequested(var game)
     signal removeRequested(var game)
     signal componentsRequested(var game)
+    signal collectionRequested(var game)
+    signal renameRequested(string collection)
+    signal deleteRequested(string collection)
 
     // Where a game's artwork is on screen, for the page that grows out of it. Null when it is not.
     function artworkRect(id) {
@@ -132,12 +188,13 @@ FocusScope {
             onArtworkRequested: game => root.artworkRequested(game)
             onRemoveRequested: game => root.removeRequested(game)
             onComponentsRequested: game => root.componentsRequested(game)
+            onCollectionRequested: game => root.collectionRequested(game)
         }
     }
 
     // Within the page only, so a view that changes behind a dialog, settings or a search leaves them the keyboard.
     function preferView() {
-        if (!toolbar.searchFocused())
+        if (!toolbar.searchFocused() && !bar.activeFocus)
             (immersive ? carousel : grid).focus = true;
     }
 
@@ -147,6 +204,22 @@ FocusScope {
             return false;
         toolbar.searchText = "";
         focusGrid();
+        return true;
+    }
+
+    function focusAbove() {
+        if (bar.visible)
+            bar.forceActiveFocus(Qt.TabFocusReason);
+        else
+            toolbar.focusSearch();
+    }
+
+    // False when there are no collections to go through.
+    function turnGroup(delta) {
+        if (groups.length === 0)
+            return false;
+        const at = groups.findIndex(entry => entry.key === group);
+        wantedGroup = groups[(at + delta + groups.length) % groups.length].key;
         return true;
     }
 
@@ -169,12 +242,12 @@ FocusScope {
         active: root.immersive && !root.asleep
         onLoaded: root.preferView()
         sourceComponent: CarouselView {
-            topInset: toolbar.y + toolbar.height
+            topInset: bar.y + bar.height
             games: root.shown
             startIndex: root.selected
             onSelected: index => root.selected = Math.max(0, index)
             onOpened: id => root.gameOpened(id)
-            onSearchRequested: toolbar.focusSearch()
+            onSearchRequested: root.focusAbove()
             onMenuRequested: (game, at) => root.showMenu(game, at)
         }
     }
@@ -193,7 +266,7 @@ FocusScope {
         canShowHidden: root.hiddenCount > 0
         showingHidden: root.showingHidden
         onHiddenToggled: root.showHidden = !root.showingHidden
-        onLeaveRequested: root.focusGrid()
+        onLeaveRequested: bar.visible ? root.focusAbove() : root.focusGrid()
         onSearchEnded: root.endSearch()
         onSearchAccepted: {
             if (root.shown.length > 0)
@@ -211,10 +284,29 @@ FocusScope {
         }
     }
 
+    CollectionBar {
+        id: bar
+
+        anchors.top: toolbar.bottom
+        anchors.topMargin: visible ? Theme.spacingS : 0
+        anchors.left: toolbar.left
+        anchors.right: toolbar.right
+        height: visible ? implicitHeight : 0
+        visible: root.groups.length > 0
+        entries: root.groups
+        current: root.group
+        overArtwork: root.immersive
+        onChosen: key => root.wantedGroup = key
+        onUpRequested: toolbar.focusSearch()
+        onDownRequested: root.focusGrid()
+        onRenameRequested: collection => root.renameRequested(collection)
+        onDeleteRequested: collection => root.deleteRequested(collection)
+    }
+
     DLinearProgress {
         id: progress
 
-        anchors.top: toolbar.bottom
+        anchors.top: bar.bottom
         anchors.topMargin: Theme.spacingS
         anchors.left: toolbar.left
         anchors.right: toolbar.right
@@ -286,7 +378,7 @@ FocusScope {
         Keys.onUpPressed: event => {
             event.accepted = currentIndex < columns;
             if (event.accepted)
-                toolbar.focusSearch();
+                root.focusAbove();
         }
         Keys.onReturnPressed: {
             if (currentIndex >= 0 && currentIndex < root.shown.length)

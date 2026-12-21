@@ -17,6 +17,7 @@ DMenu {
     signal artworkRequested(var game)
     signal removeRequested(var game)
     signal componentsRequested(var game)
+    signal collectionRequested(var game)
 
     function show(target, at) {
         gameId = target.id;
@@ -55,6 +56,12 @@ DMenu {
         }
     }
 
+    readonly property CollectionsMenu collections: CollectionsMenu {
+        parent: root.parent
+        game: root.game
+        onNewRequested: game => root.collectionRequested(game)
+    }
+
     component Action: MenuAction {
         property var run: null
 
@@ -77,6 +84,23 @@ DMenu {
         iconName: "info"
         text: I18n.tr("Details")
         run: game => root.openRequested(game.id)
+    }
+
+    DMenuDivider {}
+
+    Action {
+        iconName: "star"
+        text: root.game?.favorite ? I18n.tr("Remove from favorites") : I18n.tr("Add to favorites")
+        run: game => Games.setFavorite(game, !game.favorite)
+    }
+
+    MenuAction {
+        id: collectionsRow
+
+        iconName: "collections_bookmark"
+        text: I18n.tr("Collections")
+        submenu: true
+        onClicked: root.openSubmenu(root.collections, collectionsRow)
     }
 
     DMenuDivider {}

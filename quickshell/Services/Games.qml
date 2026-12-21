@@ -28,6 +28,27 @@ Singleton {
         return games.find(game => game.id === id) ?? null;
     }
 
+    readonly property var collections: [...new Set([].concat(...games.map(game => game.collections ?? [])))].sort((a, b) => a.localeCompare(b))
+
+    function isIn(game, collection) {
+        return game?.collections?.includes(collection) === true;
+    }
+
+    function toggleCollection(game, collection) {
+        const current = find(game.id)?.collections ?? [];
+        call("games.setCollections", {
+            "id": game.id,
+            "names": current.includes(collection) ? current.filter(name => name !== collection) : [...current, collection]
+        });
+    }
+
+    function setFavorite(game, favorite) {
+        call("games.favorite", {
+            "id": game.id,
+            "favorite": favorite
+        });
+    }
+
     function isWindows(game) {
         return game?.platform === "windows";
     }

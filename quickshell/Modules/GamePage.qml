@@ -39,6 +39,12 @@ FocusScope {
                 "value": Runners.nameFor(game)
             }
         ] : []),
+        ...(game.collections?.length > 0 ? [
+            {
+                "label": I18n.tr("Collections"),
+                "value": game.collections.join(", ")
+            }
+        ] : []),
         {
             "label": I18n.tr("Starts"),
             "value": Paths.shortenHome(game.exec) + (game.args ? " " + game.args : "")
@@ -55,6 +61,17 @@ FocusScope {
     signal artworkRequested
     signal removeRequested
     signal settingsRequested
+    signal collectionRequested
+
+    OnDemand {
+        id: collections
+
+        sourceComponent: CollectionsMenu {
+            parent: collect
+            game: root.game
+            onNewRequested: root.collectionRequested()
+        }
+    }
 
     component RoundButton: DActionButton {
         buttonSize: Theme.buttonHeightM
@@ -116,11 +133,31 @@ FocusScope {
 
                 RoundButton {
                     id: art
-                    KeyNavigation.right: hide
+                    KeyNavigation.right: favorite
                     KeyNavigation.up: back
                     iconName: "image"
                     tooltipText: I18n.tr("Artwork")
                     onClicked: Artwork.hasKey ? root.artworkRequested() : root.settingsRequested()
+                }
+
+                RoundButton {
+                    id: favorite
+                    KeyNavigation.right: collect
+                    KeyNavigation.up: back
+                    iconName: "star"
+                    iconFilled: root.game?.favorite === true
+                    iconColor: iconFilled ? Theme.primary : Theme.surfaceText
+                    tooltipText: root.game?.favorite ? I18n.tr("Remove from favorites") : I18n.tr("Add to favorites")
+                    onClicked: Games.setFavorite(root.game, !root.game.favorite)
+                }
+
+                RoundButton {
+                    id: collect
+                    KeyNavigation.right: hide
+                    KeyNavigation.up: back
+                    iconName: "collections_bookmark"
+                    tooltipText: I18n.tr("Collections")
+                    onClicked: collections.get().openAt(0, height)
                 }
 
                 RoundButton {

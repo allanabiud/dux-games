@@ -167,7 +167,7 @@ SettingsPage {
         }
 
         Repeater {
-            model: SettingsData.gamepad && Gamepad.connected ? [["accept", I18n.tr("Select")], ["back", I18n.tr("Back")], ["play", I18n.tr("Play")], ["menu", I18n.tr("Game options")], ["previous", I18n.tr("Previous tab")], ["next", I18n.tr("Next tab")], ["settings", I18n.tr("Settings")], ["more", I18n.tr("Menu")]] : []
+            model: SettingsData.gamepad && Gamepad.connected ? [["accept", I18n.tr("Select")], ["back", I18n.tr("Back")], ["play", I18n.tr("Play")], ["menu", I18n.tr("Game options")], ["previous", I18n.tr("Previous tab")], ["next", I18n.tr("Next tab")], ["previousGroup", I18n.tr("Previous collection")], ["nextGroup", I18n.tr("Next collection")], ["settings", I18n.tr("Settings")], ["more", I18n.tr("Menu")]] : []
 
             SettingsRow {
                 id: button
