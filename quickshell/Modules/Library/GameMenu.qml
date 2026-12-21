@@ -141,6 +141,13 @@ DMenu {
         onClicked: root.openSubmenu(root.tools, toolsRow)
     }
 
+    Action {
+        visible: root.game?.inSteam === true || (Games.hasSteam && !root.game?.launcher?.startsWith("steam:"))
+        iconName: root.game?.inSteam ? "playlist_remove" : "playlist_add"
+        text: root.game?.inSteam ? I18n.tr("Remove from Steam") : I18n.tr("Add to Steam")
+        run: game => Games.setInSteam(game, !game.inSteam)
+    }
+
     DMenuDivider {}
 
     Action {

@@ -23,7 +23,7 @@ FloatingWindow {
     property bool settingsOpen: false
     property int settingsPage: 0
     readonly property int artworkSettings: 1
-    readonly property var dialogs: [artwork.item, editor.item, discarding.item, installer.item, importer.item, components.item, collection.item, ungrouping.item, removal.item, library.toolbar.downloadsPopup, settings.item?.page?.dialog].filter(dialog => !!dialog)
+    readonly property var dialogs: [artwork.item, editor.item, discarding.item, installer.item, importer.item, components.item, collection.item, ungrouping.item, removal.item, steamClosing.item, library.toolbar.downloadsPopup, settings.item?.page?.dialog].filter(dialog => !!dialog)
     readonly property var game: gameId ? Games.find(gameId) : null
     readonly property bool onLibrary: !settingsOpen && !game
     // The game page stays until it has shrunk back into the library.
@@ -469,7 +469,11 @@ FloatingWindow {
                 onConfirmed: Games.call("games.remove", {
                     "id": removedId,
                     "deletePrefix": deletePrefix
-                }, () => {
+                }, result => {
+                    if (result.leftInSteam)
+                        ToastService.show(I18n.tr("Steam still lists this game. Remove it there too."), {
+                            "duration": 6000
+                        });
                     if (window.gameId)
                         window.goBack();
                 })
@@ -484,6 +488,35 @@ FloatingWindow {
                         onToggled: checked => removal.item.deletePrefix = checked
                     }
                 }
+            }
+        }
+
+        Connections {
+            target: Games
+
+            function onSteamCloseNeeded(game, listed) {
+                steamClosing.get().ask(game, listed);
+            }
+        }
+
+        OnDemand {
+            id: steamClosing
+
+            sourceComponent: ConfirmDialog {
+                property var game: null
+                property bool listed: false
+
+                function ask(target, add) {
+                    game = target;
+                    listed = add;
+                    open();
+                }
+
+                title: I18n.tr("Restart Steam?")
+                message: (listed ? I18n.tr("Steam has to be closed to add %1. It opens again by itself.") : I18n.tr("Steam has to be closed to remove %1. It opens again by itself.")).arg(game?.name ?? "")
+                confirmText: I18n.tr("Restart")
+                danger: false
+                onConfirmed: Games.setInSteam(game, listed, true)
             }
         }
 

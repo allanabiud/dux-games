@@ -13,6 +13,8 @@ Singleton {
     property var games: []
     property var running: ({})
     property bool loaded: false
+    // Whether there is a Steam that games can be added to.
+    property bool hasSteam: false
     property double now: Date.now()
     // When each game was asked to quit. Some take seconds to save, or crash on the way out.
     property var stopAsked: ({})
@@ -191,6 +193,25 @@ Singleton {
         });
     }
 
+    signal steamCloseNeeded(var game, bool listed)
+
+    // Steam only takes over the change while it is closed.
+    function setInSteam(game, listed, closeSteam) {
+        if (closeSteam)
+            ToastService.show(I18n.tr("Restarting Steam…"), {
+                "duration": 6000
+            });
+        call(listed ? "steam.add" : "steam.remove", {
+            "id": game.id,
+            "closeSteam": closeSteam === true
+        }, result => {
+            if (result.steamOpen)
+                steamCloseNeeded(game, listed);
+            else
+                ToastService.info(listed ? I18n.tr("%1 is in Steam now").arg(game.name) : I18n.tr("%1 is no longer in Steam").arg(game.name));
+        });
+    }
+
     function setHidden(game, hidden) {
         call("games.hide", {
             "id": game.id,
@@ -226,6 +247,7 @@ Singleton {
         root.now = Date.now();
         root.games = state.games || [];
         root.running = state.running || {};
+        root.hasSteam = state.steam === true;
         const asked = Object.assign({}, root.stopAsked);
         for (const id in asked) {
             if (root.running[id] === undefined)
