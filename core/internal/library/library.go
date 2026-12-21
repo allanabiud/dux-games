@@ -37,13 +37,15 @@ const (
 )
 
 type Game struct {
-	ID     string            `json:"id"`
-	Name   string            `json:"name"`
-	Exec   string            `json:"exec"`
-	Args   string            `json:"args,omitempty"`
-	Dir    string            `json:"dir,omitempty"`
-	Env    map[string]string `json:"env,omitempty"`
-	Hidden bool              `json:"hidden,omitempty"`
+	ID          string            `json:"id"`
+	Name        string            `json:"name"`
+	Exec        string            `json:"exec"`
+	Args        string            `json:"args,omitempty"`
+	Dir         string            `json:"dir,omitempty"`
+	Env         map[string]string `json:"env,omitempty"`
+	Hidden      bool              `json:"hidden,omitempty"`
+	Favorite    bool              `json:"favorite,omitempty"`
+	Collections []string          `json:"collections,omitempty"`
 	// NoFixes keeps Proton from using what umu knows about the game.
 	NoFixes bool `json:"noFixes,omitempty"`
 	// Wrapper is a command that gets the game's own as its arguments, and Gamescope the options for that tool.
@@ -68,6 +70,7 @@ func (g Game) clone() Game {
 	g.Art = maps.Clone(g.Art)
 	g.Dlls = maps.Clone(g.Dlls)
 	g.Tools = slices.Clone(g.Tools)
+	g.Collections = slices.Clone(g.Collections)
 	return g
 }
 
