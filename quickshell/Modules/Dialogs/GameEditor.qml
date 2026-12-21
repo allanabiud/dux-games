@@ -12,6 +12,25 @@ OverlayDialog {
     property string failure: ""
     readonly property bool isNew: !game.id
     readonly property bool windows: Games.isWindows(game)
+    // What a game can be started with, and which of it this one uses.
+    readonly property var toolRows: [["mangohud", "MangoHud", I18n.tr("Shows the frame rate and temperatures")], ["gamemode", "GameMode", I18n.tr("Sets the system up for speed while you play")], ["gamescope", "gamescope", I18n.tr("Scales the picture and limits the frame rate")]]
+    property var launchTools: null
+    property var tools: []
+
+    function toolProblem(tool) {
+        if (!launchTools)
+            return "";
+        if (!launchTools.installed[tool])
+            return I18n.tr("Not installed");
+        return tool === "gamescope" && !launchTools.vulkan ? I18n.tr("Needs Vulkan, which this graphics card doesn't have") : "";
+    }
+
+    function setTool(tool, on) {
+        tools = on ? [...tools, tool] : tools.filter(entry => entry !== tool);
+        if (on && tool === "gamescope" && gamescopeField.text.trim() === "")
+            gamescopeField.text = "-f";
+    }
+
     // Set while the game comes from an installer that just ran.
     property bool installed: false
     readonly property bool complete: nameField.text.trim() !== "" && execField.text.trim() !== ""
@@ -175,6 +194,13 @@ OverlayDialog {
         prefixField.text = next.prefix || "";
         runnerRow.runner = next.runner || "";
         dlls.load(next.dlls || {});
+        wrapperField.text = next.wrapper || "";
+        gamescopeField.text = next.gamescope || "";
+        tools = next.tools || [];
+        Backend.call("games.launchTools", {}, result => {
+            if (!result.error)
+                root.launchTools = result;
+        });
         if (windows)
             Runners.refresh();
         variables.load(next.env || {});
@@ -223,7 +249,10 @@ OverlayDialog {
                 "icon": game.icon || "",
                 "runner": runnerRow.runner,
                 "prefix": prefixField.text.trim(),
-                "dlls": dlls.collect()
+                "dlls": dlls.collect(),
+                "wrapper": wrapperField.text.trim(),
+                "tools": tools,
+                "gamescope": gamescopeField.text.trim()
             },
             "installed": installed,
             "art": art,
@@ -459,6 +488,44 @@ OverlayDialog {
                         label: I18n.tr("Working folder")
                         placeholder: I18n.tr("The executable's own folder")
                         dialogTitle: I18n.tr("Choose the working folder")
+                        onAccepted: root.submit()
+                    }
+
+                    DTextField {
+                        id: wrapperField
+                        width: parent.width
+                        outlined: true
+                        labelText: I18n.tr("Command in front of the game")
+                        onAccepted: root.submit()
+                    }
+                }
+
+                DialogSection {
+                    title: I18n.tr("Performance")
+
+                    SettingsGroup {
+                        Repeater {
+                            model: root.toolRows
+
+                            SettingsToggleRow {
+                                required property var modelData
+                                readonly property string problem: root.toolProblem(modelData[0])
+
+                                text: modelData[1]
+                                description: problem || modelData[2]
+                                checked: root.tools.includes(modelData[0])
+                                enabled: checked || root.launchTools !== null && problem === ""
+                                onToggled: on => root.setTool(modelData[0], on)
+                            }
+                        }
+                    }
+
+                    DTextField {
+                        id: gamescopeField
+                        width: parent.width
+                        visible: root.tools.includes("gamescope")
+                        outlined: true
+                        labelText: I18n.tr("gamescope options")
                         onAccepted: root.submit()
                     }
                 }
