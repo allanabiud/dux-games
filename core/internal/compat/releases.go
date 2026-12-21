@@ -3,6 +3,7 @@ package compat
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -149,7 +150,7 @@ func getJSON(ctx context.Context, client *http.Client, address string, out any) 
 	switch resp.StatusCode {
 	case http.StatusOK:
 	case http.StatusForbidden, http.StatusTooManyRequests:
-		return fmt.Errorf("GitHub wants fewer requests, try again in an hour")
+		return errors.New("GitHub wants fewer requests, try again in an hour")
 	default:
 		return fmt.Errorf("GitHub answered %s", resp.Status)
 	}

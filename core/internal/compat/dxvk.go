@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/allanabiud/dux-games/core/internal/library"
@@ -47,11 +48,7 @@ func (f *Finder) addDXVK(g library.Game, launch *Launch) error {
 			}
 		}
 	}
-	overrides := ""
-	for _, name := range dxvkDlls {
-		overrides += name + ","
-	}
-	launch.Env["WINEDLLOVERRIDES"] = overrides[:len(overrides)-1] + "=n,b;" + launch.Env["WINEDLLOVERRIDES"]
+	launch.Env["WINEDLLOVERRIDES"] = strings.Join(dxvkDlls, ",") + "=n,b;" + launch.Env["WINEDLLOVERRIDES"]
 	return nil
 }
 

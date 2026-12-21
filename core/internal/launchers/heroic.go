@@ -70,13 +70,14 @@ func heroicSources() []Source {
 }
 
 // readHeroic leaves value as it is when the file is missing or unreadable.
-func readHeroic(path string, value any) bool {
+func readHeroic(path string, value any) {
 	info, err := os.Stat(path)
 	if err != nil || info.Size() > maxHeroic {
-		return false
+		return
 	}
-	data, err := os.ReadFile(path)
-	return err == nil && json.Unmarshal(data, value) == nil
+	if data, err := os.ReadFile(path); err == nil {
+		_ = json.Unmarshal(data, value)
+	}
 }
 
 func (h heroic) installed() []heroicGame {

@@ -115,7 +115,7 @@ func rate(root, path string, level int) int {
 	if skipFile(name) {
 		return 0
 	}
-	score := 0
+	var score int
 	switch {
 	case name == "start.sh" || name == "start.bash" || name == "start" || name == "run.sh" || name == "run" || name == "launch.sh":
 		score = 100
