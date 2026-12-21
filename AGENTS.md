@@ -15,6 +15,7 @@ Go backend and CLI. `dgames run` serves a unix socket and starts the UI as `dgam
 - internal/library/ - the stored games, `library.json`
 - internal/scan/ - finds games in a folder and what starts them
 - internal/runner/ - starts, follows and stops games
+- internal/awake/ - keeps the screen awake while a game runs
 - internal/gamepad/ - reads evdev devices
 - internal/sgdb/ - SteamGridDB client
 - internal/shellembed/ - the QML tree embedded into the binary (`make sync-shell`, `dist/` is generated)

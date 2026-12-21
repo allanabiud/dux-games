@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/allanabiud/dux-games/core/internal/awake"
 	"github.com/allanabiud/dux-games/core/internal/gamepad"
 	"github.com/allanabiud/dux-games/core/internal/library"
 	"github.com/allanabiud/dux-games/core/internal/runner"
@@ -42,6 +43,7 @@ type Backend struct {
 	art     *artwork
 	scheme  *colorscheme.Watcher
 	pads    *gamepad.Watcher
+	awake   *awake.Keeper
 
 	// publishing keeps snapshots in order when several goroutines report a change.
 	publishing sync.Mutex
@@ -76,6 +78,7 @@ func Start(ctx context.Context, appID, version string) (*Backend, error) {
 		done:    make(chan error, 1),
 		ctx:     ctx,
 		library: lib,
+		awake:   awake.New("Dux Games"),
 		quit:    func() { _ = syscall.Kill(os.Getpid(), syscall.SIGTERM) },
 	}
 	b.runner = runner.New(filepath.Join(stateDir, "logs"), b.played)
@@ -205,8 +208,13 @@ func (b *Backend) played(id string, seconds int64, ended bool) {
 		b.publishGames()
 	}
 	if ended {
+		go b.keepAwake()
 		b.quitIfIdle()
 	}
+}
+
+func (b *Backend) keepAwake() {
+	b.awake.Update(func() bool { return len(b.runner.Running()) > 0 })
 }
 
 func (b *Backend) setQuitWhenIdle(value bool) {

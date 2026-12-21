@@ -25,6 +25,7 @@ func startBackend(t *testing.T) *Backend {
 	}
 	t.Setenv("HOME", home)
 	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
+	t.Setenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent")
 	b, err := Start(context.Background(), "dgames", "test")
 	require.NoError(t, err)
 	t.Cleanup(b.Close)

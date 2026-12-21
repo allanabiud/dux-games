@@ -11,6 +11,7 @@ First version.
 - Cover, banner, icon and carousel views, and a page for each game.
 - Artwork from SteamGridDB.
 - Play, stop and force stop.
+- The screen stays awake while a game runs.
 - Gamepad support for Xbox, PlayStation and Nintendo controllers.
 - Fullscreen.
 - Follows Dux Shell's colors, fonts and title bar.

@@ -125,6 +125,7 @@ func (b *Backend) handleLaunch(_ context.Context, w *ipc.ConnWriter, req ipc.Req
 		respond(w, req, nil, err)
 		return
 	}
+	go b.keepAwake()
 	_ = b.library.Update(game.ID, func(g *library.Game) { g.LastPlayed = time.Now().Unix() })
 	b.publishGames()
 	respond(w, req, nil, nil)
