@@ -96,7 +96,7 @@ FocusScope {
 
     function showMenu(game, at) {
         const local = root.mapFromItem(null, at);
-        gameMenu.show(game, local);
+        gameMenu.get().show(game, local);
     }
 
     function openMenu() {
@@ -116,14 +116,16 @@ FocusScope {
         event.accepted = true;
     }
 
-    GameMenu {
+    OnDemand {
         id: gameMenu
 
-        parent: root
-        onOpenRequested: id => root.gameOpened(id)
-        onEditRequested: game => root.editRequested(game)
-        onArtworkRequested: game => root.artworkRequested(game)
-        onRemoveRequested: game => root.removeRequested(game)
+        sourceComponent: GameMenu {
+            parent: root
+            onOpenRequested: id => root.gameOpened(id)
+            onEditRequested: game => root.editRequested(game)
+            onArtworkRequested: game => root.artworkRequested(game)
+            onRemoveRequested: game => root.removeRequested(game)
+        }
     }
 
     function focusSearch() {
@@ -228,34 +230,13 @@ FocusScope {
             }
 
             DActionButton {
+                id: viewButton
+
                 anchors.verticalCenter: parent.verticalCenter
                 buttonSize: Theme.iconButtonSize
                 iconName: root.view.icon
                 tooltipText: I18n.tr("View")
-                onClicked: viewMenu.openAt(0, height)
-
-                DMenu {
-                    id: viewMenu
-
-                    Repeater {
-                        model: root.views
-
-                        MenuAction {
-                            required property var modelData
-                            required property int index
-
-                            text: modelData.label
-                            iconName: modelData.icon
-                            shortcutText: "Ctrl+" + (index + 1)
-                            checked: root.view === modelData
-                            onClicked: {
-                                SettingsData.viewMode = modelData.key;
-                                viewMenu.close();
-                                root.focusGrid();
-                            }
-                        }
-                    }
-                }
+                onClicked: viewMenu.get().openAt(0, height)
             }
 
             DActionButton {
@@ -265,43 +246,7 @@ FocusScope {
                 buttonSize: Theme.iconButtonSize
                 iconName: "sort"
                 tooltipText: I18n.tr("Sort")
-                onClicked: sortMenu.openAt(0, height)
-
-                DMenu {
-                    id: sortMenu
-
-                    Repeater {
-                        model: [
-                            {
-                                "key": "name",
-                                "label": I18n.tr("Name")
-                            },
-                            {
-                                "key": "recent",
-                                "label": I18n.tr("Last played")
-                            },
-                            {
-                                "key": "playtime",
-                                "label": I18n.tr("Playtime")
-                            },
-                            {
-                                "key": "added",
-                                "label": I18n.tr("Recently added")
-                            }
-                        ]
-
-                        MenuAction {
-                            required property var modelData
-
-                            text: modelData.label
-                            checked: SettingsData.sortBy === modelData.key
-                            onClicked: {
-                                SettingsData.sortBy = modelData.key;
-                                sortMenu.close();
-                            }
-                        }
-                    }
-                }
+                onClicked: sortMenu.get().openAt(0, height)
             }
 
             DActionButton {
@@ -313,31 +258,104 @@ FocusScope {
             }
 
             DButton {
+                id: addButton
+
                 anchors.verticalCenter: parent.verticalCenter
                 text: I18n.tr("Add")
                 iconName: "add"
-                onClicked: addMenu.openAt(0, height)
+                onClicked: addMenu.get().openAt(0, height)
+            }
+        }
+    }
 
-                DMenu {
-                    id: addMenu
+    OnDemand {
+        id: viewMenu
 
-                    MenuAction {
-                        text: I18n.tr("Import a folder of games")
-                        iconName: "create_new_folder"
-                        onClicked: {
-                            addMenu.close();
-                            root.importRequested();
-                        }
+        sourceComponent: DMenu {
+            parent: viewButton
+
+            Repeater {
+                model: root.views
+
+                MenuAction {
+                    required property var modelData
+                    required property int index
+
+                    text: modelData.label
+                    iconName: modelData.icon
+                    shortcutText: "Ctrl+" + (index + 1)
+                    checked: root.view === modelData
+                    onClicked: {
+                        SettingsData.viewMode = modelData.key;
+                        viewMenu.item.close();
+                        root.focusGrid();
                     }
+                }
+            }
+        }
+    }
 
-                    MenuAction {
-                        text: I18n.tr("Add one game")
-                        iconName: "stadia_controller"
-                        onClicked: {
-                            addMenu.close();
-                            root.addRequested();
-                        }
+    OnDemand {
+        id: sortMenu
+
+        sourceComponent: DMenu {
+            parent: sortButton
+
+            Repeater {
+                model: [
+                    {
+                        "key": "name",
+                        "label": I18n.tr("Name")
+                    },
+                    {
+                        "key": "recent",
+                        "label": I18n.tr("Last played")
+                    },
+                    {
+                        "key": "playtime",
+                        "label": I18n.tr("Playtime")
+                    },
+                    {
+                        "key": "added",
+                        "label": I18n.tr("Recently added")
                     }
+                ]
+
+                MenuAction {
+                    required property var modelData
+
+                    text: modelData.label
+                    checked: SettingsData.sortBy === modelData.key
+                    onClicked: {
+                        SettingsData.sortBy = modelData.key;
+                        sortMenu.item.close();
+                    }
+                }
+            }
+        }
+    }
+
+    OnDemand {
+        id: addMenu
+
+        sourceComponent: DMenu {
+            parent: addButton
+
+            MenuAction {
+                text: I18n.tr("Import a folder of games")
+                iconName: "create_new_folder"
+                onClicked: {
+                    addMenu.item.close();
+                    root.importRequested();
+                }
+            }
+
+            MenuAction {
+                text: I18n.tr("Add one game")
+                iconName: "stadia_controller"
+                onClicked: {
+                    addMenu.item.close();
+                    root.addRequested();
                 }
             }
         }
@@ -357,6 +375,8 @@ FocusScope {
     DGridView {
         id: grid
 
+        // The carousel shows the games itself.
+        readonly property bool used: !root.asleep && root.view.key !== "carousel"
         readonly property var layout: {
             switch (root.view.key) {
             case "banner":
@@ -392,8 +412,8 @@ FocusScope {
         focus: true
         clip: true
         onCurrentIndexChanged: {
-            if (visible)
-                root.selected = Math.max(0, currentIndex);
+            if (used && currentIndex >= 0)
+                root.selected = currentIndex;
         }
         onVisibleChanged: {
             if (!visible)
@@ -409,7 +429,7 @@ FocusScope {
         cellWidth: Math.floor(width / columns)
         cellHeight: Math.round((cellWidth - Theme.spacingL) * layout.ratio) + Theme.spacingL * 2 + Theme.fontSizeMedium * 2
         model: ScriptModel {
-            values: root.asleep ? [] : root.shown
+            values: grid.used ? root.shown : []
             objectProp: "id"
         }
 

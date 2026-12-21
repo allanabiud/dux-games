@@ -18,6 +18,7 @@ FloatingWindow {
     property bool settingsOpen: false
     property int settingsPage: 0
     readonly property int artworkSettings: 1
+    readonly property var dialogs: [editor.item, importer.item, artwork.item, removal.item].filter(dialog => dialog !== null)
     readonly property var game: gameId ? Games.find(gameId) : null
     readonly property bool onLibrary: !settingsOpen && !game
     // The game page stays until it has shrunk back into the library.
@@ -74,7 +75,7 @@ FloatingWindow {
         repeat: true
         running: surface.Window.active && !window.asleep && (focusItem === null || focusItem.parent === null)
         onTriggered: {
-            if (![editor, importer, artwork, removal].some(dialog => dialog.opened))
+            if (!window.dialogs.some(dialog => dialog.opened))
                 window.focusContent();
         }
     }
@@ -218,12 +219,12 @@ FloatingWindow {
             visible: !window.asleep && !window.settingsOpen && (window.onLibrary || window.openness < 1)
             focus: visible
             onGameOpened: id => window.gameId = id
-            onAddRequested: editor.create()
-            onImportRequested: importer.start()
+            onAddRequested: editor.get().create()
+            onImportRequested: importer.get().start()
             onSettingsRequested: window.openSettings(0)
-            onEditRequested: game => editor.edit(game)
-            onArtworkRequested: game => Artwork.hasKey ? artwork.show(game) : window.openSettings(window.artworkSettings)
-            onRemoveRequested: game => removal.ask(game)
+            onEditRequested: game => editor.get().edit(game)
+            onArtworkRequested: game => Artwork.hasKey ? artwork.get().show(game) : window.openSettings(window.artworkSettings)
+            onRemoveRequested: game => removal.get().ask(game)
         }
 
         // The page grows out of the artwork that was clicked, and fades where there is none to grow from.
@@ -262,9 +263,9 @@ FloatingWindow {
                     topInset: header.height
                     game: Games.find(window.pageId)
                     onBackRequested: window.goBack()
-                    onEditRequested: editor.edit(window.game)
-                    onArtworkRequested: artwork.show(window.game)
-                    onRemoveRequested: removal.ask(window.game)
+                    onEditRequested: editor.get().edit(window.game)
+                    onArtworkRequested: artwork.get().show(window.game)
+                    onRemoveRequested: removal.get().ask(window.game)
                     onSettingsRequested: window.openSettings(window.artworkSettings)
                 }
             }
@@ -316,58 +317,70 @@ FloatingWindow {
             surface: surface
             library: library
             settings: settings
-            dialogs: [editor, importer, artwork, removal]
+            dialogs: window.dialogs
             menu: appMenu
         }
 
-        AppMenu {
+        OnDemand {
             id: appMenu
 
-            parent: surface
-            hostWindow: window
-            library: library
+            sourceComponent: AppMenu {
+                parent: surface
+                hostWindow: window
+                library: library
+            }
+        }
+
+        OnDemand {
+            id: editor
+
+            sourceComponent: GameEditor {
+                onArtworkRequested: game => Artwork.hasKey ? artwork.get().show(game) : window.openSettings(window.artworkSettings)
+            }
+        }
+
+        OnDemand {
+            id: importer
+
+            sourceComponent: ImportDialog {}
+        }
+
+        OnDemand {
+            id: artwork
+
+            sourceComponent: ArtworkDialog {
+                onSettingsRequested: {
+                    close();
+                    window.openSettings(window.artworkSettings);
+                }
+            }
+        }
+
+        OnDemand {
+            id: removal
+
+            sourceComponent: ConfirmDialog {
+                property string removedId: ""
+
+                function ask(game) {
+                    removedId = game.id;
+                    title = I18n.tr("Remove %1?").arg(game.name);
+                    open();
+                }
+
+                message: I18n.tr("Its playtime and artwork are deleted. The game's own files stay where they are.")
+                confirmText: I18n.tr("Remove")
+                onConfirmed: Games.call("games.remove", {
+                    "id": removedId
+                }, () => {
+                    if (window.gameId)
+                        window.goBack();
+                })
+            }
         }
 
         Toast {
             anchors.fill: parent
         }
-    }
-
-    GameEditor {
-        id: editor
-        onArtworkRequested: game => Artwork.hasKey ? artwork.show(game) : window.openSettings(window.artworkSettings)
-    }
-
-    ImportDialog {
-        id: importer
-    }
-
-    ArtworkDialog {
-        id: artwork
-        onSettingsRequested: {
-            close();
-            window.openSettings(window.artworkSettings);
-        }
-    }
-
-    ConfirmDialog {
-        id: removal
-
-        property string removedId: ""
-
-        function ask(game) {
-            removedId = game.id;
-            title = I18n.tr("Remove %1?").arg(game.name);
-            open();
-        }
-
-        message: I18n.tr("Its playtime and artwork are deleted. The game's own files stay where they are.")
-        confirmText: I18n.tr("Remove")
-        onConfirmed: Games.call("games.remove", {
-            "id": removedId
-        }, () => {
-            if (window.gameId)
-                window.goBack();
-        })
     }
 }

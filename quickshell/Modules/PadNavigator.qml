@@ -14,7 +14,7 @@ Item {
     required property LibraryPage library
     required property Loader settings
     required property var dialogs
-    required property AppMenu menu
+    required property OnDemand menu
     readonly property Item focusItem: Window.activeFocusItem
     readonly property bool ready: sender.item !== null
     // Menus and dialogs take the focus a moment after the press that opens them, so settling waits for it.
@@ -245,7 +245,7 @@ Item {
             }
             return;
         case "more":
-            menu.show();
+            menu.get().show();
             settling = true;
             Qt.callLater(settle);
             return;

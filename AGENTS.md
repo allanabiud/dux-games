@@ -34,7 +34,7 @@ Go backend and CLI. `dgames run` serves a unix socket and starts the UI as `dgam
 ## General Rules
 
 - Keep it simple. Do not overcomplicate things.
-- Resource usage matters. This runs beside games. Audit any change for idle CPU, timers, extra processes and retained memory. The window lets go of its artwork while a game runs or ends its whole process, and nothing should poll while idle.
+- Resource usage matters. This runs beside games. Audit any change for idle CPU, timers, extra processes and retained memory. The window lets go of its artwork while a game runs or ends its whole process, and nothing should poll while idle. Menus and dialogs of the main window go in an `OnDemand`, which builds them when `get()` first asks for them.
 - `core` and `quickshell` share the socket protocol. Changing one means checking the other.
 - Never modify, move or delete a game's own files. The only exception is setting the executable bit, after the user agreed.
 - Everything has to work with mouse, keyboard and gamepad. See below.
