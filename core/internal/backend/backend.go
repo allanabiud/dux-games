@@ -24,11 +24,13 @@ import (
 const (
 	APIVersion = 1
 
-	topicUI    = "ui"
-	topicGames = "games"
-	topicArt   = "art"
-	topicPads  = "gamepads"
-	topicPress = "gamepad"
+	topicUI        = "ui"
+	topicGames     = "games"
+	topicArt       = "art"
+	topicPads      = "gamepads"
+	topicPress     = "gamepad"
+	topicRunners   = "runners"
+	topicDownloads = "downloads"
 
 	playtimeInterval = time.Minute
 
@@ -44,7 +46,7 @@ type Backend struct {
 
 	library *library.Library
 	runner  *runner.Runner
-	compat  *compat.Finder
+	compat  *compat.Manager
 	art     *artwork
 	scheme  *colorscheme.Watcher
 	pads    *gamepad.Watcher
@@ -60,6 +62,8 @@ type Backend struct {
 	window window
 	tray   *tray.Tray
 	quit   func()
+	// installing is the Proton build the tray knows about.
+	installing string
 }
 
 func Start(ctx context.Context, appID, version string) (*Backend, error) {
@@ -76,6 +80,10 @@ func Start(ctx context.Context, appID, version string) (*Backend, error) {
 	if err != nil {
 		return nil, err
 	}
+	cacheDir, err := app.CacheDir()
+	if err != nil {
+		return nil, err
+	}
 	lib, err := library.Open(dataDir)
 	if err != nil {
 		return nil, err
@@ -87,17 +95,18 @@ func Start(ctx context.Context, appID, version string) (*Backend, error) {
 		done:    make(chan error, 1),
 		ctx:     ctx,
 		library: lib,
-		compat:  compat.NewFinder(dataDir),
 		awake:   awake.New(appName),
 		window:  window{open: make(chan string, 1), trayMode: readTrayMode(filepath.Join(configDir, "ui-settings.json"))},
 		quit:    func() { _ = syscall.Kill(os.Getpid(), syscall.SIGTERM) },
 	}
+	b.compat = compat.NewManager(dataDir, cacheDir, configDir, b.publishRunners, b.downloadsChanged)
+	b.compat.Clean()
 	b.runner = runner.New(stateDir, b.played)
 	b.art = newArtwork(filepath.Join(configDir, "steamgriddb-key"), lib, b.publishGames, b.publishArt)
 	b.server = ipc.NewServer(ipc.Config{
 		AppName:                appID,
 		APIVersion:             APIVersion,
-		Capabilities:           []string{"subscribe", topicUI, topicGames, topicArt, topicPads, topicPress, colorscheme.Topic},
+		Capabilities:           []string{"subscribe", topicUI, topicGames, topicArt, topicPads, topicPress, topicRunners, topicDownloads, colorscheme.Topic},
 		DefaultSubscribeTopics: []string{topicUI},
 		Bus:                    b.bus,
 		OnSubscribe:            b.replayState,
@@ -116,9 +125,7 @@ func Start(ctx context.Context, appID, version string) (*Backend, error) {
 	go b.startTray(appName)
 	go func() { b.done <- b.server.Serve(ctx) }()
 	go b.recordPlaytime(ctx)
-	if cacheDir, err := app.CacheDir(); err == nil {
-		go pruneCache(filepath.Join(cacheDir, "imagecache"), time.Now())
-	}
+	go pruneCache(filepath.Join(cacheDir, "imagecache"), time.Now())
 	return b, nil
 }
 
@@ -150,6 +157,12 @@ func (b *Backend) replayState(topics []string, _ *ipc.Subscriber) {
 	if slices.Contains(topics, topicPads) {
 		b.publishPads()
 	}
+	if slices.Contains(topics, topicDownloads) {
+		b.publishDownloads("")
+	}
+	if slices.Contains(topics, topicRunners) {
+		b.publishRunners()
+	}
 	if slices.Contains(topics, colorscheme.Topic) {
 		b.bus.Publish(colorscheme.Topic, b.scheme.State())
 	}
@@ -172,6 +185,12 @@ func (b *Backend) routes() *ipc.Mux {
 	mux.Handle("games.launch", b.handleLaunch)
 	mux.Handle("games.stop", b.handleStop)
 	mux.Handle("runners.list", b.handleRunners)
+	mux.Handle("runners.available", b.handleRunnersAvailable)
+	mux.Handle("runners.install", b.handleRunnerInstall)
+	mux.Handle("runners.pause", b.handleRunnerPause)
+	mux.Handle("runners.cancel", b.handleRunnerCancel)
+	mux.Handle("runners.setDefault", b.handleRunnerDefault)
+	mux.Handle("runners.remove", b.handleRunnerRemove)
 	mux.Handle("import.scan", b.handleScan)
 	mux.Handle("dialog.open", b.handleDialog)
 	mux.Handle("art.setKey", b.handleArtKey)
@@ -241,7 +260,7 @@ func (b *Backend) played(id string, seconds int64, ended bool) {
 	}
 	if ended {
 		go b.keepAwake()
-		b.gamesOver(id)
+		b.idle(id)
 	}
 }
 

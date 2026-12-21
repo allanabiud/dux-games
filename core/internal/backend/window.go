@@ -32,7 +32,7 @@ func (b *Backend) showWindow(selected string) {
 
 // staysHidden tells whether anything keeps the app going without a window.
 func (b *Backend) staysHidden() bool {
-	if len(b.runner.Running()) > 0 {
+	if len(b.runner.Running()) > 0 || b.compat.Installing() != "" {
 		return true
 	}
 	b.mu.Lock()
@@ -41,8 +41,8 @@ func (b *Backend) staysHidden() bool {
 	return mode == trayAlways && t != nil && t.Visible()
 }
 
-// gamesOver runs whenever a game ended.
-func (b *Backend) gamesOver(last string) {
+// idle runs whenever a game or a download ended.
+func (b *Backend) idle(last string) {
 	if len(b.runner.Running()) > 0 {
 		return
 	}
@@ -81,8 +81,8 @@ func (b *Backend) handleClose(_ context.Context, w *ipc.ConnWriter, req ipc.Requ
 		b.pads.Listen(false)
 	}
 	w.Respond(req.ID, map[string]any{"staying": true})
-	// The last game may have ended in between.
-	b.gamesOver("")
+	// The last game or download may have ended in between.
+	b.idle("")
 }
 
 // handleWait answers the UI host once the window should open again.

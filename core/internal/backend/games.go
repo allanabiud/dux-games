@@ -130,39 +130,35 @@ func (b *Backend) handleLaunch(_ context.Context, w *ipc.ConnWriter, req ipc.Req
 			return
 		}
 	}
-	err = b.launch(game.ID)
+	settingUp, err := b.launch(game.ID)
 	if errors.Is(err, runner.ErrNotExecutable) {
 		respond(w, req, map[string]any{"needsExecutable": true}, nil)
 		return
 	}
-	respond(w, req, nil, err)
+	respond(w, req, map[string]any{"settingUp": settingUp}, err)
 }
 
-func (b *Backend) launch(id string) error {
+// launch also tells whether a new prefix has to be filled first, during which there is nothing to see.
+func (b *Backend) launch(id string) (settingUp bool, err error) {
 	game, err := b.library.Get(id)
 	if err != nil {
-		return err
+		return false, err
 	}
 	var command []string
 	if game.Platform == library.Windows {
 		through, err := b.compat.Prepare(game)
 		if err != nil {
-			return err
+			return false, err
 		}
-		command, game.Env = through.Command, through.Env
+		command, game.Env, settingUp = through.Command, through.Env, through.New
 	}
 	if err := b.runner.Launch(game, command...); err != nil {
-		return err
+		return false, err
 	}
 	go b.keepAwake()
 	_ = b.library.Update(id, func(g *library.Game) { g.LastPlayed = time.Now().Unix() })
 	b.publishGames()
-	return nil
-}
-
-func (b *Backend) handleRunners(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
-	runners := b.compat.List()
-	respond(w, req, map[string]any{"runners": runners, "default": b.compat.Default(runners)}, nil)
+	return settingUp, nil
 }
 
 func makeExecutable(path string) error {

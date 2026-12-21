@@ -59,9 +59,13 @@ func (b *Backend) updateTray() {
 		return
 	}
 	running := b.runner.Running()
-	state := tray.State{Shown: mode == trayAlways || mode == trayPlaying && len(running) > 0}
+	installing := b.compat.Installing()
+	state := tray.State{Shown: mode == trayAlways || mode == trayPlaying && (len(running) > 0 || installing != "")}
 	if state.Shown {
 		state.Tip, state.Menu = b.trayMenu(running)
+		if installing != "" && len(running) == 0 {
+			state.Tip = "Downloading " + installing
+		}
 	}
 	t.Update(state)
 }
@@ -101,7 +105,7 @@ func recentlyPlayed(games []library.Game) []library.Game {
 
 // launchFromTray opens the window for a game that does not start, where it can be put right.
 func (b *Backend) launchFromTray(id string) {
-	if err := b.launch(id); err != nil {
+	if _, err := b.launch(id); err != nil {
 		log.Warnf("cannot start from the tray: %v", err)
 		b.showWindow(id)
 	}

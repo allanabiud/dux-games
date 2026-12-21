@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/allanabiud/dux-games/core/internal/library"
 )
@@ -23,8 +24,8 @@ const (
 )
 
 var (
-	ErrNoRunner = errors.New("install Wine to play Windows games")
-	ErrNoUmu    = errors.New("install umu-launcher to play Windows games with Proton")
+	ErrNoRunner = errors.New("get a Proton build in the settings, or install Wine, to play Windows games")
+	ErrNoUmu    = errors.New("download a Proton build in the settings, which also gets what starts it")
 )
 
 // Runner is Wine or one Proton build. The ID of a Proton build is its folder.
@@ -36,13 +37,21 @@ type Runner struct {
 // Launch is what goes in front of the game's executable, and the variables it needs.
 type Launch struct {
 	Command []string
-	Env     map[string]string
+	Runner  string
+	// New is set when the prefix has yet to be filled, which takes a while.
+	New bool
+	Env map[string]string
 }
 
 type Finder struct {
 	// protonDirs hold one folder for each Proton build.
 	protonDirs []string
 	hasVulkan  func() bool
+	// ownUmu is the copy the app downloads for systems without umu.
+	ownUmu string
+
+	mu     sync.Mutex
+	chosen string
 }
 
 func NewFinder(dataDir string) *Finder {
@@ -71,7 +80,7 @@ func (f *Finder) List() []Runner {
 		for _, entry := range entries {
 			path := filepath.Join(dir, entry.Name())
 			real, err := filepath.EvalSymlinks(path)
-			if err != nil || seen[real] || !isProton(path) {
+			if err != nil || strings.HasPrefix(entry.Name(), ".") || seen[real] || !isProton(path) {
 				continue
 			}
 			seen[real] = true
@@ -85,11 +94,44 @@ func (f *Finder) List() []Runner {
 	return runners
 }
 
-// Default is what a game without a runner of its own gets: GE-Proton where Vulkan works, otherwise Wine, which
-// draws through OpenGL.
+func (f *Finder) setChosen(id string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.chosen = id
+}
+
+func (f *Finder) chosenRunner() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.chosen
+}
+
+// Default is what a game without a runner of its own gets.
 func (f *Finder) Default(runners []Runner) string {
+	chosen := f.chosenRunner()
+	if slices.ContainsFunc(runners, func(r Runner) bool { return r.ID == chosen }) {
+		return chosen
+	}
+	return f.automatic(runners)
+}
+
+func (f *Finder) umu() (string, error) {
+	if path, err := exec.LookPath(umuCommand); err == nil {
+		return path, nil
+	}
+	if info, err := os.Stat(f.ownUmu); err != nil || !info.Mode().IsRegular() {
+		return "", ErrNoUmu
+	}
+	if _, err := exec.LookPath("python3"); err != nil {
+		return "", ErrNoPython
+	}
+	return f.ownUmu, nil
+}
+
+// automatic is GE-Proton where Vulkan works, otherwise Wine, which draws through OpenGL.
+func (f *Finder) automatic(runners []Runner) string {
 	hasWine := slices.ContainsFunc(runners, func(r Runner) bool { return r.ID == wineID })
-	_, noUmu := exec.LookPath(umuCommand)
+	_, noUmu := f.umu()
 	switch {
 	case len(runners) == 0:
 		return ""
@@ -111,7 +153,7 @@ func (f *Finder) Prepare(g library.Game) (Launch, error) {
 	if id == "" {
 		return Launch{}, ErrNoRunner
 	}
-	launch := Launch{Env: map[string]string{"WINEPREFIX": g.Prefix}}
+	launch := Launch{Runner: id, New: !isPrefix(g.Prefix), Env: map[string]string{"WINEPREFIX": g.Prefix}}
 	switch {
 	case id == wineID:
 		wine, err := exec.LookPath(wineID)
@@ -123,13 +165,15 @@ func (f *Finder) Prepare(g library.Game) (Launch, error) {
 	case !isProton(id):
 		return Launch{}, fmt.Errorf("%s is gone, choose another runner for the game", filepath.Base(id))
 	default:
-		umu, err := exec.LookPath(umuCommand)
+		umu, err := f.umu()
 		if err != nil {
-			return Launch{}, ErrNoUmu
+			return Launch{}, err
 		}
 		launch.Command = []string{umu}
 		launch.Env["PROTONPATH"] = id
 		launch.Env["GAMEID"] = defaultFixes
+		// umu would hold the game back to update its runtime, which comes with the next Proton download instead.
+		launch.Env["UMU_RUNTIME_UPDATE"] = "0"
 		if !f.hasVulkan() {
 			launch.Env["PROTON_USE_WINED3D"] = "1"
 		}
@@ -154,6 +198,11 @@ func makePrefix(dir string) error {
 		return fmt.Errorf("%s cannot hold a prefix, it has to be on a Linux file system you can write to", dir)
 	}
 	return os.Remove(probe)
+}
+
+func isPrefix(dir string) bool {
+	_, err := os.Stat(filepath.Join(dir, "system.reg"))
+	return err == nil
 }
 
 func isProton(dir string) bool {

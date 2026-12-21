@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/allanabiud/dux-games/core/internal/compat"
 	"github.com/allanabiud/dux-games/core/internal/runner"
 	"github.com/allanabiud/dux-games/core/internal/sgdb"
 	"github.com/duxlabs-dev/dux-go/ipc"
@@ -20,6 +21,7 @@ const pngBytes = "\x89PNG\r\n\x1a\n0000"
 
 func TestMain(m *testing.M) {
 	runner.MaybeFollowAndExit()
+	compat.MaybeCheckVulkanAndExit()
 	os.Exit(m.Run())
 }
 

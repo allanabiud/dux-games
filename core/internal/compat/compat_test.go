@@ -92,6 +92,7 @@ func TestPrepareProton(t *testing.T) {
 	assert.Equal(t, "umu-run", filepath.Base(launch.Command[0]))
 	assert.Equal(t, g.Runner, launch.Env["PROTONPATH"])
 	assert.Equal(t, "umu-default", launch.Env["GAMEID"])
+	assert.Equal(t, "0", launch.Env["UMU_RUNTIME_UPDATE"])
 	assert.Equal(t, "1", launch.Env["PROTON_USE_WINED3D"])
 
 	f.hasVulkan = func() bool { return true }

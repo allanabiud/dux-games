@@ -1,6 +1,12 @@
 package backend
 
 import (
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,7 +22,8 @@ func closeDuringGame(t *testing.T, b *Backend, reopen bool) (string, chan any) {
 	_, exe := makeGame(t, 0o755)
 	game, err := b.library.Save(library.Game{Name: "Game", Exec: exe})
 	require.NoError(t, err)
-	require.NoError(t, b.launch(game.ID))
+	_, err = b.launch(game.ID)
+	require.NoError(t, err)
 	assert.Equal(t, true, call(t, b, "ui.close", map[string]any{"reopen": reopen})["staying"])
 
 	client, err := ipc.Dial(b.SocketPath())
@@ -78,4 +85,46 @@ func TestShowReopensTheWindowDuringAGame(t *testing.T) {
 		t.Fatal("the window stayed closed")
 	}
 	require.NoError(t, b.runner.Stop(id, true))
+}
+
+type fakeWeb func(req *http.Request) (int, string)
+
+func (f fakeWeb) RoundTrip(req *http.Request) (*http.Response, error) {
+	code, body := f(req)
+	return &http.Response{StatusCode: code, Status: http.StatusText(code), Body: io.NopCloser(strings.NewReader(body)), Request: req}, nil
+}
+
+func TestDownloadGoesOnWithoutTheWindow(t *testing.T) {
+	b := startBackend(t)
+	quit := watchQuit(b)
+	bin := t.TempDir()
+	for _, name := range []string{"python3", "umu-run"} {
+		require.NoError(t, os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"), 0o755))
+	}
+	t.Setenv("PATH", bin)
+	installing := make(chan struct{})
+	b.compat.Client = &http.Client{Transport: fakeWeb(func(req *http.Request) (int, string) {
+		switch {
+		case strings.Contains(req.URL.Path, "proton-ge-custom"):
+			file := `{"name":"%[1]s","size":9,"browser_download_url":"https://example.com/file","digest":"sha256:00"}`
+			return http.StatusOK, `[{"tag_name":"GE-Proton9-1","assets":[` + fmt.Sprintf(file, "x86_64.tar.gz") + "," + fmt.Sprintf(file, "aarch64.tar.gz") + `]}]`
+		case strings.HasPrefix(req.URL.Path, "/repos"):
+			return http.StatusOK, "[]"
+		}
+		<-installing
+		return http.StatusNotFound, ""
+	})}
+	call(t, b, "runners.install", map[string]any{"name": "GE-Proton9-1"})
+	assert.Equal(t, true, call(t, b, "ui.close", nil)["staying"])
+	select {
+	case <-quit:
+		t.Fatal("the app quit during the download")
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(installing)
+	select {
+	case <-quit:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the app stayed")
+	}
 }
