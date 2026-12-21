@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -143,6 +144,15 @@ func TestLogsStopAtTheirLimit(t *testing.T) {
 	data, err := os.ReadFile(path)
 	require.NoError(t, err)
 	assert.Equal(t, "dgames play\n\n"+strings.Repeat("x", 87)+"\n[413 more bytes left out after 0 MB]\n", string(data))
+
+	out, closeLog, err = capLog(log, 100)
+	require.NoError(t, err)
+	kept, err := syscall.Dup(int(out.Fd()))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = syscall.Close(kept) })
+	started := time.Now()
+	closeLog()
+	assert.Less(t, time.Since(started), logDrainLimit+time.Second, "a process that keeps the pipe does not hold up the end")
 
 	null, err := os.Open(os.DevNull)
 	require.NoError(t, err)

@@ -81,8 +81,11 @@ func follow(endFile, game string, args []string) {
 	writeEnd(endFile, 0)
 }
 
-// logLimit keeps a game that writes a lot from filling the disk.
-const logLimit = 10 << 20
+const (
+	// logLimit keeps a game that writes a lot from filling the disk.
+	logLimit      = 10 << 20
+	logDrainLimit = 2 * time.Second
+)
 
 // capLog puts a pipe between the game and its log file, which takes the first limit bytes and drops the rest. The game
 // writes to out, and closeLog waits for what is left in the pipe once the game is gone.
@@ -106,7 +109,11 @@ func capLog(log *os.File, limit int64) (out *os.File, closeLog func(), err error
 	}()
 	return write, func() {
 		_ = write.Close()
-		<-done
+		// A process outside the game can still hold the pipe, and the end of the game is not held up for it.
+		select {
+		case <-done:
+		case <-time.After(logDrainLimit):
+		}
 	}, nil
 }
 
