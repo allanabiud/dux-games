@@ -36,6 +36,8 @@ func startBackend(t *testing.T) *Backend {
 	t.Setenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent")
 	b, err := Start(context.Background(), "dgames", "test")
 	require.NoError(t, err)
+	// With Vulkan, Wine games would download DXVK.
+	b.compat.SetVulkan(false)
 	t.Cleanup(b.Close)
 	return b
 }

@@ -102,3 +102,11 @@ func (b *Backend) runnerInUse(id string) bool {
 	}
 	return false
 }
+
+func (b *Backend) handleGetDXVK(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	respond(w, req, nil, b.compat.GetDXVK(b.ctx))
+}
+
+func (b *Backend) handleRemoveDXVK(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	respond(w, req, nil, b.compat.RemoveDXVK())
+}

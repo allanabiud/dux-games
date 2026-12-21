@@ -232,6 +232,8 @@ func (b *Backend) routes() *ipc.Mux {
 	mux.Handle("runners.cancel", b.handleRunnerCancel)
 	mux.Handle("runners.setDefault", b.handleRunnerDefault)
 	mux.Handle("runners.remove", b.handleRunnerRemove)
+	mux.Handle("runners.getDXVK", b.handleGetDXVK)
+	mux.Handle("runners.removeDXVK", b.handleRemoveDXVK)
 	mux.Handle("import.scan", b.handleScan)
 	mux.Handle("import.playtime", b.handlePlaytime)
 	mux.Handle("dialog.open", b.handleDialog)

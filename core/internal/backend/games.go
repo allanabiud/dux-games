@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/allanabiud/dux-games/core/internal/compat"
 	"github.com/allanabiud/dux-games/core/internal/install"
 	"github.com/allanabiud/dux-games/core/internal/launchers"
 	"github.com/allanabiud/dux-games/core/internal/library"
@@ -214,7 +215,19 @@ func (b *Backend) handleLaunch(_ context.Context, w *ipc.ConnWriter, req ipc.Req
 		respond(w, req, map[string]any{"needsExecutable": true}, nil)
 		return
 	}
-	respond(w, req, map[string]any{"settingUp": settingUp, "pid": b.runner.PID(game.ID)}, err)
+	respond(w, req, map[string]any{"settingUp": settingUp, "pid": b.runner.PID(game.ID), "missing32": err == nil && missing32(game)}, err)
+}
+
+// missing32 is true for a 32-bit game on a system without the drivers it draws with. Scripts are not looked into.
+func missing32(game library.Game) bool {
+	if game.Launcher != "" {
+		return false
+	}
+	is32 := compat.Is32Bit(game.Exec)
+	if game.Platform == library.Windows {
+		is32 = compat.Is32BitWindows(game.Exec)
+	}
+	return is32 && !compat.CheckGraphics().OpenGL32
 }
 
 // launch also tells whether a new prefix has to be filled first, during which there is nothing to see.
@@ -276,12 +289,13 @@ func (b *Backend) handleLaunchTools(_ context.Context, w *ipc.ConnWriter, req ip
 
 // handleFixes tells what Proton would do for a game as it stands in the dialog.
 func (b *Backend) handleFixes(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
-	fixes, proton := b.compat.Fixes(library.Game{
+	game := library.Game{
 		Name:   params.StringOpt(req.Params, "name", ""),
 		Exec:   params.StringOpt(req.Params, "exec", ""),
 		Runner: params.StringOpt(req.Params, "runner", ""),
-	})
-	w.Respond(req.ID, map[string]any{"fixes": fixes, "proton": proton})
+	}
+	fixes, proton := b.compat.Fixes(game)
+	w.Respond(req.ID, map[string]any{"fixes": fixes, "proton": proton, "dxvk": b.compat.UsesDXVK(game), "vulkan": b.compat.HasVulkan()})
 }
 
 func makeExecutable(path string) error {
