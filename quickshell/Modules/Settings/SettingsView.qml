@@ -30,6 +30,12 @@ FocusScope {
         sidebar.focusSearch();
     }
 
+    function focusSearch() {
+        if (isCompactMode)
+            menuVisible = true;
+        sidebar.focusSearch();
+    }
+
     function turnPage(delta) {
         const count = content.pageLabels.length;
         sidebar.clearSearch();
