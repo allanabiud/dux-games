@@ -6,6 +6,7 @@
 
 - Favorites, and collections with names of your own. The library can show just one of them, and LT and RT go through them.
 - Import from Lutris, in the same dialog as games folders. Linux and Windows games keep their settings and prefix and start without it, others start through Lutris. Its playtime comes along, also for games you already have.
+- Import from Steam. Installed games start through it, and bring their playtime, cover, banner and logo.
 - An on-screen keyboard for gamepads. A on a text field opens it.
 - Pressing the right stick jumps to the search, which says how many games it goes through.
 - Windows games through Wine or Proton. Each game gets its own prefix.
