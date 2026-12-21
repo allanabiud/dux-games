@@ -16,7 +16,7 @@ Dux Games is a standalone game launcher for Linux. It looks and feels like the r
 ## Features
 
 **Game library**
-Import from your games folders or add games one by one. Search, sort and hide games, and see your playtime.
+Import from your games folders or add games one by one. Search, sort and hide games, put them in collections, and see your playtime.
 
 **Views**
 Covers, banners, icons and a carousel, with a page for each game.
@@ -53,7 +53,6 @@ Arguments, working folder and environment variables for each game, and MangoHud,
 
 - [ ] On-screen keyboard for gamepads
 - [ ] Import from Steam, Heroic and Lutris
-- [ ] Favorites and collections
 
 ## Installation
 
@@ -115,6 +114,7 @@ dgames ipc games.stop id=<id>   # Stop it
 | X | □ | Y | Play |
 | Y | △ | X | Game options |
 | LB, RB | L1, R1 | L, R | Previous and next tab |
+| LT, RT | L2, R2 | ZL, ZR | Previous and next collection |
 | Start | Options | + | Settings |
 | Back | Create | − | Menu: hidden games, fullscreen, close |
 
