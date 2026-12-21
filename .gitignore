@@ -1,0 +1,26 @@
+bin/
+core/build/
+
+# Populated from quickshell/ by `make sync-shell` for embedded builds
+core/internal/shellembed/dist/
+
+# Populated by `make -C core qtruntime` for QTRUNTIME=1 builds
+core/internal/qtruntimeembed/lib/
+
+# Written by the runtime for qmlls
+.qmlls.ini
+
+*.qmlc
+*.jsc
+__pycache__/
+
+*.test
+*.out
+coverage.*
+
+go.work
+go.work.sum
+
+.env*
+.envrc
+.direnv/
