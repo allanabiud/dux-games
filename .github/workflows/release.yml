@@ -110,10 +110,14 @@ jobs:
         run: |
           case "${{ matrix.name }}" in
           Arch) pacman -U --noconfirm out/*.pkg.tar.zst ;;
-          Fedora) dnf install -y ./out/*.rpm ;;
+          Fedora) dnf install -y ./out/*.rpm xorg-x11-server-Xvfb ;;
           *) apt-get install -y ./out/*.deb ;;
           esac
-          distro/smoke-test.sh
+          # Fedora's Qt theme does not start without a display.
+          case "${{ matrix.name }}" in
+          Fedora) xvfb-run -a distro/smoke-test.sh ;;
+          *) distro/smoke-test.sh ;;
+          esac
 
       - uses: actions/upload-artifact@v4
         with:
