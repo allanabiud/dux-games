@@ -1,0 +1,26 @@
+<!-- controller glyph from Material Symbols Rounded, Apache License 2.0, https://github.com/google/material-design-icons -->
+<!-- Dux Games: lavender body with a 3px mid-tone rim just inside the outline, as on the other Dux apps. -->
+<!-- Dux Icons only gives artwork the theme's colors when the icon is called dev.duxlabs.*, hence the name. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="body" x1="80" y1="-800" x2="880" y2="-160" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F5F0FF"/>
+      <stop offset="1" stop-color="#D0BCFF"/>
+    </linearGradient>
+    <path id="pad" d="M189-160Q129-160 86-203Q44-246 42-307Q42-316 43-325Q44-334 46-343L130-679Q144-733 187-766Q230-800 285-800H675Q730-800 773-766Q816-733 830-679L914-343Q916-334 918-324Q919-315 919-306Q919-245 876-202Q832-160 771-160Q729-160 693-182Q657-204 639-242L611-300Q606-310 596-315Q586-320 575-320H385Q374-320 364-315Q354-310 349-300L321-242Q303-204 267-182Q231-160 189-160Z"/>
+    <!-- A mask, not a clip-path: QtSvg ignores clip-path. It keeps the inner half of the rim stroke. -->
+    <mask id="inside" maskUnits="userSpaceOnUse" x="0" y="-960" width="960" height="960">
+      <use href="#pad" fill="#fff"/>
+    </mask>
+  </defs>
+  <g transform="translate(0 64) scale(0.0666667)">
+    <use href="#pad" fill="url(#body)" stroke="#9F7AEA" stroke-width="90" stroke-linejoin="round" mask="url(#inside)"/>
+    <g fill="#9F7AEA">
+      <path d="M308 -592V-634Q308 -664 338 -664H342Q372 -664 372 -634V-592H414Q444 -592 444 -562V-558Q444 -528 414 -528H372V-486Q372 -456 342 -456H338Q308 -456 308 -486V-528H266Q236 -528 236 -558V-562Q236 -592 266 -592Z"/>
+      <circle cx="538" cy="-560" r="37"/>
+      <circle cx="620" cy="-642" r="37"/>
+      <circle cx="620" cy="-478" r="37"/>
+      <circle cx="702" cy="-560" r="37"/>
+    </g>
+  </g>
+</svg>

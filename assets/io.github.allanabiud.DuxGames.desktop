@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Dux Games
+GenericName=Game Launcher
+Comment=Launcher for Linux native games
+Exec=dgames
+Icon=dev.duxlabs.games
+Terminal=false
+Categories=Game;Qt;
+Keywords=games;launcher;library;play;dux;
+StartupNotify=true
+StartupWMClass=io.github.allanabiud.DuxGames
