@@ -46,6 +46,8 @@ type Backend struct {
 	bus     *ipc.EventBus
 	server  *ipc.Server
 	done    chan error
+	// playing wakes the playtime recorder when a game starts.
+	playing chan struct{}
 	ctx     context.Context
 
 	library *library.Library
@@ -107,6 +109,7 @@ func Start(ctx context.Context, appID, version string) (*Backend, error) {
 		version: version,
 		bus:     ipc.NewEventBus(),
 		done:    make(chan error, 1),
+		playing: make(chan struct{}, 1),
 		ctx:     ctx,
 		library: lib,
 		awake:   awake.New(appName),
@@ -304,15 +307,20 @@ func (b *Backend) publishPads() {
 	b.bus.Publish(topicPads, map[string]any{"pads": b.pads.Pads(), "rules": gamepad.RulesPackage(osrelease.Path)})
 }
 
-// A game outlives a crash or logout of the app, so the time played is saved as it goes.
+// A game outlives a crash or logout of the app, so the time played is saved as it goes. Without a game it sleeps.
 func (b *Backend) recordPlaytime(ctx context.Context) {
-	ticker := time.NewTicker(playtimeInterval)
-	defer ticker.Stop()
 	for {
+		if len(b.runner.Running()) == 0 {
+			select {
+			case <-ctx.Done():
+				return
+			case <-b.playing:
+			}
+		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
+		case <-time.After(playtimeInterval):
 			b.runner.Flush()
 		}
 	}

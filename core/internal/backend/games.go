@@ -277,6 +277,10 @@ func (b *Backend) started(id string, err error) error {
 	if err != nil {
 		return err
 	}
+	select {
+	case b.playing <- struct{}{}:
+	default:
+	}
 	go b.keepAwake()
 	_ = b.library.Update(id, func(g *library.Game) { g.LastPlayed = time.Now().Unix() })
 	b.publishGames()
