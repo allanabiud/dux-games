@@ -69,16 +69,42 @@ func makeGame(t *testing.T, mode os.FileMode) (string, string) {
 	return root, exe
 }
 
+func TestScanSeveralFolders(t *testing.T) {
+	b := startBackend(t)
+	first, firstExe := makeGame(t, 0o755)
+	second, secondExe := makeGame(t, 0o755)
+	missing := filepath.Join(t.TempDir(), "unplugged")
+
+	result := call(t, b, "import.scan", map[string]any{"folders": []string{first, missing, second, first + "/", "games"}})
+	sources := result["sources"].([]any)
+	require.Len(t, sources, 4)
+	for i, path := range []string{first, missing, second, "games"} {
+		source := sources[i].(map[string]any)
+		readable := i == 0 || i == 2
+		assert.Equal(t, "folder", source["kind"])
+		assert.Equal(t, path, source["path"])
+		assert.Equal(t, readable, source["error"] == "")
+		assert.Equal(t, readable, source["new"] == 1.0)
+	}
+	found := result["found"].([]any)
+	require.Len(t, found, 2)
+	assert.Equal(t, firstExe, found[0].(map[string]any)["exec"])
+	assert.Equal(t, secondExe, found[1].(map[string]any)["exec"])
+
+	nested := call(t, b, "import.scan", map[string]any{"folders": []string{first, filepath.Dir(firstExe)}})
+	assert.Len(t, nested["found"], 1)
+}
+
 func TestScanImportLaunchStop(t *testing.T) {
 	b := startBackend(t)
 	root, _ := makeGame(t, 0o644)
 
-	found := call(t, b, "scan.folder", map[string]any{"path": root})["found"].([]any)
+	found := call(t, b, "import.scan", map[string]any{"folders": []string{root}})["found"].([]any)
 	require.Len(t, found, 1)
 	assert.EqualValues(t, 1, call(t, b, "games.import", map[string]any{"games": found})["added"])
-	again := call(t, b, "scan.folder", map[string]any{"path": root})
+	again := call(t, b, "import.scan", map[string]any{"folders": []string{root}})
 	assert.Empty(t, again["found"])
-	assert.EqualValues(t, 1, again["known"])
+	assert.EqualValues(t, 1, again["sources"].([]any)[0].(map[string]any)["known"])
 
 	id := b.library.List()[0].ID
 	assert.Equal(t, true, call(t, b, "games.launch", map[string]any{"id": id})["needsExecutable"])

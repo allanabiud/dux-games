@@ -341,7 +341,7 @@ FocusScope {
                 if (visible && grid.activeFocus)
                     forceActiveFocus();
             }
-            text: I18n.tr("Import a folder of games")
+            text: I18n.tr("Import games")
             iconName: "create_new_folder"
             onClicked: root.importRequested()
         }

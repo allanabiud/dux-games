@@ -47,7 +47,7 @@ Singleton {
     property alias floatingWindowTransparency: adapter.floatingWindowTransparency
     property alias floatingWindowForegroundLayers: adapter.floatingWindowForegroundLayers
     property alias floatingWindowForegroundTransparency: adapter.floatingWindowForegroundTransparency
-    property alias gamesFolder: adapter.gamesFolder
+    property alias gamesFolders: adapter.gamesFolders
     property alias coverWidth: adapter.coverWidth
     property alias sortBy: adapter.sortBy
     property alias viewMode: adapter.viewMode
@@ -70,6 +70,15 @@ Singleton {
     function resetToDefault(keys) {
         for (const key of keys)
             root[key] = Defaults.DEFAULTS[key];
+    }
+
+    function addGamesFolder(path) {
+        if (!gamesFolders.includes(path))
+            gamesFolders = [...gamesFolders, path];
+    }
+
+    function removeGamesFolder(path) {
+        gamesFolders = gamesFolders.filter(folder => folder !== path);
     }
 
     function save() {
@@ -115,6 +124,13 @@ Singleton {
         path: Paths.configDir + "/ui-settings.json"
         watchChanges: true
 
+        onLoadedChanged: {
+            if (adapter.gamesFolder === "")
+                return;
+            root.addGamesFolder(adapter.gamesFolder);
+            adapter.gamesFolder = "";
+        }
+
         adapter: JsonAdapter {
             id: adapter
             property string themeMode: "auto"
@@ -140,6 +156,8 @@ Singleton {
             property real floatingWindowTransparency: 1.0
             property bool floatingWindowForegroundLayers: true
             property real floatingWindowForegroundTransparency: 1.0
+            property list<string> gamesFolders: []
+            // The only folder v0.1.0 knew, moved to gamesFolders.
             property string gamesFolder: ""
             property int coverWidth: 176
             property string sortBy: "name"

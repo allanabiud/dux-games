@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -151,27 +152,62 @@ func (b *Backend) handleStop(_ context.Context, w *ipc.ConnWriter, req ipc.Reque
 	respond(w, req, nil, err)
 }
 
+// importSource is a place games were looked for in, and how many it had.
+type importSource struct {
+	Kind  string `json:"kind"`
+	Path  string `json:"path"`
+	Error string `json:"error"`
+	New   int    `json:"new"`
+	Known int    `json:"known"`
+}
+
+// handleScan looks through every folder it can read, so that an unplugged drive doesn't keep the others from being scanned.
 func (b *Backend) handleScan(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
-	dir, err := paths.ExpandPath(params.StringOpt(req.Params, "path", ""))
+	inLibrary := map[string]bool{}
+	for _, game := range b.library.List() {
+		inLibrary[game.Exec] = true
+	}
+	sources := []importSource{}
+	found := []scan.Found{}
+	seen := map[string]bool{}
+	for _, path := range params.StringSlice(req.Params, "folders") {
+		dir, games, err := scanFolder(path)
+		if slices.ContainsFunc(sources, func(s importSource) bool { return s.Path == dir }) {
+			continue
+		}
+		source := importSource{Kind: "folder", Path: dir}
+		if err != nil {
+			source.Error = err.Error()
+		}
+		for _, game := range games {
+			// Folders can lie inside each other.
+			if seen[game.Exec] {
+				continue
+			}
+			seen[game.Exec] = true
+			// A game counts as known whichever of its launchers it was added with.
+			if slices.ContainsFunc(game.Alternatives, func(path string) bool { return inLibrary[path] }) {
+				source.Known++
+				continue
+			}
+			source.New++
+			found = append(found, game)
+		}
+		sources = append(sources, source)
+	}
+	respond(w, req, map[string]any{"sources": sources, "found": found}, nil)
+}
+
+func scanFolder(path string) (string, []scan.Found, error) {
+	dir, err := paths.ExpandPath(path)
 	if err != nil {
-		respond(w, req, nil, err)
-		return
+		return path, nil, err
+	}
+	if !filepath.IsAbs(dir) {
+		return dir, nil, errors.New(dir + ": not a full path")
 	}
 	found, err := scan.Folder(dir)
-	if err != nil {
-		respond(w, req, nil, err)
-		return
-	}
-	// A game counts as known whichever of its launchers it was added with.
-	known := map[string]bool{}
-	for _, game := range b.library.List() {
-		known[game.Exec] = true
-	}
-	total := len(found)
-	found = slices.DeleteFunc(found, func(f scan.Found) bool {
-		return known[f.Exec] || slices.ContainsFunc(f.Alternatives, func(path string) bool { return known[path] })
-	})
-	respond(w, req, map[string]any{"found": found, "known": total - len(found)}, nil)
+	return dir, found, err
 }
 
 // handleDialog answers when the user is done with the desktop's file chooser.

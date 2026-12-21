@@ -168,7 +168,7 @@ func (b *Backend) routes() *ipc.Mux {
 	mux.Handle("games.remove", b.handleRemove)
 	mux.Handle("games.launch", b.handleLaunch)
 	mux.Handle("games.stop", b.handleStop)
-	mux.Handle("scan.folder", b.handleScan)
+	mux.Handle("import.scan", b.handleScan)
 	mux.Handle("dialog.open", b.handleDialog)
 	mux.Handle("art.setKey", b.handleArtKey)
 	mux.Handle("art.search", b.handleArtSearch)

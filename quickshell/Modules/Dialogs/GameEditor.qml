@@ -212,7 +212,7 @@ OverlayDialog {
                 width: parent.width
                 label: I18n.tr("Executable or start script")
                 dialogTitle: I18n.tr("Choose what starts the game")
-                startDir: root.game.dir || SettingsData.gamesFolder
+                startDir: root.game.dir || (SettingsData.gamesFolders[0] ?? "")
                 onAccepted: root.submit()
                 onPicked: path => {
                     dirField.text = path.slice(0, path.lastIndexOf("/")) || "/";

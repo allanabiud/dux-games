@@ -57,7 +57,7 @@ Item {
                 accent: "blue",
                 index: 0,
                 label: I18n.tr("General"),
-                hint: I18n.tr("Library, games folder and shortcuts"),
+                hint: I18n.tr("Library, games folders and shortcuts"),
                 icon: "tune"
             },
             {

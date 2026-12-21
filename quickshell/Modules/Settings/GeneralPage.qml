@@ -14,12 +14,12 @@ SettingsPage {
     function chooseFolder() {
         choosing = true;
         Games.call("dialog.open", {
-            "title": I18n.tr("Games folder"),
-            "dir": SettingsData.gamesFolder,
+            "title": I18n.tr("Choose a games folder"),
+            "dir": SettingsData.gamesFolders[0] ?? "",
             "folder": true
         }, result => {
             if (result.path)
-                SettingsData.gamesFolder = result.path;
+                SettingsData.addGamesFolder(result.path);
         }, () => root.choosing = false);
     }
 
@@ -49,14 +49,40 @@ SettingsPage {
             maximum: 280
             unit: "px"
         }
+    }
+
+    SettingsCard {
+        title: I18n.tr("Games folders")
+
+        Repeater {
+            model: SettingsData.gamesFolders
+
+            SettingsRow {
+                id: folder
+
+                required property string modelData
+
+                iconName: "folder"
+                title: Paths.shortenHome(modelData)
+                keywords: "games folder directory import path location"
+
+                DActionButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    buttonSize: Theme.iconButtonSize
+                    iconName: "close"
+                    tooltipText: I18n.tr("Remove folder")
+                    onClicked: SettingsData.removeGamesFolder(folder.modelData)
+                }
+            }
+        }
 
         SettingsRow {
             clickable: !root.choosing
             showChevron: true
-            iconName: "folder_open"
-            title: I18n.tr("Games folder")
-            subtitle: SettingsData.gamesFolder ? Paths.shortenHome(SettingsData.gamesFolder) : I18n.tr("Not set")
-            keywords: "directory import path location"
+            iconName: "create_new_folder"
+            title: I18n.tr("Add a folder")
+            subtitle: I18n.tr("Import games looks through these folders")
+            keywords: "games folder directory import path location"
             onClicked: root.chooseFolder()
         }
     }

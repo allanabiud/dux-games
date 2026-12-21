@@ -10,9 +10,8 @@ OverlayDialog {
     id: root
 
     property var found: []
-    property int known: 0
+    property var sources: []
     property bool scanning: false
-    property bool scanned: false
     property string failure: ""
     property var skipped: ({})
     property var chosenExec: ({})
@@ -20,29 +19,47 @@ OverlayDialog {
 
     function start() {
         found = [];
-        scanned = false;
+        sources = [];
         failure = "";
-        folderField.text = SettingsData.gamesFolder;
+        skipped = {};
+        chosenExec = {};
+        folderField.text = "";
         open();
-        if (folderField.text)
-            scan();
+        if (SettingsData.gamesFolders.length > 0)
+            scan("");
     }
 
-    function scan() {
+    function addFolder() {
+        const path = folderField.text.trim();
+        if (path !== "" && !scanning)
+            scan(path);
+    }
+
+    // A new folder is only kept when it can be read.
+    function scan(added) {
+        const saved = [...SettingsData.gamesFolders];
         scanning = true;
         failure = "";
-        Backend.call("scan.folder", {
-            "path": folderField.text.trim()
+        Backend.call("import.scan", {
+            "folders": added ? [...saved, added] : saved
         }, result => {
             root.scanning = false;
-            root.scanned = !result.error;
-            root.failure = result.error || "";
-            root.skipped = {};
-            root.chosenExec = {};
-            root.known = result.known || 0;
-            root.found = result.found || [];
-            if (!result.error)
-                SettingsData.gamesFolder = folderField.text.trim();
+            if (result.error) {
+                root.failure = result.error;
+                return;
+            }
+            root.found = result.found;
+            root.sources = result.sources.filter(source => !source.error || saved.includes(source.path));
+            if (!added)
+                return;
+            const refused = result.sources.find(source => source.error && !saved.includes(source.path));
+            if (refused) {
+                root.failure = refused.error;
+                return;
+            }
+            folderField.text = "";
+            for (const source of root.sources)
+                SettingsData.addGamesFolder(source.path);
         });
     }
 
@@ -85,31 +102,41 @@ OverlayDialog {
         id: folderField
         width: parent.width
         folder: true
-        label: I18n.tr("Games folder")
-        dialogTitle: I18n.tr("Choose your games folder")
-        onPicked: root.scan()
-        onEdited: root.scanned = false
+        label: I18n.tr("Add a games folder")
+        dialogTitle: I18n.tr("Choose a games folder")
+        startDir: SettingsData.gamesFolders[0] ?? ""
+        onPicked: root.addFolder()
+        onAccepted: root.addFolder()
+    }
+
+    StyledText {
+        width: parent.width
+        visible: root.failure !== ""
+        text: root.failure
+        color: Theme.error
+        wrapMode: Text.Wrap
+    }
+
+    Column {
+        width: parent.width
+        spacing: Theme.spacingS
+        visible: root.sources.length > 0
+
+        Repeater {
+            model: root.sources
+
+            ImportSource {
+                required property var modelData
+
+                width: parent.width
+                source: modelData
+            }
+        }
     }
 
     DLoadingIndicator {
         anchors.horizontalCenter: parent.horizontalCenter
         visible: root.scanning
-    }
-
-    StyledText {
-        width: parent.width
-        visible: text !== ""
-        text: {
-            if (root.failure)
-                return root.failure;
-            if (!root.scanned)
-                return "";
-            if (root.found.length === 0)
-                return root.known > 0 ? I18n.tr("Every game in this folder is already in your library.") : I18n.tr("No Linux games were found in this folder.");
-            return root.known > 0 ? I18n.tr("%1 more already in your library").arg(root.known) : "";
-        }
-        color: root.failure ? Theme.error : Theme.surfaceVariantText
-        wrapMode: Text.Wrap
     }
 
     DListView {
@@ -191,9 +218,11 @@ OverlayDialog {
 
     actions: [
         DButton {
-            text: root.scanned ? (root.selected.length === 1 ? I18n.tr("Add 1 game") : I18n.tr("Add %1 games").arg(root.selected.length)) : I18n.tr("Look for games")
-            enabled: root.scanned ? root.selected.length > 0 : folderField.text.trim() !== "" && !root.scanning
-            onClicked: root.scanned ? root.add() : root.scan()
+            readonly property bool addsFolder: folderField.text.trim() !== ""
+
+            text: addsFolder ? I18n.tr("Add folder") : root.selected.length === 1 ? I18n.tr("Add 1 game") : I18n.tr("Add %1 games").arg(root.selected.length)
+            enabled: !root.scanning && (addsFolder || root.selected.length > 0)
+            onClicked: addsFolder ? root.addFolder() : root.add()
         }
     ]
 }

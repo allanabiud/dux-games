@@ -16,7 +16,7 @@ Dux Games is a standalone game launcher for Linux. It looks and feels like the r
 ## Features
 
 **Game library**
-Import a whole folder or add games one by one. Search, sort and hide games, and see your playtime.
+Import from your games folders or add games one by one. Search, sort and hide games, and see your playtime.
 
 **Views**
 Covers, banners, icons and a carousel, with a page for each game.
