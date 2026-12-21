@@ -1,0 +1,83 @@
+## What is this?
+
+Dux Games is an MIT-licensed launcher for Linux native games. It is a Go backend with a quickshell UI, built like the Dux Labs apps and sharing their look, but it is its own project and must work without Dux Shell.
+
+## Repo Structure
+
+Two parts that work together, plus the `dux-qml-common` submodule with the shared widgets (symlinked in as `quickshell/DCommon`) and the `dux-qt-runtime` submodule, the quickshell runtime fork.
+
+### 1- core
+
+Go backend and CLI. `dgames run` serves a unix socket and starts the UI as `dgames qs`.
+
+- cmd/dgames/ - CLI commands and the entrypoint
+- internal/backend/ - socket handlers (`routes()` lists them all), artwork, file dialogs. State goes to the UI over topics, and `replayState` sends it to a UI that subscribes later.
+- internal/library/ - the stored games, `library.json`
+- internal/scan/ - finds games in a folder and what starts them
+- internal/runner/ - starts, follows and stops games
+- internal/gamepad/ - reads evdev devices
+- internal/sgdb/ - SteamGridDB client
+- internal/shellembed/ - the QML tree embedded into the binary (`make sync-shell`, `dist/` is generated)
+- internal/qtruntimeembed/ - libdux-qt-runtime.so embedded with `QTRUNTIME=1`. By default an installed one is loaded.
+
+### 2- quickshell
+
+- Common/ - Theme, SettingsData, SettingsDefaults, I18n, Paths
+- Services/ - Backend (the socket client), Games, Artwork, Gamepad, ToastService
+- Modules/ - MainWindow, the library and its views, GamePage, dialogs, Settings/
+
+`shell.qml` hands the app singletons to DCommon at startup. When bumping dux-qml-common, compare the stubs in its `Common/` and `Services/` with ours and add anything new.
+
+## General Rules
+
+- Keep it simple. Do not overcomplicate things.
+- Resource usage matters. This runs beside games. Audit any change for idle CPU, timers, extra processes and retained memory. The window lets go of its artwork while a game runs, and nothing should poll while idle.
+- `core` and `quickshell` share the socket protocol. Changing one means checking the other.
+- Never modify, move or delete a game's own files. The only exception is setting the executable bit, after the user agreed.
+- Everything has to work with mouse, keyboard and gamepad. See below.
+- QML uses Theme tokens instead of hardcoded colors, spacing or other constants.
+- Use the D* widgets in DCommon/ instead of raw ListView/Flickable/ScrollView. Do not edit DCommon/ here, it belongs to dux-qml-common.
+- All user-facing text goes through `I18n.tr()`. Keep it short and plain: "Turn off if your stick drifts", not a sentence explaining the feature.
+- Go must build and test with `CGO_ENABLED=0`. No cgo dependencies.
+- Do not start editing code in response to a question.
+- Avoid comments where names and code can say it. If one is needed, keep it to a line or two.
+- Use guard statements. Prefer switch/case over if/else chains.
+- Tests cover real input and output, use testify, and run sandboxed: no network, no system services, `t.TempDir()`.
+- Point out glaring issues we missed.
+- No library for a simple problem. Use a modern one for a complex, common problem.
+- Never commit, push or open a PR unless explicitly asked to.
+
+## Input and focus
+
+- The backend reads gamepads only while the window is active, so games get them to themselves. The UI turns presses into key events (`KeySender.qml`), and `PadNavigator.qml` decides where they go.
+- A control the gamepad should reach needs `activeFocusOnTab` or a focusable D* widget, and has to act on Return.
+- Use `MenuAction` for menu rows, not `DMenuItem`. A `DMenuItem` keeps the focus after a click, so Return runs it again the next time the menu opens.
+- A new dialog goes into the `dialogs` list of `PadNavigator` in MainWindow.
+- Dropdowns open in a window of their own, so the gamepad changes their value in place.
+
+## Names
+
+- `dgames` - binary, socket, config and data folders. `DGAMES_` prefixes the env vars.
+- `io.github.allanabiud.DuxGames` - app id and desktop entry
+- `dev.duxlabs.games` - icon name. It has to start with `dev.duxlabs.`, Dux Icons only recolors those.
+
+## Common Commands
+
+- `make run` - run against the repo's QML with hot reload
+- `make` - release build with the UI embedded
+- `make test`, `make fmt`, `make vet`, `make lint`
+
+Do not run `make` and the Go tests at the same time, `make` recreates the embedded files. Test against a copy of the library by setting the `XDG_*_HOME` variables, never the user's own.
+
+## Changelog
+
+Add a line under Unreleased in `CHANGELOG.md` for anything a user would notice. Fixes for things that were never released don't need one.
+
+## Commit Messages
+
+Commit messages start with the part they touched, followed by a short lowercase explanation:
+
+gamepad: close menus with the button that opened them
+scan: read game names from gog installs
+
+Description only if required, in simple language.

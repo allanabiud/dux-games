@@ -1,0 +1,17 @@
+# Changelog
+
+## Unreleased
+
+First version.
+
+### New Features
+
+- Library of Linux native games with playtime, last played, sorting, search and hidden games.
+- Import a folder of games, or add and edit them by hand.
+- Cover, banner, icon and carousel views, and a page for each game.
+- Artwork from SteamGridDB.
+- Play, stop and force stop.
+- Gamepad support for Xbox, PlayStation and Nintendo controllers.
+- Fullscreen.
+- Follows Dux Shell's colors, fonts and title bar.
+- `dgames ipc` to list, start and stop games from a terminal.
