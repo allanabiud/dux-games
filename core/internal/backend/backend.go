@@ -12,6 +12,7 @@ import (
 	"github.com/allanabiud/dux-games/core/internal/awake"
 	"github.com/allanabiud/dux-games/core/internal/compat"
 	"github.com/allanabiud/dux-games/core/internal/gamepad"
+	"github.com/allanabiud/dux-games/core/internal/launchers"
 	"github.com/allanabiud/dux-games/core/internal/library"
 	"github.com/allanabiud/dux-games/core/internal/runner"
 	"github.com/allanabiud/dux-games/core/internal/tray"
@@ -206,6 +207,8 @@ func (b *Backend) routes() *ipc.Mux {
 	mux.Handle("games.remove", b.handleRemove)
 	mux.Handle("games.launch", b.handleLaunch)
 	mux.Handle("games.stop", b.handleStop)
+	mux.Handle("steam.add", b.handleSteamAdd)
+	mux.Handle("steam.remove", b.handleSteamRemove)
 	mux.Handle("games.components", b.handleComponents)
 	mux.Handle("games.addComponents", b.handleAddComponents)
 	mux.Handle("games.fixes", b.handleFixes)
@@ -242,19 +245,21 @@ type listedGame struct {
 	Logs       string `json:"logs,omitempty"`
 	// HasPrefix is false until the game or a tool was started once.
 	HasPrefix bool `json:"hasPrefix,omitempty"`
+	InSteam   bool `json:"inSteam,omitempty"`
 }
 
 func (b *Backend) snapshot() map[string]any {
-	games, logs := []listedGame{}, b.runner.LogDirs()
+	games, logs, inSteam := []listedGame{}, b.runner.LogDirs(), launchers.InSteam()
 	for _, game := range b.library.List() {
 		games = append(games, listedGame{
 			Game:       game,
 			OwnsPrefix: b.library.OwnsPrefix(game.ID),
 			Logs:       logs[game.ID],
 			HasPrefix:  game.Prefix != "" && compat.IsPrefix(game.Prefix),
+			InSteam:    inSteam[game.ID],
 		})
 	}
-	return map[string]any{"games": games, "running": b.runner.Running()}
+	return map[string]any{"games": games, "running": b.runner.Running(), "steam": launchers.HasSteam()}
 }
 
 func (b *Backend) publishGames() {

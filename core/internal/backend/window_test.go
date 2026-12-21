@@ -22,7 +22,7 @@ func closeDuringGame(t *testing.T, b *Backend, reopen bool) (string, chan any) {
 	_, exe := makeGame(t, 0o755)
 	game, err := b.library.Save(library.Game{Name: "Game", Exec: exe})
 	require.NoError(t, err)
-	_, err = b.launch(game.ID)
+	_, err = b.launch(game.ID, nil)
 	require.NoError(t, err)
 	assert.Equal(t, true, call(t, b, "ui.close", map[string]any{"reopen": reopen})["staying"])
 

@@ -196,6 +196,16 @@ func (r *Runner) ended(id string) {
 	r.played(id, seconds, true)
 }
 
+// PID is the process that stays with a running game, or 0.
+func (r *Runner) PID(id string) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if s := r.sessions[id]; s != nil {
+		return s.pid
+	}
+	return 0
+}
+
 func (s *session) take() int64 {
 	seconds := int64(time.Since(s.credit).Seconds())
 	s.credit = s.credit.Add(time.Duration(seconds) * time.Second)

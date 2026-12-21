@@ -178,6 +178,7 @@ func (b *Backend) handleRemove(_ context.Context, w *ipc.ConnWriter, req ipc.Req
 		respond(w, req, nil, errors.New("the prefix was not made for this game alone, so it is not deleted"))
 		return
 	}
+	leftInSteam := launchers.InSteam()[id] && launchers.RemoveFromSteam(id) != nil
 	err = b.library.Remove(id)
 	if err == nil {
 		err = b.runner.RemoveLogs(id)
@@ -186,7 +187,7 @@ func (b *Backend) handleRemove(_ context.Context, w *ipc.ConnWriter, req ipc.Req
 	if err == nil && deletePrefix {
 		err = os.RemoveAll(game.Prefix)
 	}
-	respond(w, req, nil, err)
+	respond(w, req, map[string]any{"leftInSteam": leftInSteam}, err)
 }
 
 func (b *Backend) handleLaunch(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
@@ -201,20 +202,21 @@ func (b *Backend) handleLaunch(_ context.Context, w *ipc.ConnWriter, req ipc.Req
 			return
 		}
 	}
-	settingUp, err := b.launch(game.ID)
+	settingUp, err := b.launch(game.ID, overlayEnv(req.Params))
 	if errors.Is(err, runner.ErrNotExecutable) {
 		respond(w, req, map[string]any{"needsExecutable": true}, nil)
 		return
 	}
-	respond(w, req, map[string]any{"settingUp": settingUp}, err)
+	respond(w, req, map[string]any{"settingUp": settingUp, "pid": b.runner.PID(game.ID)}, err)
 }
 
 // launch also tells whether a new prefix has to be filled first, during which there is nothing to see.
-func (b *Backend) launch(id string) (settingUp bool, err error) {
+func (b *Backend) launch(id string, extra map[string]string) (settingUp bool, err error) {
 	game, err := b.library.Get(id)
 	if err != nil {
 		return false, err
 	}
+	addEnv(&game, extra)
 	var command []string
 	if _, is := b.runner.Running()[toolKey(id)]; is {
 		return false, errToolRunning

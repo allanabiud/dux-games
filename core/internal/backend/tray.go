@@ -111,7 +111,7 @@ func recentlyPlayed(games []library.Game) []library.Game {
 
 // launchFromTray opens the window for a game that does not start, where it can be put right.
 func (b *Backend) launchFromTray(id string) {
-	if _, err := b.launch(id); err != nil {
+	if _, err := b.launch(id, nil); err != nil {
 		log.Warnf("cannot start from the tray: %v", err)
 		b.showWindow(id)
 	}

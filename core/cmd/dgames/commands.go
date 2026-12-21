@@ -32,5 +32,6 @@ func init() {
 
 	rootCmd.AddCommand(versionCmd)
 	rootCmd.AddCommand(ipcCmd)
+	rootCmd.AddCommand(playCmd)
 	rootCmd.AddCommand(shellApp.Commands()...)
 }
