@@ -23,7 +23,7 @@ FloatingWindow {
     property bool settingsOpen: false
     property int settingsPage: 0
     readonly property int artworkSettings: 1
-    readonly property var dialogs: [artwork.item, editor.item, discarding.item, installer.item, importer.item, removal.item, library.toolbar.downloadsPopup, settings.item?.page?.dialog].filter(dialog => !!dialog)
+    readonly property var dialogs: [artwork.item, editor.item, discarding.item, installer.item, importer.item, components.item, removal.item, library.toolbar.downloadsPopup, settings.item?.page?.dialog].filter(dialog => !!dialog)
     readonly property var game: gameId ? Games.find(gameId) : null
     readonly property bool onLibrary: !settingsOpen && !game
     // The game page stays until it has shrunk back into the library.
@@ -248,6 +248,7 @@ FloatingWindow {
             onEditRequested: game => editor.get().edit(game)
             onArtworkRequested: game => Artwork.hasKey ? artwork.get().show(game) : window.openSettings(window.artworkSettings)
             onRemoveRequested: game => removal.get().ask(game)
+            onComponentsRequested: game => components.get().show(game)
         }
 
         // The page grows out of the artwork that was clicked, and fades where there is none to grow from.
@@ -393,6 +394,12 @@ FloatingWindow {
             id: importer
 
             sourceComponent: ImportDialog {}
+        }
+
+        OnDemand {
+            id: components
+
+            sourceComponent: ComponentsDialog {}
         }
 
         OnDemand {

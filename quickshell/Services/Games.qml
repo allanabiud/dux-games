@@ -32,8 +32,8 @@ Singleton {
         return game?.platform === "windows";
     }
 
-    // Patches, Wine's settings and the like, which open windows of their own.
-    readonly property bool toolOpen: Object.keys(running).some(id => id.startsWith("tool-"))
+    // Patches, Wine's settings and the like, which open windows of their own. Winetricks doesn't.
+    readonly property bool toolOpen: Object.keys(running).some(id => id.startsWith("tool-") && !(Components.working && id === Components.toolId))
 
     function isRunning(id) {
         return running[id] !== undefined;

@@ -16,6 +16,7 @@ DMenu {
     signal editRequested(var game)
     signal artworkRequested(var game)
     signal removeRequested(var game)
+    signal componentsRequested(var game)
 
     function show(target, at) {
         gameId = target.id;
@@ -35,8 +36,15 @@ DMenu {
         Action {
             enabled: !root.running
             iconName: "tune"
-            text: I18n.tr("Wine settings")
+            text: I18n.tr("Wine settings (winecfg)")
             run: game => Games.runTool(game)
+        }
+
+        Action {
+            enabled: !root.running
+            iconName: "extension"
+            text: I18n.tr("Components (winetricks)")
+            run: game => root.componentsRequested(game)
         }
 
         Action {

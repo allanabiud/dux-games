@@ -68,6 +68,7 @@ FocusScope {
     signal editRequested(var game)
     signal artworkRequested(var game)
     signal removeRequested(var game)
+    signal componentsRequested(var game)
 
     // Where a game's artwork is on screen, for the page that grows out of it. Null when it is not.
     function artworkRect(id) {
@@ -130,6 +131,7 @@ FocusScope {
             onEditRequested: game => root.editRequested(game)
             onArtworkRequested: game => root.artworkRequested(game)
             onRemoveRequested: game => root.removeRequested(game)
+            onComponentsRequested: game => root.componentsRequested(game)
         }
     }
 
