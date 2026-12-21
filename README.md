@@ -51,7 +51,8 @@ Arguments, working folder and environment variables for each game, and MangoHud,
 
 ## Planned
 
-- [ ] Import from Steam, Heroic and Lutris
+- [ ] Import from Steam and Heroic
+- [ ] Add games to Steam
 
 ## Installation
 

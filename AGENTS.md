@@ -16,6 +16,7 @@ Go backend and CLI. `dgames run` serves a unix socket and starts the UI as `dgam
 - internal/scan/ - finds Linux games in a folder and what starts them
 - internal/compat/ - finds, downloads and removes Proton builds, and prepares a Windows game for the runner. `fixes.go` finds the game in the list of umu's fixes that Proton builds carry, and `components.go` reads what winetricks offers from its script. umu-launcher starts Proton; its version and checksum are pinned in `manager.go`.
 - internal/install/ - recognises installers and finds the game one left behind, by GOG's info file, shortcuts and new programs. `folder.go` finds Windows games to import the same way. GOG's Linux installers are unpacked by `gog.go`, other Linux ones run in a terminal. `backend/install.go` runs it; there is one installation at a time, kept in `install.json` until it is added or discarded.
+- internal/launchers/ - reads the games of other launchers. What they start themselves has a `launcher` such as `lutris:12` instead of an `exec`, and `runner/await.go` follows it by its process name.
 - internal/runner/ - starts, follows and stops games. Each game is started by a small `dgames follow-game` process that outlives the app and records when the game ended.
 - internal/awake/ - keeps the screen awake while a game runs
 - internal/gamepad/ - reads evdev devices
