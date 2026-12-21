@@ -116,19 +116,26 @@ func (b *Backend) handleLaunch(_ context.Context, w *ipc.ConnWriter, req ipc.Req
 			return
 		}
 	}
-	err = b.runner.Launch(game)
+	err = b.launch(game.ID)
 	if errors.Is(err, runner.ErrNotExecutable) {
 		respond(w, req, map[string]any{"needsExecutable": true}, nil)
 		return
 	}
+	respond(w, req, nil, err)
+}
+
+func (b *Backend) launch(id string) error {
+	game, err := b.library.Get(id)
 	if err != nil {
-		respond(w, req, nil, err)
-		return
+		return err
+	}
+	if err := b.runner.Launch(game); err != nil {
+		return err
 	}
 	go b.keepAwake()
-	_ = b.library.Update(game.ID, func(g *library.Game) { g.LastPlayed = time.Now().Unix() })
+	_ = b.library.Update(id, func(g *library.Game) { g.LastPlayed = time.Now().Unix() })
 	b.publishGames()
-	respond(w, req, nil, nil)
+	return nil
 }
 
 func makeExecutable(path string) error {

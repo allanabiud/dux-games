@@ -75,6 +75,25 @@ FocusScope {
         return at.y + cover.height > grid.y && at.y < height ? Qt.rect(at.x, at.y, cover.width, cover.height) : null;
     }
 
+    Connections {
+        target: Games
+
+        function onLoadedChanged() {
+            const index = root.shown.findIndex(game => game.id === Games.selected);
+            if (index < 1)
+                return;
+            root.selected = index;
+            Qt.callLater(() => {
+                if (carousel.item) {
+                    carousel.item.select(index);
+                    return;
+                }
+                grid.currentIndex = index;
+                grid.revealIndex(index);
+            });
+        }
+    }
+
     function showMenu(game, at) {
         const local = root.mapFromItem(null, at);
         gameMenu.show(game, local);

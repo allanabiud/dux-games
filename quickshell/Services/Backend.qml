@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.Common
 import qs.DCommon.Common
 
 Singleton {
@@ -55,13 +56,21 @@ Singleton {
         call("ui.quit", null, null);
     }
 
-    // The backend stays without a window while a game runs, and quits after it.
-    function closeWindow(callback) {
+    // The backend quits too, unless a game or the tray icon keeps it. Then only this process ends, with the number that
+    // uihost.go waits for, and a new one starts when the window is wanted again.
+    function closeWindow(reopen) {
         if (!connected) {
             Qt.quit();
             return;
         }
-        call("ui.close", null, callback);
+        call("ui.close", {
+            "reopen": reopen
+        }, result => {
+            if (!result.staying)
+                return;
+            SettingsData.save();
+            Qt.exit(75);
+        });
     }
 
     function handleLine(line) {

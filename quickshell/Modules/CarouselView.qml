@@ -31,6 +31,10 @@ FocusScope {
             menuRequested(game, card.mapToItem(null, card.width / 2, card.height / 2));
     }
 
+    function select(index) {
+        list.currentIndex = index;
+    }
+
     function step(by) {
         list.currentIndex = Math.max(0, Math.min(list.count - 1, list.currentIndex + by));
     }

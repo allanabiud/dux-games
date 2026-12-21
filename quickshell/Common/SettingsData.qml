@@ -52,6 +52,9 @@ Singleton {
     property alias sortBy: adapter.sortBy
     property alias viewMode: adapter.viewMode
     property alias startFullscreen: adapter.startFullscreen
+    property alias trayIcon: adapter.trayIcon
+    property alias onLaunch: adapter.onLaunch
+    property alias reopenAfterGame: adapter.reopenAfterGame
     property alias gamepad: adapter.gamepad
     property alias windowWidth: adapter.windowWidth
     property alias windowHeight: adapter.windowHeight
@@ -67,6 +70,10 @@ Singleton {
     function resetToDefault(keys) {
         for (const key of keys)
             root[key] = Defaults.DEFAULTS[key];
+    }
+
+    function save() {
+        store.flush();
     }
 
     Component.onCompleted: store.read()
@@ -138,6 +145,9 @@ Singleton {
             property string sortBy: "name"
             property string viewMode: "cover"
             property bool startFullscreen: false
+            property string trayIcon: "playing"
+            property string onLaunch: "stay"
+            property bool reopenAfterGame: true
             property bool gamepad: true
             property int windowWidth: 1080
             property int windowHeight: 720

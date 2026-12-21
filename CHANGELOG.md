@@ -15,5 +15,6 @@ First version.
 - The screen stays awake while a game runs.
 - Gamepad support for Xbox, PlayStation and Nintendo controllers.
 - Fullscreen.
+- Tray icon, with the option to close to the tray while a game runs.
 - Follows Dux Shell's colors, fonts and title bar.
 - `dgames ipc` to list, start and stop games from a terminal.

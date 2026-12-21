@@ -21,6 +21,8 @@ Singleton {
     // A fullscreen launcher keeps the focus on some compositors, so new windows get it handed over for a while.
     property double focusUntil: 0
     property double launchedAt: 0
+    // The game the window was closed for, when it opens again.
+    readonly property string selected: Quickshell.env("DGAMES_SELECTED") ?? ""
 
     function find(id) {
         return games.find(game => game.id === id) ?? null;

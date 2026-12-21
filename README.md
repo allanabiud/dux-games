@@ -27,6 +27,9 @@ Covers, banners, logos and icons from [SteamGridDB](https://www.steamgriddb.com)
 **Gamepad support**
 Browse and play with Xbox, PlayStation and Nintendo controllers.
 
+**System tray**
+Close to the tray while you play, and stop or start games from there.
+
 **Launch options**
 Arguments, working folder and environment variables for each game.
 
@@ -140,6 +143,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and [CHANGELOG.md](CHANGELOG.md
 ## Credits
 
 - [dux-app-starter](https://github.com/duxlabs-dev/dux-app-starter) and [dux-files](https://github.com/duxlabs-dev/dux-files) by Avenge Media LLC (MIT), which this is built from
+- [Dux Music](https://github.com/Conava/dux-music) by Marlon Kranz (MIT), which the tray icon is based on
 - Game Hub in [dankapps](https://github.com/JDKamalakar/dankapps), for the idea
 
 ## License

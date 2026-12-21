@@ -70,6 +70,28 @@ SettingsPage {
             keywords: "full screen start launch maximize"
             settingKey: "startFullscreen"
         }
+
+        OptionGroupRow {
+            text: I18n.tr("When a game starts")
+            keywords: "close minimize background launch hide tray"
+            settingKey: "onLaunch"
+            options: [["stay", I18n.tr("Keep open")], ["tray", I18n.tr("Close to tray")]]
+        }
+
+        ToggleRow {
+            visible: SettingsData.onLaunch === "tray"
+            text: I18n.tr("Reopen after the game")
+            keywords: "return restore window tray"
+            settingKey: "reopenAfterGame"
+        }
+
+        OptionGroupRow {
+            text: I18n.tr("Tray icon")
+            description: SettingsData.trayIcon === "always" ? I18n.tr("Stays in the tray when closed") : ""
+            keywords: "system tray background status icon close minimize"
+            settingKey: "trayIcon"
+            options: [["playing", I18n.tr("In game")], ["always", I18n.tr("Always")], ["never", I18n.tr("Never")]]
+        }
     }
 
     SettingsCard {

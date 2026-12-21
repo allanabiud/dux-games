@@ -13,6 +13,7 @@ import (
 	"github.com/allanabiud/dux-games/core/internal/gamepad"
 	"github.com/allanabiud/dux-games/core/internal/library"
 	"github.com/allanabiud/dux-games/core/internal/runner"
+	"github.com/allanabiud/dux-games/core/internal/tray"
 	"github.com/duxlabs-dev/dux-go/colorscheme"
 	"github.com/duxlabs-dev/dux-go/ipc"
 	"github.com/duxlabs-dev/dux-go/log"
@@ -29,6 +30,8 @@ const (
 	topicPress = "gamepad"
 
 	playtimeInterval = time.Minute
+
+	appName = "Dux Games"
 )
 
 type Backend struct {
@@ -48,9 +51,13 @@ type Backend struct {
 	// publishing keeps snapshots in order when several goroutines report a change.
 	publishing sync.Mutex
 
-	mu           sync.Mutex
-	quitWhenIdle bool
-	quit         func()
+	// trayOrder does the same for the tray.
+	trayOrder sync.Mutex
+
+	mu     sync.Mutex
+	window window
+	tray   *tray.Tray
+	quit   func()
 }
 
 func Start(ctx context.Context, appID, version string) (*Backend, error) {
@@ -78,7 +85,8 @@ func Start(ctx context.Context, appID, version string) (*Backend, error) {
 		done:    make(chan error, 1),
 		ctx:     ctx,
 		library: lib,
-		awake:   awake.New("Dux Games"),
+		awake:   awake.New(appName),
+		window:  window{open: make(chan string, 1), trayMode: readTrayMode(filepath.Join(configDir, "ui-settings.json"))},
 		quit:    func() { _ = syscall.Kill(os.Getpid(), syscall.SIGTERM) },
 	}
 	b.runner = runner.New(stateDir, b.played)
@@ -102,6 +110,7 @@ func Start(ctx context.Context, appID, version string) (*Backend, error) {
 	}
 	b.runner.Resume()
 	go b.keepAwake()
+	go b.startTray(appName)
 	go func() { b.done <- b.server.Serve(ctx) }()
 	go b.recordPlaytime(ctx)
 	if cacheDir, err := app.CacheDir(); err == nil {
@@ -120,6 +129,11 @@ func (b *Backend) Close() {
 	if b.pads != nil {
 		b.pads.Close()
 	}
+	b.mu.Lock()
+	if b.tray != nil {
+		b.tray.Close()
+	}
+	b.mu.Unlock()
 	_ = b.server.Close()
 }
 
@@ -143,6 +157,8 @@ func (b *Backend) routes() *ipc.Mux {
 	mux.Handle("version", b.handleVersion)
 	mux.Handle("ui.show", b.handleShow)
 	mux.Handle("ui.close", b.handleClose)
+	mux.Handle("ui.wait", b.handleWait)
+	mux.Handle("ui.tray", b.handleTray)
 	mux.Handle("ui.quit", b.handleQuit)
 	mux.Handle("gamepad.listen", b.handleListen)
 	mux.Handle("games.list", b.handleList)
@@ -171,6 +187,7 @@ func (b *Backend) publishGames() {
 	b.publishing.Lock()
 	defer b.publishing.Unlock()
 	b.bus.Publish(topicGames, b.snapshot())
+	go b.updateTray()
 }
 
 func (b *Backend) publishArt() {
@@ -211,27 +228,12 @@ func (b *Backend) played(id string, seconds int64, ended bool) {
 	}
 	if ended {
 		go b.keepAwake()
-		b.quitIfIdle()
+		b.gamesOver(id)
 	}
 }
 
 func (b *Backend) keepAwake() {
 	b.awake.Update(func() bool { return len(b.runner.Running()) > 0 })
-}
-
-func (b *Backend) setQuitWhenIdle(value bool) {
-	b.mu.Lock()
-	b.quitWhenIdle = value
-	b.mu.Unlock()
-}
-
-func (b *Backend) quitIfIdle() {
-	b.mu.Lock()
-	idle := b.quitWhenIdle && len(b.runner.Running()) == 0
-	b.mu.Unlock()
-	if idle {
-		b.quit()
-	}
 }
 
 func (b *Backend) handleVersion(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
@@ -244,22 +246,4 @@ func (b *Backend) handleListen(_ context.Context, w *ipc.ConnWriter, req ipc.Req
 		b.pads.Listen(req.GetOr("on", false))
 	}
 	w.Respond(req.ID, map[string]any{"ok": true})
-}
-
-func (b *Backend) handleShow(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
-	b.setQuitWhenIdle(false)
-	b.bus.Publish(topicUI, map[string]any{"action": "show"})
-	w.Respond(req.ID, map[string]any{"ok": true})
-}
-
-// handleClose runs when the window closes. With a game running the backend stays to record its playtime.
-func (b *Backend) handleClose(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
-	b.setQuitWhenIdle(true)
-	w.Respond(req.ID, map[string]any{"staying": len(b.runner.Running()) > 0})
-	b.quitIfIdle()
-}
-
-func (b *Backend) handleQuit(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
-	w.Respond(req.ID, map[string]any{"ok": true})
-	b.quit()
 }

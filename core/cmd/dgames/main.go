@@ -5,6 +5,7 @@ import (
 
 	"github.com/allanabiud/dux-games/core/internal/qtruntimeembed"
 	"github.com/allanabiud/dux-games/core/internal/runner"
+	"github.com/allanabiud/dux-games/core/internal/uihost"
 	"github.com/duxlabs-dev/dux-go/log"
 	"github.com/duxlabs-dev/dux-go/qtruntime"
 )
@@ -17,6 +18,7 @@ var (
 
 func main() {
 	runner.MaybeFollowAndExit()
+	uihost.MaybeRunAndExit()
 	log.SetEnvPrefix(envPrefix)
 	qtruntime.MaybeRunAndExit(qtruntimeembed.Extract)
 	if err := rootCmd.Execute(); err != nil {

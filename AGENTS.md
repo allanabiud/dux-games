@@ -17,6 +17,8 @@ Go backend and CLI. `dgames run` serves a unix socket and starts the UI as `dgam
 - internal/runner/ - starts, follows and stops games. Each game is started by a small `dgames follow-game` process that outlives the app and records when the game ended.
 - internal/awake/ - keeps the screen awake while a game runs
 - internal/gamepad/ - reads evdev devices
+- internal/tray/ - tray icon and its menu
+- internal/uihost/ - sits between the app and the UI process, so the UI can end while the app stays. The UI asks for that by exiting with 75.
 - internal/sgdb/ - SteamGridDB client
 - internal/shellembed/ - the QML tree embedded into the binary (`make sync-shell`, `dist/` is generated)
 - internal/qtruntimeembed/ - libdux-qt-runtime.so embedded with `QTRUNTIME=1`. By default an installed one is loaded.
@@ -32,7 +34,7 @@ Go backend and CLI. `dgames run` serves a unix socket and starts the UI as `dgam
 ## General Rules
 
 - Keep it simple. Do not overcomplicate things.
-- Resource usage matters. This runs beside games. Audit any change for idle CPU, timers, extra processes and retained memory. The window lets go of its artwork while a game runs, and nothing should poll while idle.
+- Resource usage matters. This runs beside games. Audit any change for idle CPU, timers, extra processes and retained memory. The window lets go of its artwork while a game runs or ends its whole process, and nothing should poll while idle.
 - `core` and `quickshell` share the socket protocol. Changing one means checking the other.
 - Never modify, move or delete a game's own files. The only exception is setting the executable bit, after the user agreed.
 - Everything has to work with mouse, keyboard and gamepad. See below.

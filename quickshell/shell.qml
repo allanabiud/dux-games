@@ -23,11 +23,13 @@ ShellRoot {
 
     readonly property var ownToplevel: ToplevelManager.toplevels.values.find(toplevel => toplevel.appId === appId) ?? null
 
+    function sendTray() {
+        Backend.call("ui.tray", {
+            "icon": SettingsData.trayIcon
+        }, null);
+    }
+
     function showWindow() {
-        if (!windowLoader.active) {
-            windowLoader.active = true;
-            return;
-        }
         if (!ownToplevel)
             return;
         if (ownToplevel.minimized)
@@ -45,7 +47,7 @@ ShellRoot {
         DC.Host.session = SessionService;
         DC.Host.cache = CacheData;
         DC.Host.ownWindowDecorations = Qt.binding(() => SettingsData.windowTitleBars);
-        windowLoader.active = Quickshell.env("DGAMES_START_HIDDEN") !== "1";
+        windowLoader.active = true;
     }
 
     Connections {
@@ -55,11 +57,20 @@ ShellRoot {
         }
     }
 
+    Connections {
+        target: SettingsData
+        function onTrayIconChanged() {
+            root.sendTray();
+        }
+    }
+
+    // After onCompleted, which the widgets need for their theme.
     LazyLoader {
         id: windowLoader
 
         MainWindow {
-            onClosed: Backend.closeWindow(() => windowLoader.active = false)
+            onClosed: Backend.closeWindow(false)
+            onHandedOver: Backend.closeWindow(SettingsData.reopenAfterGame)
         }
     }
 }

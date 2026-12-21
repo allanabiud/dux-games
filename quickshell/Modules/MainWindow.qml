@@ -12,6 +12,8 @@ import "../DCommon/Common/WindowFit.js" as WindowFit
 FloatingWindow {
     id: window
 
+    signal handedOver
+
     property string gameId: ""
     property bool settingsOpen: false
     property int settingsPage: 0
@@ -94,9 +96,15 @@ FloatingWindow {
     }
 
     Timer {
-        interval: 4000
+        readonly property bool closes: SettingsData.onLaunch === "tray" && Games.launchedAt > 0
+
+        interval: closes ? 1500 : 4000
         running: window.playing !== null && !surface.Window.active && !window.asleep && !window.settingsOpen
         onTriggered: {
+            if (closes) {
+                window.handedOver();
+                return;
+            }
             window.asleep = true;
             Qt.callLater(gc);
         }
