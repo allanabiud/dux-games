@@ -181,7 +181,8 @@ func (b *Backend) handleRemove(_ context.Context, w *ipc.ConnWriter, req ipc.Req
 		respond(w, req, nil, errors.New("the prefix was not made for this game alone, so it is not deleted"))
 		return
 	}
-	leftInSteam := launchers.InSteam()[id] && launchers.RemoveFromSteam(id) != nil
+	_, listed := launchers.InSteam()[id]
+	leftInSteam := listed && launchers.RemoveFromSteam(id) != nil
 	err = b.library.Remove(id)
 	if err == nil {
 		err = b.runner.RemoveLogs(id)
@@ -206,6 +207,9 @@ func (b *Backend) handleLaunch(_ context.Context, w *ipc.ConnWriter, req ipc.Req
 		}
 	}
 	settingUp, err := b.launch(game.ID, overlayEnv(req.Params))
+	if pid := params.IntOpt(req.Params, "stopWith", 0); err == nil && pid > 1 {
+		go b.stopWith(game.ID, pid)
+	}
 	if errors.Is(err, runner.ErrNotExecutable) {
 		respond(w, req, map[string]any{"needsExecutable": true}, nil)
 		return

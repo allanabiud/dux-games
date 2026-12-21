@@ -40,6 +40,23 @@ func Sources() []Source {
 	return slices.Concat(steamSources(), heroicSources(), lutrisSources())
 }
 
+// Installed has the launcher games that are installed. Unsure has the launchers that could not be read, whose games
+// may be installed or not.
+func Installed() (installed, unsure map[string]bool) {
+	installed, unsure = map[string]bool{}, map[string]bool{}
+	for _, source := range Sources() {
+		if source.Err != nil {
+			unsure[source.Kind] = true
+		}
+		for _, game := range source.Games {
+			if game.Launcher != "" {
+				installed[game.Launcher] = true
+			}
+		}
+	}
+	return installed, unsure
+}
+
 // Through is how a game starts that belongs to a launcher.
 func Through(launcher string) (Start, error) {
 	kind, id, _ := strings.Cut(launcher, ":")

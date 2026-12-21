@@ -17,6 +17,7 @@ type window struct {
 }
 
 func (b *Backend) showWindow(selected string) {
+	go b.updateSteam()
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if !b.window.hidden {

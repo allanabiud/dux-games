@@ -1,8 +1,10 @@
 package launchers
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/allanabiud/dux-games/core/internal/library"
@@ -45,7 +47,8 @@ func TestAddToSteam(t *testing.T) {
 
 	assert.Empty(t, InSteam())
 	require.NoError(t, AddToSteam(game, "/opt/my apps/dgames"))
-	assert.Equal(t, map[string]bool{"ab12": true}, InSteam())
+	assert.Equal(t, []string{"ab12"}, slices.Collect(maps.Keys(InSteam())))
+	assert.False(t, InSteam()["ab12"].Outdated(game))
 	backup, err := os.ReadFile(list + shortcutsBackup)
 	require.NoError(t, err)
 	assert.Equal(t, theirs.encode(), backup)
@@ -71,14 +74,26 @@ func TestAddToSteam(t *testing.T) {
 	assert.ElementsMatch(t, []string{"p.jpg", "_hero.png", ".png", "_icon.png"}, pictures())
 	assert.FileExists(t, added.block.text("icon"))
 
+	renamed := game
+	renamed.Name = "Emile"
+	assert.True(t, InSteam()["ab12"].Outdated(renamed))
+	noLogo := game
+	noLogo.Art = map[string]string{"grid": cover, "hero": hero}
+	assert.False(t, InSteam()["ab12"].Outdated(noLogo), "the logo was missing before too")
+	noIcon := game
+	noIcon.Icon = ""
+	assert.True(t, InSteam()["ab12"].Outdated(noIcon))
+
 	// Again, after its cover changed to another type.
 	game.Art["grid"] = icon
+	assert.True(t, InSteam()["ab12"].Outdated(game))
 	require.NoError(t, AddToSteam(game, "/opt/my apps/dgames"))
 	_, entries, err = readShortcuts(list)
 	require.NoError(t, err)
 	require.Len(t, entries.block, 2)
 	assert.Equal(t, number, entries.block[1].block.number("appid"))
 	assert.ElementsMatch(t, []string{"p.png", "_hero.png", ".png", "_icon.png"}, pictures())
+	assert.False(t, InSteam()["ab12"].Outdated(game))
 
 	require.NoError(t, RemoveFromSteam("ab12"))
 	after, err := os.ReadFile(list)

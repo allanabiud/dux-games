@@ -13,6 +13,8 @@ import (
 	"github.com/allanabiud/dux-games/core/internal/library"
 	"github.com/duxlabs-dev/dux-go/ipc"
 	"github.com/duxlabs-dev/dux-go/ipc/params"
+	"github.com/duxlabs-dev/dux-go/log"
+	"golang.org/x/sys/unix"
 )
 
 const preload = "LD_PRELOAD"
@@ -69,8 +71,57 @@ func (b *Backend) handleSteamRemove(_ context.Context, w *ipc.ConnWriter, req ip
 	b.changeSteam(w, req, func() error { return launchers.RemoveFromSteam(params.StringOpt(req.Params, "id", "")) })
 }
 
+// updateSteam brings the games in Steam up to date while it is closed. It runs when the app starts, its window opens or
+// a game ended, which is when Steam may have been closed since.
+func (b *Backend) updateSteam() {
+	if !b.steamList.TryLock() {
+		return
+	}
+	defer b.steamList.Unlock()
+	inSteam := launchers.InSteam()
+	if len(inSteam) == 0 || launchers.SteamOpen() {
+		return
+	}
+	updated := false
+	for _, game := range b.library.List() {
+		entry, listed := inSteam[game.ID]
+		if !listed || !entry.Outdated(game) {
+			continue
+		}
+		if err := launchers.AddToSteam(game, ownProgram()); err != nil {
+			log.Warnf("updating %s in Steam: %v", game.Name, err)
+			continue
+		}
+		updated = true
+	}
+	if updated {
+		b.publishGames()
+	}
+}
+
+// stopWith stops the game when the process that asked for it ends first. Steam kills what it started when its Stop
+// button is held, and the game would stay.
+func (b *Backend) stopWith(id string, pid int) {
+	fd, err := unix.PidfdOpen(pid, 0)
+	if err != nil {
+		return
+	}
+	defer unix.Close(fd)
+	for {
+		_, err := unix.Poll([]unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}}, -1)
+		if !errors.Is(err, unix.EINTR) {
+			break
+		}
+	}
+	if err := b.runner.Stop(id, false); err == nil {
+		log.Infof("stopping %s, which was started by a process that is gone", id)
+	}
+}
+
 // changeSteam only closes an open Steam after the user agreed to it.
 func (b *Backend) changeSteam(w *ipc.ConnWriter, req ipc.Request, change func() error) {
+	b.steamList.Lock()
+	defer b.steamList.Unlock()
 	err := change()
 	if errors.Is(err, launchers.ErrSteamOpen) {
 		if !params.BoolOpt(req.Params, "closeSteam", false) {

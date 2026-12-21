@@ -47,7 +47,7 @@ func play(id string) error {
 			env[name] = value
 		}
 	}
-	result, err := ask(socket, "games.launch", map[string]any{"id": id, "env": env})
+	result, err := ask(socket, "games.launch", map[string]any{"id": id, "env": env, "stopWith": os.Getpid()})
 	if err == nil && result["needsExecutable"] == true {
 		err = errors.New("the game is not marked as executable, start it from the library once")
 	}

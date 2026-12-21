@@ -65,8 +65,11 @@ type Backend struct {
 	adding   adding
 	stateDir string
 
-	mu     sync.Mutex
-	window window
+	mu            sync.Mutex
+	window        window
+	launcherGames launcherGames
+	// steamList is held while Steam's list of games is changed.
+	steamList sync.Mutex
 	// foundArt is the launchers' artwork of the games the last scan found, by program and launcher.
 	foundArt map[string]map[string]string
 	tray     *tray.Tray
@@ -142,6 +145,7 @@ func Start(ctx context.Context, appID, version string) (*Backend, error) {
 	go func() { b.done <- b.server.Serve(ctx) }()
 	go b.recordPlaytime(ctx)
 	go pruneCache(filepath.Join(cacheDir, "imagecache"), time.Now())
+	go b.updateSteam()
 	return b, nil
 }
 
@@ -248,17 +252,26 @@ type listedGame struct {
 	// HasPrefix is false until the game or a tool was started once.
 	HasPrefix bool `json:"hasPrefix,omitempty"`
 	InSteam   bool `json:"inSteam,omitempty"`
+	// SteamOutdated is set when the name or artwork in Steam is not the game's any more.
+	SteamOutdated bool `json:"steamOutdated,omitempty"`
+	// Gone is set when the game's files or its launcher's entry are not there any more.
+	Gone bool `json:"gone,omitempty"`
 }
 
 func (b *Backend) snapshot() map[string]any {
 	games, logs, inSteam := []listedGame{}, b.runner.LogDirs(), launchers.InSteam()
-	for _, game := range b.library.List() {
+	list := b.library.List()
+	gone := b.goneGames(list)
+	for _, game := range list {
+		entry, listed := inSteam[game.ID]
 		games = append(games, listedGame{
-			Game:       game,
-			OwnsPrefix: b.library.OwnsPrefix(game.ID),
-			Logs:       logs[game.ID],
-			HasPrefix:  game.Prefix != "" && compat.IsPrefix(game.Prefix),
-			InSteam:    inSteam[game.ID],
+			Game:          game,
+			OwnsPrefix:    b.library.OwnsPrefix(game.ID),
+			Logs:          logs[game.ID],
+			HasPrefix:     game.Prefix != "" && compat.IsPrefix(game.Prefix),
+			InSteam:       listed,
+			SteamOutdated: listed && entry.Outdated(game),
+			Gone:          gone[game.ID],
 		})
 	}
 	return map[string]any{"games": games, "running": b.runner.Running(), "steam": launchers.HasSteam()}
@@ -311,6 +324,7 @@ func (b *Backend) played(id string, seconds int64, ended bool) {
 		b.setupEnded(id)
 		go b.keepAwake()
 		b.idle(id)
+		go b.updateSteam()
 	}
 }
 

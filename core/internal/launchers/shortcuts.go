@@ -1,10 +1,10 @@
 package launchers
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"hash/crc32"
-	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -65,23 +65,65 @@ func HasSteam() bool {
 	return slices.ContainsFunc(steamInstalls(), func(s steam) bool { return s.command[0] == "steam" })
 }
 
-// InSteam has the IDs of our games that Steam lists.
-func InSteam() map[string]bool {
-	ids := map[string]bool{}
+// SteamEntry is how Steam lists one of our games.
+type SteamEntry struct {
+	name   string
+	number uint32
+	grid   string
+}
+
+// InSteam has our games that Steam lists, by their IDs.
+func InSteam() map[string]SteamEntry {
+	entries := map[string]SteamEntry{}
 	path, ok := shortcutsPath()
 	if !ok {
-		return ids
+		return entries
 	}
 	_, list, err := readShortcuts(path)
 	if err != nil {
-		return ids
+		return entries
 	}
+	grid := filepath.Join(filepath.Dir(path), "grid")
 	for _, entry := range list.block {
 		if id := ourGame(entry.block); id != "" {
-			ids[id] = true
+			entries[id] = SteamEntry{name: entry.block.text("AppName"), number: entry.block.number("appid"), grid: grid}
 		}
 	}
-	return ids
+	return entries
+}
+
+// Outdated tells whether the name or the artwork changed since the game was added. The pictures are told apart by
+// their size, which needs no reading.
+func (e SteamEntry) Outdated(game library.Game) bool {
+	if e.name != game.Name {
+		return true
+	}
+	for kind, path := range steamArt(game) {
+		names := steamPictures[kind]
+		want, _ := os.Stat(path)
+		for _, name := range names {
+			base := filepath.Join(e.grid, strconv.FormatUint(uint64(e.number), 10)+name)
+			png, _ := os.Stat(base + ".png")
+			jpg, _ := os.Stat(base + ".jpg")
+			have := cmp.Or(png, jpg)
+			switch {
+			case want == nil && have == nil:
+			case want == nil, have == nil, want.Size() != have.Size():
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// steamArt has every type Steam takes, empty where the game has none.
+func steamArt(game library.Game) map[string]string {
+	art := map[string]string{}
+	for kind := range steamPictures {
+		art[kind] = game.Art[kind]
+	}
+	art["icon"] = cmp.Or(art["icon"], game.Icon)
+	return art
 }
 
 func ourGame(shortcut binaryVDF) string {
@@ -114,9 +156,7 @@ func AddToSteam(game library.Game, program string) error {
 		list.block = slices.DeleteFunc(list.block, func(e binaryEntry) bool { return ourGame(e.block) == game.ID })
 		// The same number each time, by which Steam remembers its settings for the game.
 		number := crc32.ChecksumIEEE([]byte("dgames "+game.ID)) | 1<<31
-		art := map[string]string{"icon": game.Icon}
-		maps.Copy(art, game.Art)
-		icon, err := putArtwork(grid, number, art)
+		icon, err := putArtwork(grid, number, steamArt(game))
 		if err != nil {
 			return err
 		}

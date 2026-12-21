@@ -2,8 +2,10 @@ package backend
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/allanabiud/dux-games/core/internal/launchers"
 	"github.com/allanabiud/dux-games/core/internal/library"
@@ -33,7 +35,7 @@ func TestSteamAddAndRemove(t *testing.T) {
 	assert.Empty(t, launchers.InSteam())
 	open = false
 	assert.NotContains(t, call(t, b, "steam.add", id), "steamOpen")
-	assert.True(t, launchers.InSteam()[game.ID])
+	assert.Contains(t, launchers.InSteam(), game.ID)
 	call(t, b, "steam.remove", id)
 	assert.Empty(t, launchers.InSteam())
 
@@ -49,4 +51,19 @@ func TestOverlayEnv(t *testing.T) {
 	game := library.Game{Env: map[string]string{"LD_PRELOAD": "/own.so", "SteamGameId": "1"}}
 	addEnv(&game, env)
 	assert.Equal(t, map[string]string{"LD_PRELOAD": "/own.so:/steam/overlay.so", "SteamGameId": "1"}, game.Env)
+}
+
+func TestGameStopsWithWhatStartedIt(t *testing.T) {
+	b := startBackend(t)
+	_, exe := makeGame(t, 0o755)
+	game, err := b.library.Save(library.Game{Name: "Game", Exec: exe})
+	require.NoError(t, err)
+	asker := exec.Command("sleep", "30")
+	require.NoError(t, asker.Start())
+	call(t, b, "games.launch", map[string]any{"id": game.ID, "stopWith": asker.Process.Pid})
+	require.Contains(t, b.runner.Running(), game.ID)
+
+	require.NoError(t, asker.Process.Kill())
+	_ = asker.Wait()
+	assert.Eventually(t, func() bool { _, running := b.runner.Running()[game.ID]; return !running }, 5*time.Second, 50*time.Millisecond)
 }
