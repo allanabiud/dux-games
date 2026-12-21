@@ -1,0 +1,168 @@
+package gamepad
+
+import (
+	"encoding/binary"
+	"os"
+	"path/filepath"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func stickMapper(startX int32) *mapper {
+	axes := map[uint16]axis{
+		absX: {-32768, 32767, startX}, absY: {-32768, 32767, 0},
+		absHatX: {-1, 1, 0}, absHatY: {-1, 1, 0},
+	}
+	return newMapper(actionsOf(LayoutXbox, vendorMicrosoft, "xpad"), axes, true)
+}
+
+func at(m *mapper, code uint16, value int32) []string {
+	m.feed(evAbs, code, value)
+	return m.feed(evSyn, synReport, 0)
+}
+
+func TestStickNeedsAClearPush(t *testing.T) {
+	m := stickMapper(0)
+	assert.Empty(t, at(m, absX, -12000), "drift")
+	assert.Equal(t, []string{"left"}, at(m, absX, -30000))
+	assert.Empty(t, at(m, absX, -29000), "still held")
+	assert.Empty(t, at(m, absY, 31000), "a diagonal keeps the direction")
+	assert.Empty(t, at(m, absY, 0))
+	assert.Empty(t, at(m, absX, -16000), "released, though not centred")
+	assert.Empty(t, m.held)
+	assert.Equal(t, []string{"down"}, at(m, absY, 32767))
+}
+
+func TestStuckStickIsIgnoredUntilCentred(t *testing.T) {
+	m := stickMapper(-29844)
+	assert.Empty(t, at(m, absX, -29700))
+	assert.Empty(t, at(m, absX, -32768))
+	assert.Equal(t, []string{"right"}, at(m, absHatX, 1), "the D-pad works meanwhile")
+	at(m, absHatX, 0)
+	assert.Empty(t, at(m, absX, 0))
+	assert.Equal(t, []string{"left"}, at(m, absX, -32768))
+}
+
+func TestStickCanBeTurnedOff(t *testing.T) {
+	m := stickMapper(0)
+	m.useStick = false
+	assert.Empty(t, at(m, absX, 32767))
+	assert.Equal(t, []string{"up"}, at(m, absHatY, -1))
+}
+
+func TestLostEventsStartOver(t *testing.T) {
+	m := stickMapper(0)
+	at(m, absHatX, 1)
+	m.feed(evSyn, synDropped, 0)
+	m.feed(evKey, btnSouth, 1)
+	assert.Empty(t, m.feed(evSyn, synReport, 0))
+	assert.Empty(t, m.held)
+	m.feed(evKey, btnSouth, 1)
+	assert.Equal(t, []string{"accept"}, m.feed(evSyn, synReport, 0))
+}
+
+func TestButtonsFollowTheirPlaceOnThePad(t *testing.T) {
+	xbox := actionsOf(LayoutXbox, vendorMicrosoft, "xpad")
+	assert.Equal(t, "play", xbox[btnNorth])
+	assert.Equal(t, "menu", xbox[btnWest])
+	assert.Equal(t, "accept", xbox[btnSouth])
+	sony := actionsOf(LayoutPlayStation, vendorSony, "playstation")
+	assert.Equal(t, "menu", sony[btnNorth])
+	nintendo := actionsOf(LayoutNintendo, vendorNintendo, "nintendo")
+	assert.Equal(t, "accept", nintendo[btnEast])
+	assert.Equal(t, "back", nintendo[btnSouth])
+}
+
+type fakeInput struct{ dev, sys string }
+
+func newFakeInput(t *testing.T) fakeInput {
+	t.Helper()
+	oldDev, oldSys := devDir, sysDir
+	f := fakeInput{dev: t.TempDir(), sys: t.TempDir()}
+	devDir, sysDir = f.dev, f.sys
+	t.Cleanup(func() { devDir, sysDir = oldDev, oldSys })
+	return f
+}
+
+// add puts a device in place that is already open for writing: a pipe without a writer reads as a pad that is gone.
+func (f fakeInput) add(t *testing.T, event, name, keys string) *os.File {
+	t.Helper()
+	dir := filepath.Join(f.sys, event, "device")
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "capabilities"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "id"), 0o755))
+	for file, text := range map[string]string{"name": name, "capabilities/key": keys, "id/vendor": vendorMicrosoft} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, file), []byte(text+"\n"), 0o600))
+	}
+	path := filepath.Join(dir, "pipe")
+	require.NoError(t, syscall.Mkfifo(path, 0o600))
+	pipe, err := os.OpenFile(path, os.O_RDWR, 0)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = pipe.Close() })
+	require.NoError(t, os.Link(path, filepath.Join(f.dev, event)))
+	return pipe
+}
+
+func send(t *testing.T, pipe *os.File, kind, code uint16, value int32) {
+	t.Helper()
+	buf := make([]byte, eventSize*2)
+	binary.NativeEndian.PutUint16(buf[eventStart:], kind)
+	binary.NativeEndian.PutUint16(buf[eventStart+2:], code)
+	binary.NativeEndian.PutUint32(buf[eventStart+4:], uint32(value))
+	_, err := pipe.Write(buf)
+	require.NoError(t, err)
+}
+
+func next(t *testing.T, presses chan Press) Press {
+	t.Helper()
+	select {
+	case p := <-presses:
+		return p
+	case <-time.After(5 * time.Second):
+		t.Fatal("no press arrived")
+		return Press{}
+	}
+}
+
+func TestWatcherFollowsPads(t *testing.T) {
+	const padKeys, keyboardKeys = "7cdb000000000000 0 0 0 0", "e420 70000 0 0 0 0"
+	input := newFakeInput(t)
+	input.add(t, "event0", "Keyboard", keyboardKeys)
+
+	presses, changes := make(chan Press, 64), make(chan struct{}, 64)
+	w, err := New(func(p Press) { presses <- p }, func() { changes <- struct{}{} })
+	require.NoError(t, err)
+	t.Cleanup(w.Close)
+	assert.Empty(t, w.Pads())
+	w.Listen(true, true)
+
+	pipe := input.add(t, "event1", "Pad", padKeys)
+	<-changes
+	assert.Equal(t, []Pad{{Name: "Pad", Layout: LayoutXbox}}, w.Pads())
+
+	send(t, pipe, evKey, btnSouth, 1)
+	assert.Equal(t, Press{Action: "accept", Layout: LayoutXbox}, next(t, presses))
+
+	send(t, pipe, evAbs, absHatX, 1)
+	assert.Equal(t, Press{Action: "right", Layout: LayoutXbox}, next(t, presses))
+	assert.Equal(t, Press{Action: "right", Repeat: true, Layout: LayoutXbox}, next(t, presses))
+	send(t, pipe, evAbs, absHatX, 0)
+	time.Sleep(repeatInterval * 2)
+	for len(presses) > 0 {
+		<-presses
+	}
+	time.Sleep(repeatInterval * 3)
+	assert.Empty(t, presses, "a released direction stops repeating")
+
+	w.Listen(false, true)
+	send(t, pipe, evKey, btnSouth, 1)
+	time.Sleep(50 * time.Millisecond)
+	assert.Empty(t, presses, "a game has the pad to itself")
+
+	require.NoError(t, os.Remove(filepath.Join(input.dev, "event1")))
+	<-changes
+	assert.Empty(t, w.Pads())
+}
