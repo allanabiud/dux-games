@@ -13,6 +13,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/allanabiud/dux-games/core/internal/osrelease"
 	"unsafe"
 
 	"github.com/duxlabs-dev/dux-go/log"
@@ -30,7 +32,11 @@ const (
 var (
 	devDir = "/dev/input"
 	sysDir = "/sys/class/input"
+	rawDir = "/dev"
 )
+
+// readWrite asks access(2) for reading and writing.
+const readWrite = 0x4 | 0x2
 
 // stickLimit is how long a stick may point one way before it counts as stuck there.
 var stickLimit = 5 * time.Second
@@ -38,6 +44,8 @@ var stickLimit = 5 * time.Second
 type Pad struct {
 	Name   string `json:"name"`
 	Layout string `json:"layout"`
+	// Closed is true when games cannot open the pad's raw device, which needs udev rules such as steam-devices.
+	Closed bool `json:"closed,omitempty"`
 }
 
 type Press struct {
@@ -47,7 +55,9 @@ type Press struct {
 }
 
 type device struct {
-	pad     Pad
+	pad Pad
+	// hidraw is the pad's raw device, if it has one.
+	hidraw  string
 	actions map[uint16]string
 	file    *os.File
 }
@@ -97,7 +107,11 @@ func (w *Watcher) Pads() []Pad {
 	slices.Sort(names)
 	pads := make([]Pad, 0, len(names))
 	for _, name := range names {
-		pads = append(pads, w.devices[name].pad)
+		d := w.devices[name]
+		pad := d.pad
+		// Permissions are looked at now, since udev sets them a moment after the device appears.
+		pad.Closed = d.hidraw != "" && syscall.Access(d.hidraw, readWrite) != nil
+		pads = append(pads, pad)
 	}
 	return pads
 }
@@ -205,8 +219,18 @@ func probe(name string) *device {
 	layout := layoutOf(vendor)
 	return &device{
 		pad:     Pad{Name: readText(filepath.Join(dir, "name")), Layout: layout},
+		hidraw:  hidrawOf(dir),
 		actions: actionsOf(layout, vendor, filepath.Base(driver)),
 	}
+}
+
+// hidrawOf finds the raw device of the HID device an input device belongs to.
+func hidrawOf(dir string) string {
+	nodes, _ := filepath.Glob(filepath.Join(dir, "device", "hidraw", "hidraw*"))
+	if len(nodes) == 0 {
+		return ""
+	}
+	return filepath.Join(rawDir, filepath.Base(nodes[0]))
 }
 
 func readText(path string) string {
@@ -315,4 +339,13 @@ func (w *Watcher) read(file *os.File, layout string, m *mapper) {
 		}
 		_ = file.SetReadDeadline(deadline)
 	}
+}
+
+// RulesPackage names the package with udev rules that let games open controllers, where it is known.
+func RulesPackage(osRelease string) string {
+	switch osrelease.Family(osRelease) {
+	case "arch", "fedora", "debian", "ubuntu":
+		return "steam-devices"
+	}
+	return ""
 }

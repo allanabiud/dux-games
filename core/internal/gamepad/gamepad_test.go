@@ -129,14 +129,14 @@ func TestTriggers(t *testing.T) {
 	assert.Empty(t, at(held, absZ, 250), "pulled since before")
 }
 
-type fakeInput struct{ dev, sys string }
+type fakeInput struct{ dev, sys, raw string }
 
 func newFakeInput(t *testing.T) fakeInput {
 	t.Helper()
-	oldDev, oldSys := devDir, sysDir
-	f := fakeInput{dev: t.TempDir(), sys: t.TempDir()}
-	devDir, sysDir = f.dev, f.sys
-	t.Cleanup(func() { devDir, sysDir = oldDev, oldSys })
+	oldDev, oldSys, oldRaw := devDir, sysDir, rawDir
+	f := fakeInput{dev: t.TempDir(), sys: t.TempDir(), raw: t.TempDir()}
+	devDir, sysDir, rawDir = f.dev, f.sys, f.raw
+	t.Cleanup(func() { devDir, sysDir, rawDir = oldDev, oldSys, oldRaw })
 	return f
 }
 
@@ -248,4 +248,30 @@ func TestStuckStickStopsRepeating(t *testing.T) {
 	send(t, pipe, evAbs, absX, 0)
 	send(t, pipe, evAbs, absX, 30000)
 	assert.Equal(t, Press{Action: "right", Layout: LayoutXbox}, next(t, presses))
+}
+
+func TestPadsGamesCannotOpen(t *testing.T) {
+	input := newFakeInput(t)
+	input.add(t, "event1", "Pad", "7cdb000000000000 0 0 0 0")
+	input.add(t, "event2", "Other pad", "7cdb000000000000 0 0 0 0")
+	for event, raw := range map[string]string{"event1": "hidraw3", "event2": "hidraw4"} {
+		require.NoError(t, os.MkdirAll(filepath.Join(input.sys, event, "device", "device", "hidraw", raw), 0o755))
+	}
+	require.NoError(t, os.WriteFile(filepath.Join(input.raw, "hidraw3"), nil, 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(input.raw, "hidraw4"), nil, 0o000))
+
+	w, err := New(func(Press) {}, func() {})
+	require.NoError(t, err)
+	t.Cleanup(w.Close)
+	assert.Equal(t, []Pad{{Name: "Pad", Layout: LayoutXbox}, {Name: "Other pad", Layout: LayoutXbox, Closed: true}}, w.Pads())
+
+	require.NoError(t, os.Chmod(filepath.Join(input.raw, "hidraw4"), 0o600))
+	assert.False(t, w.Pads()[1].Closed, "udev rules arrived")
+}
+
+func TestRulesPackage(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "os-release")
+	require.NoError(t, os.WriteFile(path, []byte("ID=cachyos\nID_LIKE=arch\n"), 0o644))
+	assert.Equal(t, "steam-devices", RulesPackage(path))
+	assert.Empty(t, RulesPackage(filepath.Join(t.TempDir(), "missing")))
 }

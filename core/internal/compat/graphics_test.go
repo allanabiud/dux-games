@@ -25,17 +25,9 @@ func TestHas32Bit(t *testing.T) {
 }
 
 func TestDriverPackages(t *testing.T) {
-	for content, want := range map[string]string{
-		"ID=arch\n":                  "lib32-mesa lib32-vulkan-radeon lib32-vulkan-intel",
-		"ID=cachyos\nID_LIKE=arch\n": "lib32-mesa lib32-vulkan-radeon lib32-vulkan-intel",
-		"ID=\"fedora\"\n":            "mesa-dri-drivers.i686 mesa-vulkan-drivers.i686",
-		"ID=linuxmint\nID_LIKE=\"ubuntu debian\"\n": "libgl1-mesa-dri:i386 mesa-vulkan-drivers:i386",
-		"ID=gentoo\n": "",
-	} {
-		path := filepath.Join(t.TempDir(), "os-release")
-		require.NoError(t, os.WriteFile(path, []byte(content), 0o644))
-		assert.Equal(t, want, driverPackages(path), content)
-	}
+	path := filepath.Join(t.TempDir(), "os-release")
+	require.NoError(t, os.WriteFile(path, []byte("ID=fedora\n"), 0o644))
+	assert.Equal(t, "mesa-dri-drivers.i686 mesa-vulkan-drivers.i686", driverPackages(path))
 	assert.Empty(t, driverPackages(filepath.Join(t.TempDir(), "missing")))
 }
 

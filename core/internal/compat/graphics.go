@@ -1,13 +1,13 @@
 package compat
 
 import (
-	"bufio"
 	"debug/elf"
 	"encoding/binary"
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
+
+	"github.com/allanabiud/dux-games/core/internal/osrelease"
 )
 
 // Graphics tells whether 32-bit games can draw. Many Windows games and older Linux ones are 32-bit, and fail to start
@@ -29,7 +29,7 @@ func CheckGraphics() Graphics {
 	return Graphics{
 		OpenGL32: has32Bit(libraryDirs, "libGLX_mesa.so.0", "libGLX_nvidia.so.0", "libGL.so.1"),
 		Vulkan32: has32Bit(libraryDirs, "libvulkan.so.1") && has32Bit(libraryDirs, "libvulkan_*.so", "libGLX_nvidia.so.0"),
-		Packages: driverPackages("/etc/os-release"),
+		Packages: driverPackages(osrelease.Path),
 	}
 }
 
@@ -80,28 +80,13 @@ func Is32BitWindows(path string) bool {
 }
 
 func driverPackages(osRelease string) string {
-	file, err := os.Open(osRelease)
-	if err != nil {
-		return ""
-	}
-	defer file.Close()
-	var ids []string
-	lines := bufio.NewScanner(file)
-	for lines.Scan() {
-		key, value, _ := strings.Cut(lines.Text(), "=")
-		if key == "ID" || key == "ID_LIKE" {
-			ids = append(ids, strings.Fields(strings.Trim(value, `"'`))...)
-		}
-	}
-	for _, id := range ids {
-		switch id {
-		case "arch":
-			return "lib32-mesa lib32-vulkan-radeon lib32-vulkan-intel"
-		case "fedora":
-			return "mesa-dri-drivers.i686 mesa-vulkan-drivers.i686"
-		case "debian", "ubuntu":
-			return "libgl1-mesa-dri:i386 mesa-vulkan-drivers:i386"
-		}
+	switch osrelease.Family(osRelease) {
+	case "arch":
+		return "lib32-mesa lib32-vulkan-radeon lib32-vulkan-intel"
+	case "fedora":
+		return "mesa-dri-drivers.i686 mesa-vulkan-drivers.i686"
+	case "debian", "ubuntu":
+		return "libgl1-mesa-dri:i386 mesa-vulkan-drivers:i386"
 	}
 	return ""
 }
