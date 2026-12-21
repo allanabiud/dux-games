@@ -114,7 +114,10 @@ func (b *Backend) handleImport(_ context.Context, w *ipc.ConnWriter, req ipc.Req
 	var ids []string
 	failed := []string{}
 	for _, game := range games {
-		game.ID = ""
+		b.mu.Lock()
+		art := b.foundArt[game.Exec+game.Launcher]
+		b.mu.Unlock()
+		game.ID, game.Art = "", nil
 		saved, err := b.library.Save(game.Game)
 		if err == nil && game.From != "" {
 			err = b.library.AddPlaytime(saved.ID, game.From, game.Playtime, game.LastPlayed)
@@ -123,7 +126,7 @@ func (b *Backend) handleImport(_ context.Context, w *ipc.ConnWriter, req ipc.Req
 			failed = append(failed, game.Name+": "+err.Error())
 			continue
 		}
-		b.art.takeOver(saved)
+		b.art.takeOver(saved, art)
 		ids = append(ids, saved.ID)
 	}
 	b.publishGames()

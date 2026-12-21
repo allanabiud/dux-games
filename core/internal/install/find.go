@@ -118,10 +118,17 @@ func fromGOG(programs []string) []Choice {
 			continue
 		}
 		seen[dir] = true
-		infos, _ := filepath.Glob(filepath.Join(escapeGlob(dir), "goggame-*.info"))
-		for _, path := range infos {
-			choices = append(choices, readGOG(dir, path)...)
-		}
+		choices = append(choices, GOGTasks(dir)...)
+	}
+	return choices
+}
+
+// GOGTasks has what the info files GOG puts in dir start, the main ones first.
+func GOGTasks(dir string) []Choice {
+	var choices []Choice
+	infos, _ := filepath.Glob(filepath.Join(escapeGlob(dir), "goggame-*.info"))
+	for _, path := range infos {
+		choices = append(choices, readGOG(dir, path)...)
 	}
 	return choices
 }

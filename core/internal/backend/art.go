@@ -5,12 +5,10 @@ import (
 	"context"
 	"errors"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"unicode"
 
-	"github.com/allanabiud/dux-games/core/internal/launchers"
 	"github.com/allanabiud/dux-games/core/internal/library"
 	"github.com/allanabiud/dux-games/core/internal/sgdb"
 	"github.com/duxlabs-dev/dux-go/atomicfile"
@@ -109,11 +107,16 @@ func (a *artwork) fetchMissing(ctx context.Context, ids []string) {
 }
 
 // takeOver copies the artwork that the game's launcher has. What is missing then comes from SteamGridDB.
-func (a *artwork) takeOver(game library.Game) {
-	for kind, path := range launchers.Artwork(game.Launcher) {
+func (a *artwork) takeOver(game library.Game, art map[string]string) {
+	for kind, path := range art {
 		data, err := os.ReadFile(path)
-		if err == nil {
-			err = a.library.SetArt(game.ID, kind, filepath.Ext(path), data)
+		ext := sgdb.ImageExt(data)
+		switch {
+		case err != nil:
+		case ext == "":
+			err = errors.New("this is not an image")
+		default:
+			err = a.library.SetArt(game.ID, kind, ext, data)
 		}
 		if err != nil {
 			log.Warnf("artwork for %s: %v", game.Name, err)

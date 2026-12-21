@@ -66,7 +66,7 @@ func TestImportFromSteam(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(root, "steamapps/common/Game"), 0o755))
 	require.NoError(t, os.MkdirAll(filepath.Join(root, "appcache/librarycache/10"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "steamapps/appmanifest_10.acf"), []byte(`"AppState" { "appid" "10" "name" "Game" "StateFlags" "4" "installdir" "Game" "UserConfig" { "platform_override_source" "windows" } }`), 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(root, "appcache/librarycache/10/library_600x900.jpg"), []byte("cover"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "appcache/librarycache/10/library_600x900.jpg"), []byte("\x89PNG\r\n\x1a\ncover"), 0o600))
 
 	found := call(t, b, "import.scan", map[string]any{"folders": []string{}})["found"].([]any)
 	require.Len(t, found, 1)
@@ -79,6 +79,7 @@ func TestImportFromSteam(t *testing.T) {
 	assert.Empty(t, saved.Prefix)
 	copied, err := os.ReadFile(saved.Art["grid"])
 	require.NoError(t, err)
-	assert.Equal(t, "cover", string(copied))
+	assert.Equal(t, "\x89PNG\r\n\x1a\ncover", string(copied))
+	assert.Equal(t, ".png", filepath.Ext(saved.Art["grid"]))
 	assert.NotContains(t, saved.Art["grid"], root)
 }

@@ -67,8 +67,10 @@ type Backend struct {
 
 	mu     sync.Mutex
 	window window
-	tray   *tray.Tray
-	quit   func()
+	// foundArt is the launchers' artwork of the games the last scan found, by program and launcher.
+	foundArt map[string]map[string]string
+	tray     *tray.Tray
+	quit     func()
 	// installing is the Proton build the tray knows about.
 	installing string
 }

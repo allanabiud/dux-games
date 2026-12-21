@@ -58,13 +58,9 @@ func TestSteamGames(t *testing.T) {
 	sources := Sources()
 	require.Len(t, sources, 1)
 	assert.Equal(t, Source{Kind: Steam, Path: root, Games: []library.Game{
-		{Name: "A Windows one", Launcher: "steam:50", Platform: library.Windows},
-		{Name: `The "Best" Game`, Launcher: "steam:10", Playtime: 5400, LastPlayed: 1700000000, Icon: cover},
+		{Name: "A Windows one", Launcher: "steam:50", Platform: library.Windows, Art: map[string]string{}},
+		{Name: `The "Best" Game`, Launcher: "steam:10", Playtime: 5400, LastPlayed: 1700000000, Icon: cover, Art: map[string]string{"grid": cover, "logo": logo}},
 	}}, sources[0])
-	assert.Equal(t, map[string]string{"grid": cover, "logo": logo}, Artwork("steam:10"))
-	assert.Empty(t, Artwork("steam:50"))
-	assert.Empty(t, Artwork("steam:../10"))
-	assert.Empty(t, Artwork("lutris:10"))
 }
 
 func TestSteamStarts(t *testing.T) {

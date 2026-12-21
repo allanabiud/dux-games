@@ -121,15 +121,23 @@ func (c *Client) Download(ctx context.Context, raw string) ([]byte, string, erro
 	if len(data) > maxImage {
 		return nil, "", errors.New("the artwork is too large")
 	}
-	switch http.DetectContentType(data) {
-	case "image/png":
-		return data, ".png", nil
-	case "image/jpeg":
-		return data, ".jpg", nil
-	case "image/webp":
-		return data, ".webp", nil
+	if ext := ImageExt(data); ext != "" {
+		return data, ext, nil
 	}
 	return nil, "", errors.New("the download is not an image")
+}
+
+// ImageExt is the extension of the image types that artwork can have, or empty for anything else.
+func ImageExt(data []byte) string {
+	switch http.DetectContentType(data) {
+	case "image/png":
+		return ".png"
+	case "image/jpeg":
+		return ".jpg"
+	case "image/webp":
+		return ".webp"
+	}
+	return ""
 }
 
 func (c *Client) get(ctx context.Context, path string, query url.Values, out any) error {

@@ -32,11 +32,13 @@ type search struct {
 	seen    map[string]bool
 	sources []importSource
 	found   []scan.Found
+	// art is the launchers' own artwork of what was found.
+	art map[string]map[string]string
 }
 
 // handleScan looks through every folder it can read, so that an unplugged drive doesn't keep the others from being scanned.
 func (b *Backend) handleScan(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
-	s := search{library: b.library.List(), seen: map[string]bool{}, sources: []importSource{}, found: []scan.Found{}}
+	s := search{library: b.library.List(), seen: map[string]bool{}, sources: []importSource{}, found: []scan.Found{}, art: map[string]map[string]string{}}
 	// Launchers know more about their games than their folders tell.
 	for _, source := range launchers.Sources() {
 		s.addLauncher(source, b.runnerNamed)
@@ -44,6 +46,9 @@ func (b *Backend) handleScan(_ context.Context, w *ipc.ConnWriter, req ipc.Reque
 	for _, path := range params.StringSlice(req.Params, "folders") {
 		s.addFolder(path)
 	}
+	b.mu.Lock()
+	b.foundArt = s.art
+	b.mu.Unlock()
 	respond(w, req, map[string]any{"sources": s.sources, "found": s.found}, nil)
 }
 
@@ -66,6 +71,7 @@ func (s *search) addLauncher(from launchers.Source, runnerNamed func(string) str
 		}
 		s.seen[key] = true
 		source.New++
+		s.art[key], game.Art = game.Art, nil
 		game.Runner = runnerNamed(game.Runner)
 		game.Tools = slices.DeleteFunc(game.Tools, func(tool string) bool { return !tools[tool] })
 		s.found = append(s.found, scan.Found{

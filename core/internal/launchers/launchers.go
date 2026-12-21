@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/allanabiud/dux-games/core/internal/library"
@@ -14,6 +15,7 @@ import (
 const (
 	Lutris = "lutris"
 	Steam  = "steam"
+	Heroic = "heroic"
 )
 
 var errGone = errors.New("its launcher does not have this game any more")
@@ -32,9 +34,10 @@ type Start struct {
 	Process string
 }
 
-// Sources has the launchers that were found. A runner in their games is a name, not yet one of ours.
+// Sources has the launchers that were found. A runner in their games is a name, not yet one of ours, and their artwork
+// is the launcher's own files.
 func Sources() []Source {
-	return append(steamSources(), lutrisSources()...)
+	return slices.Concat(steamSources(), heroicSources(), lutrisSources())
 }
 
 // Through is how a game starts that belongs to a launcher.
@@ -45,22 +48,10 @@ func Through(launcher string) (Start, error) {
 		return startLutris(id)
 	case Steam:
 		return startSteam(id)
+	case Heroic:
+		return startHeroic(id)
 	}
 	return Start{}, errGone
-}
-
-// Artwork is what a launcher already has for a game, by type.
-func Artwork(launcher string) map[string]string {
-	kind, id, _ := strings.Cut(launcher, ":")
-	if kind != Steam || !steamID.MatchString(id) {
-		return nil
-	}
-	for _, s := range steamInstalls() {
-		if art := s.artwork(id); len(art) > 0 {
-			return art
-		}
-	}
-	return nil
 }
 
 func dataHome() string { return baseDir("XDG_DATA_HOME", ".local/share") }

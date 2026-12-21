@@ -64,7 +64,8 @@ func steamSources() []Source {
 			if app.windows {
 				game.Platform = library.Windows
 			}
-			game.Icon = s.artwork(app.id)["grid"]
+			game.Art = s.artwork(app.id)
+			game.Icon = game.Art["grid"]
 			source.Games = append(source.Games, game)
 		}
 		sources = append(sources, source)
