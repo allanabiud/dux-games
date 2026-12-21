@@ -34,7 +34,7 @@ Browse and play with Xbox, PlayStation and Nintendo controllers.
 Close to the tray while you play, and stop or start games from there.
 
 **Windows games**
-Played through Wine or Proton, with each game in its own prefix. GE-Proton and UMU-Proton builds are downloaded from the settings and started by [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher), which needs Python. Games on Wine get [DXVK](https://github.com/doitsujin/dxvk) where Vulkan works. A Linux game that doesn't open can be started in the Steam runtime instead, through umu as well.
+Played through Wine or Proton, with each game in its own prefix. GE-Proton and Proton-CachyOS builds are downloaded and updated from the settings and started by [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher), which needs Python. Games on Wine get [DXVK](https://github.com/doitsujin/dxvk) where Vulkan works. A Linux game that doesn't open can be started in the Steam runtime instead, through umu as well.
 
 **Game installers**
 Runs Windows and Linux installers and adds the game they leave behind. Windows games can get patches, DLL overrides and Wine's own settings later.

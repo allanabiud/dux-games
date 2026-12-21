@@ -29,16 +29,17 @@
 - Uses the fixes Proton comes with for games it knows, by their GOG number or title. They can be turned off for each game.
 - DLL overrides for each Windows game, for mods and patches that need them.
 - Default locations for installed games, prefixes and Proton builds.
-- Runners page in the settings to download and remove GE-Proton and UMU-Proton builds, and choose the default.
+- Runners page in the settings to download, update and remove GE-Proton and Proton-CachyOS builds, and choose the default. An update moves the games to the new build and removes the old one.
 - Windows games are marked in the library, which can show only Linux or only Windows games.
 - Wider dialogs with tabs at the side for editing games, choosing artwork, adding components and importing. A new game's cover, banner, logo and icon show up once the name is entered, and can be changed before it is added.
-- Settings are split into Library, Artwork, Playing, Controls, Runners, Appearance and About.
+- Settings are split into Library, Artwork, Runners, Controls, System, Appearance and About. System shows the dependencies games need.
 - Games without a cover or banner show their name on a colour of their own.
 - Downloads can be paused, continued and cancelled, from the Runners page or the library.
-- Game logs are off until turned on in the settings, and then kept for the last 10 runs of each game.
+- Game logs are off until turned on in the settings, and then kept for the last 2 runs of each game, up to 10 MB each.
 
 ### Fixes
 
+- The artwork settings name the games that miss artwork, and what they miss.
 - The carousel could keep showing the artwork of another game after moving through it quickly.
 
 ## v0.1.0 (2026-12-21)
