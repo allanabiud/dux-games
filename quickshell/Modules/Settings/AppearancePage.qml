@@ -174,7 +174,7 @@ SettingsPage {
 
         SliderRow {
             text: I18n.tr("Radius strength")
-            description: I18n.tr("Default is 50")
+            description: SettingsData.follows(settingKey) ? I18n.tr("Follows Dux Shell") : SettingsData.shellFound ? "" : I18n.tr("Default is 50")
             minimumLabel: I18n.tr("Square")
             keywords: "corners rounding shape square"
             settingKey: "radiusStrength"
@@ -185,6 +185,7 @@ SettingsPage {
 
         OptionGroupRow {
             text: I18n.tr("Interface density")
+            description: SettingsData.follows(settingKey) ? I18n.tr("Follows Dux Shell") : ""
             keywords: "compact dense spacious comfortable spacing padding"
             settingKey: "density"
             options: [["spacious", I18n.tr("Spacious")], ["comfortable", I18n.tr("Comfortable")], ["compact", I18n.tr("Compact")], ["dense", I18n.tr("Dense")]]
@@ -219,6 +220,7 @@ SettingsPage {
 
         OptionDropdownRow {
             text: I18n.tr("Duration")
+            description: SettingsData.follows(settingKey) ? I18n.tr("Follows Dux Shell") : ""
             keywords: "animation speed motion"
             settingKey: "motionDuration"
             choices: [[-1, I18n.tr("Off")], [0, I18n.tr("Shorter")], [1, I18n.tr("Short")], [2, I18n.tr("Medium")], [3, I18n.tr("Long")], [4, I18n.tr("Longer")]]
@@ -227,6 +229,7 @@ SettingsPage {
         OptionGroupRow {
             visible: !Theme.motionOff
             text: I18n.tr("Spring")
+            description: SettingsData.follows(settingKey) ? I18n.tr("Follows Dux Shell") : ""
             keywords: "bounce animation motion"
             settingKey: "springBounce"
             options: [[0, I18n.tr("Smooth")], [1, I18n.tr("Balanced")], [2, I18n.tr("Playful")]]
@@ -235,6 +238,7 @@ SettingsPage {
         ToggleRow {
             visible: !Theme.motionOff
             text: I18n.tr("Ripple effects")
+            description: SettingsData.follows(settingKey) ? I18n.tr("Follows Dux Shell") : ""
             keywords: "animation click feedback"
             settingKey: "enableRippleEffects"
         }
@@ -242,6 +246,7 @@ SettingsPage {
         ToggleRow {
             visible: !Theme.motionOff
             text: I18n.tr("Reduce motion")
+            description: SettingsData.follows(settingKey) ? I18n.tr("Follows Dux Shell") : ""
             keywords: "accessibility animation disable"
             settingKey: "reduceMotion"
         }

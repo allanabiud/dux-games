@@ -25,12 +25,15 @@ Singleton {
     property alias colorSource: adapter.colorSource
     property alias presetTheme: adapter.presetTheme
     property alias customThemeFile: adapter.customThemeFile
-    property alias radiusStrength: adapter.radiusStrength
-    property alias density: adapter.density
-    property alias motionDuration: adapter.motionDuration
-    property alias reduceMotion: adapter.reduceMotion
-    property alias springBounce: adapter.springBounce
-    property alias enableRippleEffects: adapter.enableRippleEffects
+    // These follow Dux Shell, which has the same ones, until they are changed here.
+    readonly property var shellKeys: ["radiusStrength", "density", "motionDuration", "reduceMotion", "springBounce", "enableRippleEffects"]
+    property var shellValues: ({})
+    readonly property int radiusStrength: follows("radiusStrength") ? shellValues.radiusStrength : adapter.radiusStrength
+    readonly property string density: follows("density") ? shellValues.density : adapter.density
+    readonly property int motionDuration: follows("motionDuration") ? shellValues.motionDuration : adapter.motionDuration
+    readonly property bool reduceMotion: follows("reduceMotion") ? shellValues.reduceMotion : adapter.reduceMotion
+    readonly property int springBounce: follows("springBounce") ? shellValues.springBounce : adapter.springBounce
+    readonly property bool enableRippleEffects: follows("enableRippleEffects") ? shellValues.enableRippleEffects : adapter.enableRippleEffects
     property alias fontSource: adapter.fontSource
     property alias fontFamily: adapter.fontFamily
     property alias monoFontFamily: adapter.monoFontFamily
@@ -69,13 +72,53 @@ Singleton {
         return key in Defaults.DEFAULTS;
     }
 
+    function follows(key) {
+        return key in shellValues && !adapter.setHere.includes(key);
+    }
+
+    // set is how the settings rows change a value, so that one that follows Dux Shell stops following it.
+    function set(key, value) {
+        if (!shellKeys.includes(key)) {
+            root[key] = value;
+            return;
+        }
+        adapter[key] = value;
+        if (!adapter.setHere.includes(key))
+            adapter.setHere = [...adapter.setHere, key];
+    }
+
+    // The default of a setting that Dux Shell has is its value there.
     function isDefault(keys) {
-        return keys.every(key => root[key] === Defaults.DEFAULTS[key]);
+        return keys.every(key => shellKeys.includes(key) ? !adapter.setHere.includes(key) && (shellFound || adapter[key] === Defaults.DEFAULTS[key]) : root[key] === Defaults.DEFAULTS[key]);
     }
 
     function resetToDefault(keys) {
-        for (const key of keys)
-            root[key] = Defaults.DEFAULTS[key];
+        for (const key of keys) {
+            if (shellKeys.includes(key)) {
+                adapter[key] = Defaults.DEFAULTS[key];
+                adapter.setHere = adapter.setHere.filter(other => other !== key);
+            } else {
+                root[key] = Defaults.DEFAULTS[key];
+            }
+        }
+    }
+
+    // shellValuesOf keeps only values this app understands.
+    function shellValuesOf(settings) {
+        const fits = {
+            "radiusStrength": value => Number.isInteger(value) && value >= 0 && value <= 100,
+            "density": value => ["spacious", "comfortable", "compact", "dense"].includes(value),
+            "motionDuration": value => Number.isInteger(value) && value >= -1 && value <= 4,
+            "reduceMotion": value => typeof value === "boolean",
+            "springBounce": value => Number.isInteger(value) && value >= 0 && value <= 2,
+            "enableRippleEffects": value => typeof value === "boolean"
+        };
+        const values = {};
+        for (const key of shellKeys) {
+            if (fits[key](settings[key]))
+                values[key] = settings[key];
+        }
+        return values;
     }
 
     function addGamesFolder(path) {
@@ -106,7 +149,9 @@ Singleton {
 
         onLoaded: {
             try {
-                root.shellTitleBars = JSON.parse(text()).floatingWindowTitleBars !== false;
+                const settings = JSON.parse(text());
+                root.shellTitleBars = settings.floatingWindowTitleBars !== false;
+                root.shellValues = root.shellValuesOf(settings);
                 root.shellFound = true;
             } catch (e) {
                 // Half-written file: the next change brings the whole one.
@@ -118,6 +163,7 @@ Singleton {
                 return;
             }
             root.shellTitleBars = true;
+            root.shellValues = {};
             root.shellFound = false;
         }
         onFileChanged: reload()
@@ -159,6 +205,8 @@ Singleton {
             property real focusRingWidth: 1.5
             property string focusRingColor: "primary"
             property string titleBar: "auto"
+            // The settings that Dux Shell also has and that were changed here, which stop following it.
+            property list<string> setHere: []
             property real floatingWindowTransparency: 1.0
             property bool floatingWindowForegroundLayers: true
             property real floatingWindowForegroundTransparency: 1.0

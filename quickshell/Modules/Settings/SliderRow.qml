@@ -6,5 +6,5 @@ SettingsSliderRow {
     property real factor: 1
 
     value: Math.round(SettingsData[settingKey] * factor)
-    onSliderValueChanged: value => SettingsData[settingKey] = value / factor
+    onSliderValueChanged: value => SettingsData.set(settingKey, value / factor)
 }

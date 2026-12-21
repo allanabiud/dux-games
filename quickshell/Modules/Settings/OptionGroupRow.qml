@@ -9,5 +9,5 @@ SettingsButtonGroupRow {
     model: options.map(option => option[1])
     values: options.map(option => option[0])
     value: SettingsData[settingKey]
-    onValueSelected: value => SettingsData[settingKey] = value
+    onValueSelected: value => SettingsData.set(settingKey, value)
 }
