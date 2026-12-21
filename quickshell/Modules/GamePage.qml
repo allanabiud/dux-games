@@ -1,0 +1,177 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import qs.Common
+import qs.DCommon.Widgets
+import qs.Services
+
+FocusScope {
+    id: root
+
+    focus: true
+
+    required property var game
+    property real topInset: 0
+    // 0 to 1 while the page opens: the text follows the artwork in.
+    property real arrival: 1
+    readonly property real textArrival: Math.max(0, Math.min(1, (arrival - 0.45) / 0.55))
+    readonly property bool running: Games.isRunning(game?.id ?? "")
+    readonly property real sideInset: width > 720 ? Theme.spacingXL * 2 : Theme.spacingL
+    readonly property var details: game ? [
+        {
+            "label": I18n.tr("Playtime"),
+            "value": Games.playtime(game)
+        },
+        {
+            "label": I18n.tr("Last played"),
+            "value": Games.lastPlayed(game)
+        },
+        {
+            "label": I18n.tr("Starts"),
+            "value": Paths.shortenHome(game.exec) + (game.args ? " " + game.args : "")
+        }
+    ] : []
+
+    signal backRequested
+    signal editRequested
+    signal artworkRequested
+    signal removeRequested
+    signal settingsRequested
+
+    component RoundButton: DActionButton {
+        buttonSize: Theme.buttonHeightM
+        iconSize: Theme.iconSize
+        iconColor: Theme.surfaceText
+        backgroundColor: Theme.withAlpha(Theme.hostSurface, 0.6)
+        tooltipSide: "top"
+        Accessible.name: tooltipText
+    }
+
+    Backdrop {
+        anchors.fill: parent
+        game: root.game
+        shift: page.contentY
+    }
+
+    DFlickable {
+        id: page
+
+        anchors.fill: parent
+        contentHeight: Math.max(height, body.height + root.topInset + back.height + Theme.spacingXL * 3)
+        clip: true
+
+        Column {
+            id: body
+
+            x: root.sideInset
+            y: page.contentHeight - height - Theme.spacingXL * 1.5 + (1 - root.textArrival) * Theme.spacingXL * 2
+            opacity: root.textArrival
+            width: parent.width - root.sideInset * 2
+            spacing: Theme.spacingXL
+
+            GameTitle {
+                width: Math.min(parent.width, 760)
+                logoHeight: Math.max(72, Math.min(220, root.height * 0.26))
+                game: root.game
+            }
+
+            Flow {
+                width: parent.width
+                spacing: Theme.spacingS
+
+                PlayButton {
+                    id: play
+                    focus: true
+                    KeyNavigation.right: edit
+                    KeyNavigation.up: back
+                    game: root.game
+                }
+
+                RoundButton {
+                    id: edit
+                    KeyNavigation.right: art
+                    KeyNavigation.up: back
+                    iconName: "edit"
+                    tooltipText: I18n.tr("Edit")
+                    onClicked: root.editRequested()
+                }
+
+                RoundButton {
+                    id: art
+                    KeyNavigation.right: hide
+                    KeyNavigation.up: back
+                    iconName: "image"
+                    tooltipText: I18n.tr("Artwork")
+                    onClicked: Artwork.hasKey ? root.artworkRequested() : root.settingsRequested()
+                }
+
+                RoundButton {
+                    id: hide
+                    KeyNavigation.right: remove
+                    KeyNavigation.up: back
+                    iconName: root.game?.hidden ? "visibility" : "visibility_off"
+                    tooltipText: root.game?.hidden ? I18n.tr("Unhide") : I18n.tr("Hide")
+                    onClicked: Games.setHidden(root.game, !root.game.hidden)
+                }
+
+                RoundButton {
+                    id: remove
+                    KeyNavigation.up: back
+                    enabled: !root.running
+                    iconName: "delete"
+                    iconColor: enabled ? Theme.error : Theme.surfaceVariantText
+                    tooltipText: I18n.tr("Remove")
+                    onClicked: root.removeRequested()
+                }
+            }
+
+            Flow {
+                width: parent.width
+                spacing: Theme.spacingXL * 2
+
+                Repeater {
+                    model: root.details
+
+                    Column {
+                        id: info
+
+                        required property var modelData
+
+                        spacing: Theme.spacingXXS
+
+                        StyledText {
+                            text: info.modelData.label
+                            font.pixelSize: Theme.fontSizeSmall
+                            color: Theme.surfaceTextMedium
+                        }
+
+                        StyledText {
+                            width: Math.min(implicitWidth, body.width)
+                            text: info.modelData.value
+                            font.pixelSize: Theme.fontSizeLarge
+                            elide: Text.ElideMiddle
+                            wrapMode: Text.NoWrap
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    DActionButton {
+        id: back
+
+        opacity: root.textArrival
+
+        KeyNavigation.down: play
+
+        x: Theme.spacingL
+        y: Math.max(root.topInset, Theme.spacingL)
+        buttonSize: Theme.iconButtonSize
+        iconName: "arrow_back"
+        iconColor: Theme.surfaceText
+        backgroundColor: Theme.withAlpha(Theme.hostSurface, 0.6)
+        tooltipText: I18n.tr("Back")
+        onClicked: root.backRequested()
+    }
+}
