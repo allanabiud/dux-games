@@ -9,19 +9,30 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 )
 
+// Formats of archives, which their addresses end in.
+const (
+	plainTar = ".tar"
+	gzipTar  = ".tar.gz"
+	xzTar    = ".tar.xz"
+)
+
 // extract unpacks into dir and nowhere else: os.Root refuses paths and links that lead out of it.
-func extract(ctx context.Context, archive io.Reader, compressed bool, dir string) error {
-	if compressed {
+func extract(ctx context.Context, archive io.Reader, format, dir string) error {
+	switch format {
+	case gzipTar:
 		unzipped, err := gzip.NewReader(archive)
 		if err != nil {
 			return err
 		}
 		defer unzipped.Close()
 		archive = unzipped
+	case xzTar:
+		return unxz(ctx, archive, dir)
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -47,6 +58,28 @@ func extract(ctx context.Context, archive io.Reader, compressed bool, dir string
 			return fmt.Errorf("cannot unpack: %w", err)
 		}
 	}
+}
+
+// unxz leaves xz to the system's own tool, which is much faster than one in Go and is there on every distribution.
+func unxz(ctx context.Context, archive io.Reader, dir string) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	xz := exec.CommandContext(ctx, "xz", "--decompress", "--stdout", "--threads=0")
+	xz.Stdin = archive
+	out, err := xz.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	if err := xz.Start(); err != nil {
+		return fmt.Errorf("cannot unpack, install xz: %w", err)
+	}
+	err = extract(ctx, out, plainTar, dir)
+	if err != nil {
+		cancel()
+	}
+	// What follows the end of the archive, so that xz is not left writing.
+	_, _ = io.Copy(io.Discard, out)
+	return errors.Join(err, xz.Wait())
 }
 
 func unpack(root *os.Root, header *tar.Header, content io.Reader) error {

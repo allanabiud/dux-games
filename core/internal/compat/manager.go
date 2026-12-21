@@ -55,6 +55,9 @@ type Manager struct {
 	// unpacking is held by the one download that keeps the disk and processor busy.
 	unpacking chan struct{}
 
+	// Replaced is told when an update is ready, with the build it replaces and the new one.
+	Replaced func(old, new string)
+
 	mu      sync.Mutex
 	builds  []Build
 	fetched time.Time
@@ -85,6 +88,7 @@ func NewManager(dataDir, cacheDir, configDir string, changed func(), jobsChanged
 		setup:       runSetup,
 		sizes:       map[string]int64{},
 		dxvkDone:    -1,
+		Replaced:    func(string, string) {},
 	}
 	m.ownUmu = filepath.Join(m.umuDir, "umu", umuCommand)
 	m.ownDXVK = filepath.Join(dataDir, "dxvk-"+dxvkVersion, "dxvk-"+dxvkVersion)
@@ -128,8 +132,10 @@ func (m *Manager) isOwn(id string) bool { return slices.Contains(m.own(), filepa
 
 type listed struct {
 	Runner
-	Own  bool  `json:"own"`
-	Size int64 `json:"size"`
+	// Project is set for a build downloaded here from one of the projects, which can be updated.
+	Project string `json:"project,omitempty"`
+	Own     bool   `json:"own"`
+	Size    int64  `json:"size"`
 }
 
 // State is everything the UI shows about runners.
@@ -140,6 +146,7 @@ func (m *Manager) State() map[string]any {
 		entry := listed{Runner: r, Own: m.isOwn(r.ID)}
 		if entry.Own {
 			entry.Size = m.size(r.ID)
+			entry.Project = ProjectOf(r.Name)
 		}
 		out = append(out, entry)
 	}
@@ -183,6 +190,34 @@ func (m *Manager) SetDefault(id string) error {
 	m.setChosen(id)
 	m.changed()
 	return nil
+}
+
+// TakeOver makes new the default runner when old was chosen as it.
+func (m *Manager) TakeOver(old, new string) error {
+	if m.chosenRunner() != old {
+		return nil
+	}
+	return m.SetDefault(new)
+}
+
+// Newest is the build that updates a build downloaded here.
+func (m *Manager) Newest(ctx context.Context, id string) (Build, error) {
+	project := ProjectOf(filepath.Base(id))
+	if !m.isOwn(id) || project == "" {
+		return Build{}, errors.New("only builds downloaded here can be updated")
+	}
+	builds, err := m.Available(ctx)
+	if err != nil {
+		return Build{}, err
+	}
+	i := slices.IndexFunc(builds, func(b Build) bool { return b.Newest && b.Project == project })
+	switch {
+	case i < 0:
+		return Build{}, errors.New("cannot find the newest " + project)
+	case builds[i].Name == filepath.Base(id):
+		return Build{}, errors.New(builds[i].Name + " is the newest")
+	}
+	return builds[i], nil
 }
 
 func (m *Manager) Available(ctx context.Context) ([]Build, error) {

@@ -22,7 +22,7 @@ const (
 
 var (
 	ErrNoWinetricks  = errors.New("install winetricks to add components with Wine")
-	ErrRunnerHasNone = errors.New("this Proton build comes without winetricks, choose GE-Proton or UMU-Proton")
+	ErrRunnerHasNone = errors.New("this Proton build comes without winetricks, choose GE-Proton")
 	ErrNothingToAdd  = errors.New("everything chosen is installed already")
 	componentName    = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_-]*(=[a-zA-Z0-9]*)?$`)
 	componentKinds   = []string{"dlls", "fonts", settingKind}

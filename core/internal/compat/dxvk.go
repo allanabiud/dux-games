@@ -142,7 +142,7 @@ func (m *Manager) needDXVK(ctx context.Context) error {
 	if err := download(ctx, m.Client, m.dxvkSource.url, m.dxvkSource.sha256, part, size, progress); err != nil {
 		return err
 	}
-	if err := unpackFile(ctx, part, true, filepath.Dir(m.ownDXVK)); err != nil {
+	if err := unpackFile(ctx, part, gzipTar, filepath.Dir(m.ownDXVK)); err != nil {
 		return err
 	}
 	_ = os.Remove(part)
