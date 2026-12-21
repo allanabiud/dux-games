@@ -12,6 +12,10 @@ SettingsRow {
     readonly property var download: Downloads.find(name)
     readonly property string stage: download?.stage ?? ""
 
+    function focusButton() {
+        cancel.forceActiveFocus(Qt.TabFocusReason);
+    }
+
     title: name
     subtitle: download ? Downloads.status(download) : ""
     subtitleColor: stage === "failed" ? Theme.error : supportingContentColor
@@ -30,6 +34,8 @@ SettingsRow {
         }
 
         DActionButton {
+            id: cancel
+
             enabled: root.stage !== "cancel"
             buttonSize: Theme.iconButtonSize
             iconName: "close"
