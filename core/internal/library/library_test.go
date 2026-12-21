@@ -88,3 +88,46 @@ func TestSplitArgs(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"-w", "two words", `a\b`, "c d", ""}, got)
 }
+
+func TestWindowsGamesGetAPrefix(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(t.TempDir(), "Game.EXE")
+	require.NoError(t, os.WriteFile(exe, []byte("MZ"), 0o644))
+	l, err := Open(dir)
+	require.NoError(t, err)
+	version := func() string {
+		data, err := os.ReadFile(filepath.Join(dir, "library.json"))
+		require.NoError(t, err)
+		return string(data)
+	}
+	_, err = l.Save(Game{Name: "Linux", Exec: gameFile(t), Runner: "wine"})
+	require.NoError(t, err)
+	assert.Contains(t, version(), `"version": 1`)
+	assert.Empty(t, l.List()[0].Runner)
+
+	first, err := l.Save(Game{Name: "Ori: Blind/Forest!", Exec: exe, Platform: Windows})
+	require.NoError(t, err)
+	assert.Contains(t, version(), `"version": 2`)
+	assert.Equal(t, filepath.Join(dir, "prefixes", "ori-blind-forest-"+first.ID), first.Prefix)
+	assert.True(t, l.OwnsPrefix(first.ID))
+
+	first.Name = "Renamed"
+	renamed, err := l.Save(first)
+	require.NoError(t, err)
+	assert.Equal(t, first.Prefix, renamed.Prefix)
+
+	second, err := l.Save(Game{Name: "../..", Exec: exe, Platform: Windows, Prefix: first.Prefix})
+	require.NoError(t, err)
+	assert.False(t, l.OwnsPrefix(first.ID))
+	assert.False(t, l.OwnsPrefix(second.ID))
+	assert.Equal(t, "game", folderName(second.Name))
+}
+
+func TestWindowsGamesNeedAWindowsProgram(t *testing.T) {
+	l, err := Open(t.TempDir())
+	require.NoError(t, err)
+	_, err = l.Save(Game{Name: "x", Exec: gameFile(t), Platform: Windows})
+	assert.ErrorContains(t, err, ".exe")
+	_, err = l.Save(Game{Name: "x", Exec: gameFile(t), Platform: "amiga"})
+	assert.Error(t, err)
+}

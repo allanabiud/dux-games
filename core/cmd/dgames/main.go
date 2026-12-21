@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 
+	"github.com/allanabiud/dux-games/core/internal/compat"
 	"github.com/allanabiud/dux-games/core/internal/qtruntimeembed"
 	"github.com/allanabiud/dux-games/core/internal/runner"
 	"github.com/allanabiud/dux-games/core/internal/uihost"
@@ -18,6 +19,7 @@ var (
 
 func main() {
 	runner.MaybeFollowAndExit()
+	compat.MaybeCheckVulkanAndExit()
 	uihost.MaybeRunAndExit()
 	log.SetEnvPrefix(envPrefix)
 	qtruntime.MaybeRunAndExit(qtruntimeembed.Extract)

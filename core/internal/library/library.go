@@ -14,22 +14,33 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/duxlabs-dev/dux-go/atomicfile"
 )
 
 var ErrNotFound = errors.New("game not found")
 
-const fileVersion = 1
+const (
+	fileVersion = 2
+	// Version 1 has no Windows games. Without any, the file stays readable for v0.1.0.
+	linuxOnlyVersion = 1
+
+	Windows = "windows"
+)
 
 type Game struct {
-	ID         string            `json:"id"`
-	Name       string            `json:"name"`
-	Exec       string            `json:"exec"`
-	Args       string            `json:"args,omitempty"`
-	Dir        string            `json:"dir,omitempty"`
-	Env        map[string]string `json:"env,omitempty"`
-	Hidden     bool              `json:"hidden,omitempty"`
+	ID     string            `json:"id"`
+	Name   string            `json:"name"`
+	Exec   string            `json:"exec"`
+	Args   string            `json:"args,omitempty"`
+	Dir    string            `json:"dir,omitempty"`
+	Env    map[string]string `json:"env,omitempty"`
+	Hidden bool              `json:"hidden,omitempty"`
+	// Platform is empty for Linux games. The other two are only used by Windows games.
+	Platform   string            `json:"platform,omitempty"`
+	Runner     string            `json:"runner,omitempty"`
+	Prefix     string            `json:"prefix,omitempty"`
 	Icon       string            `json:"icon,omitempty"`
 	Art        map[string]string `json:"art,omitempty"`
 	SgdbID     int               `json:"sgdbId,omitempty"`
@@ -112,13 +123,16 @@ func (l *Library) Save(g Game) (Game, error) {
 	if g.ID == "" {
 		g.ID = newID()
 		g.Added = time.Now().Unix()
+		l.setPrefix(&g)
 		g.LastPlayed, g.Playtime, g.Art = 0, 0, nil
 		return g, l.change(func(games []Game) ([]Game, error) { return append(games, g.clone()), nil })
 	}
+	l.setPrefix(&g)
 	var saved Game
 	err := l.Update(g.ID, func(old *Game) {
 		old.Name, old.Exec, old.Args, old.Dir = g.Name, g.Exec, g.Args, g.Dir
 		old.Env, old.Hidden = maps.Clone(g.Env), g.Hidden
+		old.Platform, old.Runner, old.Prefix = g.Platform, g.Runner, g.Prefix
 		saved = old.clone()
 	})
 	return saved, err
@@ -135,6 +149,40 @@ func (l *Library) Update(id string, edit func(*Game)) error {
 		games[i] = edited
 		return games, nil
 	})
+}
+
+func (l *Library) setPrefix(g *Game) {
+	switch {
+	case g.Platform != Windows:
+		g.Runner, g.Prefix = "", ""
+	case g.Prefix == "":
+		g.Prefix = filepath.Join(l.dir, "prefixes", folderName(g.Name)+"-"+g.ID)
+	}
+}
+
+// OwnsPrefix is whether the prefix was made for this game, and no other one uses it.
+func (l *Library) OwnsPrefix(id string) bool {
+	games := l.List()
+	i := slices.IndexFunc(games, func(g Game) bool { return g.ID == id })
+	if i < 0 || !strings.HasSuffix(games[i].Prefix, "-"+id) {
+		return false
+	}
+	return !slices.ContainsFunc(games, func(g Game) bool { return g.ID != id && within(g.Prefix, games[i].Prefix) })
+}
+
+func within(path, dir string) bool {
+	rel, err := filepath.Rel(dir, path)
+	return path != "" && err == nil && rel != ".." && !strings.HasPrefix(rel, "../")
+}
+
+// folderName lets people recognise the folder, the ID behind it keeps it apart from others.
+func folderName(name string) string {
+	words := strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	joined := []rune(strings.Join(words, "-"))
+	if len(joined) == 0 {
+		return "game"
+	}
+	return strings.Trim(string(joined[:min(len(joined), 40)]), "-")
 }
 
 // Remove forgets the game and its artwork. The game's own files are never touched.
@@ -204,7 +252,11 @@ func (l *Library) change(edit func([]Game) ([]Game, error)) error {
 	if err != nil {
 		return err
 	}
-	data, err := json.MarshalIndent(file{Version: fileVersion, Games: next}, "", "  ")
+	version := linuxOnlyVersion
+	if slices.ContainsFunc(next, func(g Game) bool { return g.Platform == Windows }) {
+		version = fileVersion
+	}
+	data, err := json.MarshalIndent(file{Version: version, Games: next}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -223,6 +275,12 @@ func validate(g Game) error {
 		return errors.New("the executable has to be a full path")
 	case g.Dir != "" && !filepath.IsAbs(g.Dir):
 		return errors.New("the working folder has to be a full path")
+	case g.Platform != "" && g.Platform != Windows:
+		return fmt.Errorf("unknown platform %q", g.Platform)
+	case g.Platform == Windows && !isWindowsProgram(g.Exec):
+		return errors.New("a Windows game starts with an .exe or .bat file")
+	case g.Prefix != "" && !filepath.IsAbs(g.Prefix):
+		return errors.New("the prefix has to be a full path")
 	}
 	info, err := os.Stat(g.Exec)
 	if err != nil {
@@ -240,6 +298,14 @@ func validate(g Game) error {
 		}
 	}
 	return nil
+}
+
+func isWindowsProgram(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".exe", ".bat", ".cmd":
+		return true
+	}
+	return false
 }
 
 func newID() string {

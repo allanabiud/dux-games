@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/allanabiud/dux-games/core/internal/awake"
+	"github.com/allanabiud/dux-games/core/internal/compat"
 	"github.com/allanabiud/dux-games/core/internal/gamepad"
 	"github.com/allanabiud/dux-games/core/internal/library"
 	"github.com/allanabiud/dux-games/core/internal/runner"
@@ -43,6 +44,7 @@ type Backend struct {
 
 	library *library.Library
 	runner  *runner.Runner
+	compat  *compat.Finder
 	art     *artwork
 	scheme  *colorscheme.Watcher
 	pads    *gamepad.Watcher
@@ -85,6 +87,7 @@ func Start(ctx context.Context, appID, version string) (*Backend, error) {
 		done:    make(chan error, 1),
 		ctx:     ctx,
 		library: lib,
+		compat:  compat.NewFinder(dataDir),
 		awake:   awake.New(appName),
 		window:  window{open: make(chan string, 1), trayMode: readTrayMode(filepath.Join(configDir, "ui-settings.json"))},
 		quit:    func() { _ = syscall.Kill(os.Getpid(), syscall.SIGTERM) },
@@ -168,6 +171,7 @@ func (b *Backend) routes() *ipc.Mux {
 	mux.Handle("games.remove", b.handleRemove)
 	mux.Handle("games.launch", b.handleLaunch)
 	mux.Handle("games.stop", b.handleStop)
+	mux.Handle("runners.list", b.handleRunners)
 	mux.Handle("import.scan", b.handleScan)
 	mux.Handle("dialog.open", b.handleDialog)
 	mux.Handle("art.setKey", b.handleArtKey)
@@ -179,8 +183,17 @@ func (b *Backend) routes() *ipc.Mux {
 	return mux
 }
 
+type listedGame struct {
+	library.Game
+	OwnsPrefix bool `json:"ownsPrefix,omitempty"`
+}
+
 func (b *Backend) snapshot() map[string]any {
-	return map[string]any{"games": b.library.List(), "running": b.runner.Running()}
+	games := []listedGame{}
+	for _, game := range b.library.List() {
+		games = append(games, listedGame{Game: game, OwnsPrefix: b.library.OwnsPrefix(game.ID)})
+	}
+	return map[string]any{"games": games, "running": b.runner.Running()}
 }
 
 func (b *Backend) publishGames() {

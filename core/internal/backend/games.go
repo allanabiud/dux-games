@@ -100,8 +100,21 @@ func (b *Backend) handleRemove(_ context.Context, w *ipc.ConnWriter, req ipc.Req
 		respond(w, req, nil, runner.ErrRunning)
 		return
 	}
-	err := b.library.Remove(id)
+	game, err := b.library.Get(id)
+	if err != nil {
+		respond(w, req, nil, err)
+		return
+	}
+	deletePrefix := params.BoolOpt(req.Params, "deletePrefix", false)
+	if deletePrefix && !b.library.OwnsPrefix(id) {
+		respond(w, req, nil, errors.New("the prefix was not made for this game alone, so it is not deleted"))
+		return
+	}
+	err = b.library.Remove(id)
 	b.publishGames()
+	if err == nil && deletePrefix {
+		err = os.RemoveAll(game.Prefix)
+	}
 	respond(w, req, nil, err)
 }
 
@@ -130,13 +143,26 @@ func (b *Backend) launch(id string) error {
 	if err != nil {
 		return err
 	}
-	if err := b.runner.Launch(game); err != nil {
+	var command []string
+	if game.Platform == library.Windows {
+		through, err := b.compat.Prepare(game)
+		if err != nil {
+			return err
+		}
+		command, game.Env = through.Command, through.Env
+	}
+	if err := b.runner.Launch(game, command...); err != nil {
 		return err
 	}
 	go b.keepAwake()
 	_ = b.library.Update(id, func(g *library.Game) { g.LastPlayed = time.Now().Unix() })
 	b.publishGames()
 	return nil
+}
+
+func (b *Backend) handleRunners(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	runners := b.compat.List()
+	respond(w, req, map[string]any{"runners": runners, "default": b.compat.Default(runners)}, nil)
 }
 
 func makeExecutable(path string) error {

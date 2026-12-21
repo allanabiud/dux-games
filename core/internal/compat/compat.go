@@ -1,0 +1,194 @@
+// Package compat finds what can run Windows games on this system, and works out how each of them is called.
+package compat
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/allanabiud/dux-games/core/internal/library"
+)
+
+const (
+	wineID       = "wine"
+	umuCommand   = "umu-run"
+	noMenuFiles  = "winemenubuilder.exe=d"
+	defaultFixes = "umu-default"
+)
+
+var (
+	ErrNoRunner = errors.New("install Wine to play Windows games")
+	ErrNoUmu    = errors.New("install umu-launcher to play Windows games with Proton")
+)
+
+// Runner is Wine or one Proton build. The ID of a Proton build is its folder.
+type Runner struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// Launch is what goes in front of the game's executable, and the variables it needs.
+type Launch struct {
+	Command []string
+	Env     map[string]string
+}
+
+type Finder struct {
+	// protonDirs hold one folder for each Proton build.
+	protonDirs []string
+	hasVulkan  func() bool
+}
+
+func NewFinder(dataDir string) *Finder {
+	home, _ := os.UserHomeDir()
+	share := cmp.Or(os.Getenv("XDG_DATA_HOME"), filepath.Join(home, ".local/share"))
+	return &Finder{
+		protonDirs: []string{
+			filepath.Join(dataDir, "runners"),
+			filepath.Join(share, "Steam/compatibilitytools.d"),
+			filepath.Join(share, "Steam/steamapps/common"),
+			filepath.Join(home, ".steam/root/compatibilitytools.d"),
+			filepath.Join(home, ".steam/root/steamapps/common"),
+			filepath.Join(share, "umu/compatibilitytools"),
+			"/usr/share/steam/compatibilitytools.d",
+		},
+		hasVulkan: vulkanCheck(),
+	}
+}
+
+// List has the newest Proton builds first and Wine last.
+func (f *Finder) List() []Runner {
+	runners := []Runner{}
+	seen := map[string]bool{}
+	for _, dir := range f.protonDirs {
+		entries, _ := os.ReadDir(dir)
+		for _, entry := range entries {
+			path := filepath.Join(dir, entry.Name())
+			real, err := filepath.EvalSymlinks(path)
+			if err != nil || seen[real] || !isProton(path) {
+				continue
+			}
+			seen[real] = true
+			runners = append(runners, Runner{ID: path, Name: entry.Name()})
+		}
+	}
+	slices.SortStableFunc(runners, func(a, b Runner) int { return compareNatural(b.Name, a.Name) })
+	if _, err := exec.LookPath(wineID); err == nil {
+		runners = append(runners, Runner{ID: wineID, Name: "Wine"})
+	}
+	return runners
+}
+
+// Default is what a game without a runner of its own gets: GE-Proton where Vulkan works, otherwise Wine, which
+// draws through OpenGL.
+func (f *Finder) Default(runners []Runner) string {
+	hasWine := slices.ContainsFunc(runners, func(r Runner) bool { return r.ID == wineID })
+	_, noUmu := exec.LookPath(umuCommand)
+	switch {
+	case len(runners) == 0:
+		return ""
+	case hasWine && (noUmu != nil || !f.hasVulkan()):
+		return wineID
+	}
+	if i := slices.IndexFunc(runners, func(r Runner) bool { return strings.HasPrefix(r.Name, "GE-Proton") }); i >= 0 {
+		return runners[i].ID
+	}
+	return runners[0].ID
+}
+
+// Prepare makes the prefix if it is new. The runner itself fills it when the game starts.
+func (f *Finder) Prepare(g library.Game) (Launch, error) {
+	id := g.Runner
+	if id == "" {
+		id = f.Default(f.List())
+	}
+	if id == "" {
+		return Launch{}, ErrNoRunner
+	}
+	launch := Launch{Env: map[string]string{"WINEPREFIX": g.Prefix}}
+	switch {
+	case id == wineID:
+		wine, err := exec.LookPath(wineID)
+		if err != nil {
+			return Launch{}, ErrNoRunner
+		}
+		launch.Command = []string{wine}
+		launch.Env["WINEDEBUG"] = cmp.Or(os.Getenv("WINEDEBUG"), "fixme-all")
+	case !isProton(id):
+		return Launch{}, fmt.Errorf("%s is gone, choose another runner for the game", filepath.Base(id))
+	default:
+		umu, err := exec.LookPath(umuCommand)
+		if err != nil {
+			return Launch{}, ErrNoUmu
+		}
+		launch.Command = []string{umu}
+		launch.Env["PROTONPATH"] = id
+		launch.Env["GAMEID"] = defaultFixes
+		if !f.hasVulkan() {
+			launch.Env["PROTON_USE_WINED3D"] = "1"
+		}
+	}
+	for key, value := range g.Env {
+		launch.Env[key] = value
+	}
+	// Without this, installers and some games leave entries in the desktop's own menu.
+	overrides := cmp.Or(launch.Env["WINEDLLOVERRIDES"], os.Getenv("WINEDLLOVERRIDES"))
+	launch.Env["WINEDLLOVERRIDES"] = strings.TrimPrefix(overrides+";"+noMenuFiles, ";")
+	return launch, makePrefix(g.Prefix)
+}
+
+// makePrefix finds out early whether the drive can hold a prefix, since Wine only fails with a long log.
+func makePrefix(dir string) error {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("cannot make the prefix: %w", err)
+	}
+	probe := filepath.Join(dir, ".link:test")
+	_ = os.Remove(probe)
+	if err := os.Symlink("..", probe); err != nil {
+		return fmt.Errorf("%s cannot hold a prefix, it has to be on a Linux file system you can write to", dir)
+	}
+	return os.Remove(probe)
+}
+
+func isProton(dir string) bool {
+	for _, name := range []string{"proton", "toolmanifest.vdf"} {
+		if info, err := os.Stat(filepath.Join(dir, name)); err != nil || !info.Mode().IsRegular() {
+			return false
+		}
+	}
+	return true
+}
+
+// compareNatural puts GE-Proton9-27 before GE-Proton11-1.
+func compareNatural(a, b string) int {
+	for a != "" && b != "" {
+		partA, partB := leadingPart(a), leadingPart(b)
+		a, b = a[len(partA):], b[len(partB):]
+		numA, errA := strconv.Atoi(partA)
+		numB, errB := strconv.Atoi(partB)
+		order := strings.Compare(partA, partB)
+		if errA == nil && errB == nil {
+			order = cmp.Compare(numA, numB)
+		}
+		if order != 0 {
+			return order
+		}
+	}
+	return cmp.Compare(len(a), len(b))
+}
+
+// leadingPart is the run of digits, or of anything else, that s starts with.
+func leadingPart(s string) string {
+	isDigit := func(c byte) bool { return c >= '0' && c <= '9' }
+	end := 1
+	for end < len(s) && isDigit(s[end]) == isDigit(s[0]) {
+		end++
+	}
+	return s[:end]
+}

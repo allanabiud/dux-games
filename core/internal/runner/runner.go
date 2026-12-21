@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -50,7 +51,8 @@ func New(stateDir string, played func(id string, seconds int64, ended bool)) *Ru
 	}
 }
 
-func (r *Runner) Launch(g library.Game) error {
+// Launch starts the game itself, or the command that runs it when there is one.
+func (r *Runner) Launch(g library.Game, command ...string) error {
 	args, err := library.SplitArgs(g.Args)
 	if err != nil {
 		return err
@@ -59,7 +61,7 @@ func (r *Runner) Launch(g library.Game) error {
 	if err != nil {
 		return fmt.Errorf("cannot start %s: %w", g.Name, err)
 	}
-	if info.Mode()&0o111 == 0 {
+	if len(command) == 0 && info.Mode()&0o111 == 0 {
 		return ErrNotExecutable
 	}
 
@@ -74,7 +76,7 @@ func (r *Runner) Launch(g library.Game) error {
 		}
 	}
 	_ = os.Remove(r.endFile(g.ID))
-	pid, err := r.start(g, args)
+	pid, err := r.start(g, slices.Concat(command, []string{g.Exec}, args))
 	if err != nil {
 		return fmt.Errorf("cannot start %s: %w", g.Name, err)
 	}
@@ -88,7 +90,7 @@ func (r *Runner) Launch(g library.Game) error {
 func (r *Runner) endFile(id string) string { return filepath.Join(r.endDir, id) }
 
 // start returns the process that follows the game, once the game itself is running.
-func (r *Runner) start(g library.Game, args []string) (int, error) {
+func (r *Runner) start(g library.Game, argv []string) (int, error) {
 	out, err := os.Create(filepath.Join(r.logDir, g.ID+".log"))
 	if err != nil {
 		return 0, err
@@ -101,7 +103,7 @@ func (r *Runner) start(g library.Game, args []string) (int, error) {
 	defer status.Close()
 
 	// This path keeps working when an update replaces the binary.
-	cmd := exec.Command("/proc/self/exe", append([]string{followCommand, r.endFile(g.ID), g.Exec}, args...)...)
+	cmd := exec.Command("/proc/self/exe", append([]string{followCommand, r.endFile(g.ID)}, argv...)...)
 	cmd.Args[0] = "dgames"
 	cmd.Dir = g.Dir
 	cmd.Env = environment(g.Env)

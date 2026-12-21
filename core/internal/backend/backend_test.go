@@ -180,3 +180,49 @@ func TestDownloadsStayOnSteamGridDB(t *testing.T) {
 	_, _, err := sgdb.New("key").Download(context.Background(), "https://steamgriddb.com.example.net/a.png")
 	assert.ErrorContains(t, err, "refusing")
 }
+
+func TestWindowsGameRunsThroughWineInItsPrefix(t *testing.T) {
+	b := startBackend(t)
+	bin := t.TempDir()
+	script := "#!/bin/sh\necho \"$1|$2\" > \"$WINEPREFIX/started\"\nexec /bin/sleep 60\n"
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "wine"), []byte(script), 0o755))
+	t.Setenv("PATH", bin)
+	exe := filepath.Join(t.TempDir(), "Game.exe")
+	require.NoError(t, os.WriteFile(exe, []byte("MZ"), 0o644))
+
+	assert.Equal(t, "wine", call(t, b, "runners.list", nil)["default"])
+
+	id := call(t, b, "games.save", map[string]any{"game": map[string]any{"name": "Game", "exec": exe, "args": "-w", "platform": "windows"}})["id"].(string)
+	game, err := b.library.Get(id)
+	require.NoError(t, err)
+	assert.Empty(t, call(t, b, "games.launch", map[string]any{"id": id})["needsExecutable"])
+	started := filepath.Join(game.Prefix, "started")
+	require.Eventually(t, func() bool {
+		data, _ := os.ReadFile(started)
+		return string(data) == exe+"|-w\n"
+	}, 5*time.Second, 20*time.Millisecond)
+
+	listed := call(t, b, "games.list", nil)["games"].([]any)[0].(map[string]any)
+	assert.Equal(t, "Game", listed["name"])
+	assert.Equal(t, true, listed["ownsPrefix"])
+
+	_, failure := request(t, b, "games.remove", map[string]any{"id": id, "deletePrefix": true})
+	assert.Contains(t, failure, "running")
+	call(t, b, "games.stop", map[string]any{"id": id})
+	require.Eventually(t, func() bool { return len(b.runner.Running()) == 0 }, 5*time.Second, 20*time.Millisecond)
+	call(t, b, "games.remove", map[string]any{"id": id, "deletePrefix": true})
+	assert.NoDirExists(t, game.Prefix)
+	assert.FileExists(t, exe)
+}
+
+func TestSharedPrefixIsNotDeleted(t *testing.T) {
+	b := startBackend(t)
+	exe, prefix := filepath.Join(t.TempDir(), "Game.exe"), t.TempDir()
+	require.NoError(t, os.WriteFile(exe, []byte("MZ"), 0o644))
+	id := call(t, b, "games.save", map[string]any{"game": map[string]any{"name": "Game", "exec": exe, "platform": "windows", "prefix": prefix}})["id"]
+	_, failure := request(t, b, "games.remove", map[string]any{"id": id, "deletePrefix": true})
+	assert.Contains(t, failure, "not deleted")
+	assert.Len(t, b.library.List(), 1)
+	call(t, b, "games.remove", map[string]any{"id": id})
+	assert.DirExists(t, prefix)
+}
