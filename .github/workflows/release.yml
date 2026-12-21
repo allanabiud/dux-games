@@ -98,8 +98,8 @@ jobs:
             useradd -m builder
             echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
             chown -R builder .
-            cd distro/arch
-            sudo -u builder env VERSION="$version" GOTOOLCHAIN=auto BUILDDIR=/tmp/build PKGDEST="$OLDPWD/out" makepkg -s --noconfirm
+            sudo -u builder env VERSION="$version" GOTOOLCHAIN=auto BUILDDIR=/tmp/build PKGDEST="$PWD/out" \
+              makepkg -D distro/arch -s --noconfirm
             ;;
           Fedora) distro/fedora/build.sh "$version" out ;;
           *) distro/debian/build.sh "$version" out ;;
