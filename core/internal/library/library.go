@@ -10,6 +10,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -20,6 +21,8 @@ import (
 )
 
 var ErrNotFound = errors.New("game not found")
+
+var dllName = regexp.MustCompile(`^\*?[A-Za-z0-9_.+-]+$`)
 
 const (
 	fileVersion = 2
@@ -37,10 +40,11 @@ type Game struct {
 	Dir    string            `json:"dir,omitempty"`
 	Env    map[string]string `json:"env,omitempty"`
 	Hidden bool              `json:"hidden,omitempty"`
-	// Platform is empty for Linux games. The other two are only used by Windows games.
+	// Platform is empty for Linux games. The other three are only used by Windows games.
 	Platform   string            `json:"platform,omitempty"`
 	Runner     string            `json:"runner,omitempty"`
 	Prefix     string            `json:"prefix,omitempty"`
+	Dlls       map[string]string `json:"dlls,omitempty"`
 	Icon       string            `json:"icon,omitempty"`
 	Art        map[string]string `json:"art,omitempty"`
 	SgdbID     int               `json:"sgdbId,omitempty"`
@@ -52,6 +56,7 @@ type Game struct {
 func (g Game) clone() Game {
 	g.Env = maps.Clone(g.Env)
 	g.Art = maps.Clone(g.Art)
+	g.Dlls = maps.Clone(g.Dlls)
 	return g
 }
 
@@ -61,6 +66,9 @@ type file struct {
 }
 
 type Library struct {
+	// PrefixDir is where new prefixes go. Empty is the library's own folder.
+	PrefixDir func() string
+
 	dir string
 
 	mu    sync.Mutex
@@ -68,7 +76,7 @@ type Library struct {
 }
 
 func Open(dir string) (*Library, error) {
-	l := &Library{dir: dir}
+	l := &Library{dir: dir, PrefixDir: func() string { return "" }}
 	data, err := os.ReadFile(l.path())
 	if errors.Is(err, os.ErrNotExist) {
 		return l, nil
@@ -113,29 +121,50 @@ func (l *Library) Get(id string) (Game, error) {
 
 // Save adds the game when it has no ID, otherwise it replaces the fields the user can edit.
 func (l *Library) Save(g Game) (Game, error) {
-	g.Name = strings.TrimSpace(g.Name)
-	if err := validate(g); err != nil {
+	if g.ID == "" {
+		return l.Add(newID(), g)
+	}
+	if err := l.complete(&g); err != nil {
 		return Game{}, err
 	}
-	if g.Dir == "" {
-		g.Dir = filepath.Dir(g.Exec)
-	}
-	if g.ID == "" {
-		g.ID = newID()
-		g.Added = time.Now().Unix()
-		l.setPrefix(&g)
-		g.LastPlayed, g.Playtime, g.Art = 0, 0, nil
-		return g, l.change(func(games []Game) ([]Game, error) { return append(games, g.clone()), nil })
-	}
-	l.setPrefix(&g)
 	var saved Game
 	err := l.Update(g.ID, func(old *Game) {
 		old.Name, old.Exec, old.Args, old.Dir = g.Name, g.Exec, g.Args, g.Dir
 		old.Env, old.Hidden = maps.Clone(g.Env), g.Hidden
-		old.Platform, old.Runner, old.Prefix = g.Platform, g.Runner, g.Prefix
+		old.Platform, old.Runner, old.Prefix, old.Dlls = g.Platform, g.Runner, g.Prefix, maps.Clone(g.Dlls)
 		saved = old.clone()
 	})
 	return saved, err
+}
+
+// Add takes the ID that NewPrefix gave, for a game that had its prefix before it was in the library.
+func (l *Library) Add(id string, g Game) (Game, error) {
+	g.ID = id
+	if err := l.complete(&g); err != nil {
+		return Game{}, err
+	}
+	g.Added = time.Now().Unix()
+	g.LastPlayed, g.Playtime, g.Art = 0, 0, nil
+	return g, l.change(func(games []Game) ([]Game, error) { return append(games, g.clone()), nil })
+}
+
+// NewPrefix names the prefix of a game that is yet to be installed.
+func (l *Library) NewPrefix(name string) (id, prefix string) {
+	g := Game{ID: newID(), Name: name, Platform: Windows}
+	l.setPrefix(&g)
+	return g.ID, g.Prefix
+}
+
+func (l *Library) complete(g *Game) error {
+	g.Name = strings.TrimSpace(g.Name)
+	if err := validate(*g); err != nil {
+		return err
+	}
+	if g.Dir == "" {
+		g.Dir = filepath.Dir(g.Exec)
+	}
+	l.setPrefix(g)
+	return nil
 }
 
 func (l *Library) Update(id string, edit func(*Game)) error {
@@ -154,9 +183,13 @@ func (l *Library) Update(id string, edit func(*Game)) error {
 func (l *Library) setPrefix(g *Game) {
 	switch {
 	case g.Platform != Windows:
-		g.Runner, g.Prefix = "", ""
+		g.Runner, g.Prefix, g.Dlls = "", "", nil
 	case g.Prefix == "":
-		g.Prefix = filepath.Join(l.dir, "prefixes", FolderName(g))
+		dir := l.PrefixDir()
+		if !filepath.IsAbs(dir) {
+			dir = filepath.Join(l.dir, "prefixes")
+		}
+		g.Prefix = filepath.Join(dir, FolderName(g))
 	}
 }
 
@@ -297,6 +330,14 @@ func validate(g Game) error {
 	for key := range g.Env {
 		if key == "" || strings.ContainsAny(key, "= \x00") {
 			return fmt.Errorf("%q is not a valid environment variable name", key)
+		}
+	}
+	for name, order := range g.Dlls {
+		if !dllName.MatchString(name) {
+			return fmt.Errorf("%q is not a valid DLL name", name)
+		}
+		if !slices.Contains([]string{"n,b", "b,n", "n", "b", ""}, order) {
+			return fmt.Errorf("%q does not say which %s to load", order, name)
 		}
 	}
 	return nil

@@ -123,6 +123,29 @@ func TestWindowsGamesGetAPrefix(t *testing.T) {
 	assert.Equal(t, "game", slug(second.Name))
 }
 
+func TestNewPrefixGoesWhereItIsWanted(t *testing.T) {
+	exe, elsewhere := filepath.Join(t.TempDir(), "Game.exe"), t.TempDir()
+	require.NoError(t, os.WriteFile(exe, []byte("MZ"), 0o644))
+	l, err := Open(t.TempDir())
+	require.NoError(t, err)
+	l.PrefixDir = func() string { return elsewhere }
+	id, prefix := l.NewPrefix("Game")
+	assert.Equal(t, filepath.Join(elsewhere, "game-"+id), prefix)
+
+	added, err := l.Add(id, Game{Name: "Game", Exec: exe, Platform: Windows, Prefix: prefix, Dlls: map[string]string{"winhttp": "n,b"}})
+	require.NoError(t, err)
+	assert.True(t, l.OwnsPrefix(id))
+	added.Dlls = map[string]string{"dxgi.dll": ""}
+	saved, err := l.Save(added)
+	require.NoError(t, err)
+	assert.Equal(t, added.Dlls, saved.Dlls)
+	for name, order := range map[string]string{"a;b": "n", "winhttp": "x"} {
+		added.Dlls = map[string]string{name: order}
+		_, err = l.Save(added)
+		assert.Error(t, err)
+	}
+}
+
 func TestWindowsGamesNeedAWindowsProgram(t *testing.T) {
 	l, err := Open(t.TempDir())
 	require.NoError(t, err)
