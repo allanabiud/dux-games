@@ -47,6 +47,12 @@ func follow(endFile, game string, args []string) {
 
 	// Processes that detach from their parent come to this one instead of init.
 	err := unix.Prctl(unix.PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0)
+	closeLog := func() {}
+	if err == nil {
+		var out *os.File
+		out, closeLog, err = capLog(os.Stdout, logLimit)
+		os.Stdout, os.Stderr = out, out
+	}
 	if err == nil {
 		err = startGame(game, args)
 	}
@@ -71,7 +77,37 @@ func follow(endFile, game string, args []string) {
 			break
 		}
 	}
+	closeLog()
 	writeEnd(endFile, 0)
+}
+
+// logLimit keeps a game that writes a lot from filling the disk.
+const logLimit = 10 << 20
+
+// capLog puts a pipe between the game and its log file, which takes the first limit bytes and drops the rest. The game
+// writes to out, and closeLog waits for what is left in the pipe once the game is gone.
+func capLog(log *os.File, limit int64) (out *os.File, closeLog func(), err error) {
+	info, err := log.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return log, func() {}, nil
+	}
+	read, write, err := os.Pipe()
+	if err != nil {
+		return nil, nil, err
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		defer read.Close()
+		written, _ := io.Copy(log, io.LimitReader(read, max(0, limit-info.Size())))
+		if dropped, _ := io.Copy(io.Discard, read); dropped > 0 {
+			_, _ = fmt.Fprintf(log, "\n[%d more bytes left out after %d MB]\n", dropped, (info.Size()+written)>>20)
+		}
+	}()
+	return write, func() {
+		_ = write.Close()
+		<-done
+	}, nil
 }
 
 func startGame(game string, args []string) error {

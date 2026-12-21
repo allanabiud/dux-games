@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	keptLogs = 10
+	keptLogs = 2
 	logExt   = ".log"
 )
 

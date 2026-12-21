@@ -3,6 +3,7 @@ package runner
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -124,4 +125,29 @@ func TestLogsAreOffUnlessWantedAndOldOnesGo(t *testing.T) {
 	assert.Equal(t, map[string]string{"g": first}, r.LogDirs())
 	require.NoError(t, r.RemoveLogs("g"))
 	assert.NoDirExists(t, first)
+}
+
+func TestLogsStopAtTheirLimit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "game.log")
+	log, err := os.Create(path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = log.Close() })
+	_, err = log.WriteString("dgames play\n\n")
+	require.NoError(t, err)
+
+	out, closeLog, err := capLog(log, 100)
+	require.NoError(t, err)
+	_, err = out.WriteString(strings.Repeat("x", 500))
+	require.NoError(t, err)
+	closeLog()
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "dgames play\n\n"+strings.Repeat("x", 87)+"\n[413 more bytes left out after 0 MB]\n", string(data))
+
+	null, err := os.Open(os.DevNull)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = null.Close() })
+	out, _, err = capLog(null, 100)
+	require.NoError(t, err)
+	assert.Same(t, null, out, "only files are capped")
 }
