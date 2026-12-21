@@ -21,15 +21,18 @@ const (
 	recentGames = 5
 )
 
-// readTrayMode is for the time before the UI reports its settings.
-func readTrayMode(settings string) string {
-	stored := struct {
-		TrayIcon string `json:"trayIcon"`
-	}{TrayIcon: trayPlaying}
-	if data, err := os.ReadFile(settings); err == nil {
+// uiSettings are the settings of the UI that matter without it too.
+type uiSettings struct {
+	TrayIcon string `json:"trayIcon"`
+	SaveLogs bool   `json:"saveLogs"`
+}
+
+func readSettings(path string) uiSettings {
+	stored := uiSettings{TrayIcon: trayPlaying}
+	if data, err := os.ReadFile(path); err == nil {
 		_ = json.Unmarshal(data, &stored)
 	}
-	return stored.TrayIcon
+	return stored
 }
 
 func (b *Backend) startTray(appName string) {

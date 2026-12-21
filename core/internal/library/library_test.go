@@ -120,7 +120,7 @@ func TestWindowsGamesGetAPrefix(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, l.OwnsPrefix(first.ID))
 	assert.False(t, l.OwnsPrefix(second.ID))
-	assert.Equal(t, "game", folderName(second.Name))
+	assert.Equal(t, "game", slug(second.Name))
 }
 
 func TestWindowsGamesNeedAWindowsProgram(t *testing.T) {

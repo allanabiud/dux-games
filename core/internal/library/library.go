@@ -156,7 +156,7 @@ func (l *Library) setPrefix(g *Game) {
 	case g.Platform != Windows:
 		g.Runner, g.Prefix = "", ""
 	case g.Prefix == "":
-		g.Prefix = filepath.Join(l.dir, "prefixes", folderName(g.Name)+"-"+g.ID)
+		g.Prefix = filepath.Join(l.dir, "prefixes", FolderName(g))
 	}
 }
 
@@ -175,8 +175,10 @@ func within(path, dir string) bool {
 	return path != "" && err == nil && rel != ".." && !strings.HasPrefix(rel, "../")
 }
 
-// folderName lets people recognise the folder, the ID behind it keeps it apart from others.
-func folderName(name string) string {
+// FolderName lets people recognise the folder, the ID behind it keeps it apart from others.
+func FolderName(g *Game) string { return slug(g.Name) + "-" + g.ID }
+
+func slug(name string) string {
 	words := strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
 	joined := []rune(strings.Join(words, "-"))
 	if len(joined) == 0 {

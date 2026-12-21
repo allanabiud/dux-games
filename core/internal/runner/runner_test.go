@@ -42,12 +42,15 @@ func waitEnd(t *testing.T, ended chan string) {
 func TestLaunchPassesArgsEnvAndFolder(t *testing.T) {
 	t.Setenv("DGAMES_SOCKET", "secret")
 	r, g, ended := setup(t, "#!/bin/sh\necho \"$1|$MODE|$DGAMES_SOCKET|$(pwd)\"\n", 0o755)
+	r.SaveLogs = func() bool { return true }
 	g.Args, g.Env = `"two words"`, map[string]string{"MODE": "fast"}
 	require.NoError(t, r.Launch(g))
 	waitEnd(t, ended)
-	out, err := os.ReadFile(filepath.Join(r.logDir, "g.log"))
+	logs, _ := filepath.Glob(filepath.Join(r.LogDirs()["g"], "*"))
+	require.Len(t, logs, 1)
+	out, err := os.ReadFile(logs[0])
 	require.NoError(t, err)
-	assert.Equal(t, "two words|fast||"+g.Dir+"\n", string(out))
+	assert.Equal(t, g.Exec+" two words\n\ntwo words|fast||"+g.Dir+"\n", string(out))
 }
 
 func TestFollowsAGameItsLauncherLeavesBehind(t *testing.T) {
@@ -98,4 +101,27 @@ func TestLaunchReportsWhyAGameCannotStart(t *testing.T) {
 
 func TestStatFieldsSkipTheName(t *testing.T) {
 	assert.Equal(t, []string{"Z", "1", "777"}, statFields("4242 (a (odd) name) Z 1 777"))
+}
+
+func TestLogsAreOffUnlessWantedAndOldOnesGo(t *testing.T) {
+	r, g, ended := setup(t, "#!/bin/sh\necho hello\n", 0o755)
+	require.NoError(t, r.Launch(g))
+	waitEnd(t, ended)
+	assert.Empty(t, r.LogDirs())
+
+	r.SaveLogs = func() bool { return true }
+	for range keptLogs + 2 {
+		require.NoError(t, r.Launch(g))
+		waitEnd(t, ended)
+	}
+	first := r.LogDirs()["g"]
+	logs, _ := filepath.Glob(filepath.Join(first, "*"))
+	assert.Len(t, logs, keptLogs)
+
+	g.Name = "Renamed"
+	require.NoError(t, r.Launch(g))
+	waitEnd(t, ended)
+	assert.Equal(t, map[string]string{"g": first}, r.LogDirs())
+	require.NoError(t, r.RemoveLogs("g"))
+	assert.NoDirExists(t, first)
 }

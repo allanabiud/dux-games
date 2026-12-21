@@ -138,6 +138,9 @@ func (b *Backend) handleRemove(_ context.Context, w *ipc.ConnWriter, req ipc.Req
 		return
 	}
 	err = b.library.Remove(id)
+	if err == nil {
+		err = b.runner.RemoveLogs(id)
+	}
 	b.publishGames()
 	if err == nil && deletePrefix {
 		err = os.RemoveAll(game.Prefix)

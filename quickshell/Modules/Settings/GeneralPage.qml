@@ -121,6 +121,17 @@ SettingsPage {
     }
 
     SettingsCard {
+        title: I18n.tr("Logs")
+
+        ToggleRow {
+            text: I18n.tr("Save game logs")
+            description: I18n.tr("Keeps the last 10 runs of each game")
+            keywords: "log output error crash debug logging"
+            settingKey: "saveLogs"
+        }
+    }
+
+    SettingsCard {
         title: I18n.tr("Gamepad")
 
         ToggleRow {

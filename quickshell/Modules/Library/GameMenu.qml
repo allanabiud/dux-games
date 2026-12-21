@@ -66,6 +66,13 @@ DMenu {
         run: game => Qt.openUrlExternally(Paths.fileUrl(game.dir || game.exec.replace(/\/[^\/]*$/, "")))
     }
 
+    Action {
+        visible: !!root.game?.logs
+        iconName: "description"
+        text: I18n.tr("Open logs")
+        run: game => Qt.openUrlExternally(Paths.fileUrl(game.logs))
+    }
+
     DMenuDivider {}
 
     Action {

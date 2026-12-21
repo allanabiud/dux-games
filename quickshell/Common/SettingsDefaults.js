@@ -13,6 +13,7 @@ var DEFAULTS = {
     trayIcon: "playing",
     onLaunch: "stay",
     reopenAfterGame: true,
+    saveLogs: false,
     gamepad: true,
     titleBar: "auto",
     themeMode: "auto",

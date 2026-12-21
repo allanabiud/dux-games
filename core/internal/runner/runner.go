@@ -31,6 +31,9 @@ type session struct {
 }
 
 type Runner struct {
+	// SaveLogs tells whether to keep what the next game prints.
+	SaveLogs func() bool
+
 	logDir    string
 	stateFile string
 	endDir    string
@@ -43,6 +46,7 @@ type Runner struct {
 
 func New(stateDir string, played func(id string, seconds int64, ended bool)) *Runner {
 	return &Runner{
+		SaveLogs:  func() bool { return false },
 		logDir:    filepath.Join(stateDir, "logs"),
 		stateFile: filepath.Join(stateDir, "running.json"),
 		endDir:    filepath.Join(stateDir, "ended"),
@@ -70,10 +74,8 @@ func (r *Runner) Launch(g library.Game, command ...string) error {
 	if r.sessions[g.ID] != nil {
 		return ErrRunning
 	}
-	for _, dir := range []string{r.logDir, r.endDir} {
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return err
-		}
+	if err := os.MkdirAll(r.endDir, 0o700); err != nil {
+		return err
 	}
 	_ = os.Remove(r.endFile(g.ID))
 	pid, err := r.start(g, slices.Concat(command, []string{g.Exec}, args))
@@ -91,11 +93,6 @@ func (r *Runner) endFile(id string) string { return filepath.Join(r.endDir, id) 
 
 // start returns the process that follows the game, once the game itself is running.
 func (r *Runner) start(g library.Game, argv []string) (int, error) {
-	out, err := os.Create(filepath.Join(r.logDir, g.ID+".log"))
-	if err != nil {
-		return 0, err
-	}
-	defer out.Close()
 	status, childStatus, err := os.Pipe()
 	if err != nil {
 		return 0, err
@@ -107,7 +104,14 @@ func (r *Runner) start(g library.Game, argv []string) (int, error) {
 	cmd.Args[0] = "dgames"
 	cmd.Dir = g.Dir
 	cmd.Env = environment(g.Env)
-	cmd.Stdout, cmd.Stderr = out, out
+	if r.SaveLogs() {
+		out, err := r.newLog(g, argv)
+		if err != nil {
+			return 0, err
+		}
+		defer out.Close()
+		cmd.Stdout, cmd.Stderr = out, out
+	}
 	cmd.ExtraFiles = []*os.File{childStatus}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	err = cmd.Start()

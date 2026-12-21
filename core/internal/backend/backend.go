@@ -89,6 +89,7 @@ func Start(ctx context.Context, appID, version string) (*Backend, error) {
 		return nil, err
 	}
 
+	settings := filepath.Join(configDir, "ui-settings.json")
 	b := &Backend{
 		version: version,
 		bus:     ipc.NewEventBus(),
@@ -96,12 +97,13 @@ func Start(ctx context.Context, appID, version string) (*Backend, error) {
 		ctx:     ctx,
 		library: lib,
 		awake:   awake.New(appName),
-		window:  window{open: make(chan string, 1), trayMode: readTrayMode(filepath.Join(configDir, "ui-settings.json"))},
+		window:  window{open: make(chan string, 1), trayMode: readSettings(settings).TrayIcon},
 		quit:    func() { _ = syscall.Kill(os.Getpid(), syscall.SIGTERM) },
 	}
 	b.compat = compat.NewManager(dataDir, cacheDir, configDir, b.publishRunners, b.downloadsChanged)
 	b.compat.Clean()
 	b.runner = runner.New(stateDir, b.played)
+	b.runner.SaveLogs = func() bool { return readSettings(settings).SaveLogs }
 	b.art = newArtwork(filepath.Join(configDir, "steamgriddb-key"), lib, b.publishGames, b.publishArt)
 	b.server = ipc.NewServer(ipc.Config{
 		AppName:                appID,
@@ -205,13 +207,14 @@ func (b *Backend) routes() *ipc.Mux {
 
 type listedGame struct {
 	library.Game
-	OwnsPrefix bool `json:"ownsPrefix,omitempty"`
+	OwnsPrefix bool   `json:"ownsPrefix,omitempty"`
+	Logs       string `json:"logs,omitempty"`
 }
 
 func (b *Backend) snapshot() map[string]any {
-	games := []listedGame{}
+	games, logs := []listedGame{}, b.runner.LogDirs()
 	for _, game := range b.library.List() {
-		games = append(games, listedGame{Game: game, OwnsPrefix: b.library.OwnsPrefix(game.ID)})
+		games = append(games, listedGame{Game: game, OwnsPrefix: b.library.OwnsPrefix(game.ID), Logs: logs[game.ID]})
 	}
 	return map[string]any{"games": games, "running": b.runner.Running()}
 }

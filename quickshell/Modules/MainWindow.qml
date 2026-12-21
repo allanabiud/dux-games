@@ -379,7 +379,7 @@ FloatingWindow {
                     open();
                 }
 
-                message: I18n.tr("Its playtime and artwork are deleted. The game's own files stay where they are.")
+                message: I18n.tr("Its playtime, artwork and logs are deleted. The game's own files stay where they are.")
                 confirmText: I18n.tr("Remove")
                 onConfirmed: Games.call("games.remove", {
                     "id": removedId,
