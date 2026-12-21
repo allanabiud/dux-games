@@ -1,0 +1,186 @@
+package backend
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"slices"
+	"time"
+
+	"github.com/allanabiud/dux-games/core/internal/library"
+	"github.com/allanabiud/dux-games/core/internal/runner"
+	"github.com/allanabiud/dux-games/core/internal/scan"
+	"github.com/duxlabs-dev/dux-go/ipc"
+	"github.com/duxlabs-dev/dux-go/ipc/params"
+	"github.com/duxlabs-dev/dux-go/paths"
+	"github.com/duxlabs-dev/dux-go/portal"
+	"github.com/godbus/dbus/v5"
+)
+
+func decode(p map[string]any, key string, out any) error {
+	value, ok := p[key]
+	if !ok {
+		return errors.New("missing parameter " + key)
+	}
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(raw, out)
+}
+
+func respond(w *ipc.ConnWriter, req ipc.Request, result map[string]any, err error) {
+	if err != nil {
+		w.RespondError(req.ID, err.Error())
+		return
+	}
+	if result == nil {
+		result = map[string]any{"ok": true}
+	}
+	w.Respond(req.ID, result)
+}
+
+func (b *Backend) handleList(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	w.Respond(req.ID, b.snapshot())
+}
+
+func (b *Backend) handleSave(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	var game library.Game
+	if err := decode(req.Params, "game", &game); err != nil {
+		respond(w, req, nil, err)
+		return
+	}
+	isNew := game.ID == ""
+	saved, err := b.library.Save(game)
+	if err != nil {
+		respond(w, req, nil, err)
+		return
+	}
+	b.publishGames()
+	if isNew {
+		b.art.fetchMissing(b.ctx, []string{saved.ID})
+	}
+	respond(w, req, map[string]any{"id": saved.ID}, nil)
+}
+
+func (b *Backend) handleImport(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	var games []library.Game
+	if err := decode(req.Params, "games", &games); err != nil {
+		respond(w, req, nil, err)
+		return
+	}
+	var ids []string
+	failed := []string{}
+	for _, game := range games {
+		game.ID = ""
+		saved, err := b.library.Save(game)
+		if err != nil {
+			failed = append(failed, game.Name+": "+err.Error())
+			continue
+		}
+		ids = append(ids, saved.ID)
+	}
+	b.publishGames()
+	b.art.fetchMissing(b.ctx, ids)
+	respond(w, req, map[string]any{"added": len(ids), "failed": failed}, nil)
+}
+
+func (b *Backend) handleHide(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	hidden := params.BoolOpt(req.Params, "hidden", true)
+	err := b.library.Update(params.StringOpt(req.Params, "id", ""), func(g *library.Game) { g.Hidden = hidden })
+	b.publishGames()
+	respond(w, req, nil, err)
+}
+
+func (b *Backend) handleRemove(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	id := params.StringOpt(req.Params, "id", "")
+	if _, running := b.runner.Running()[id]; running {
+		respond(w, req, nil, runner.ErrRunning)
+		return
+	}
+	err := b.library.Remove(id)
+	b.publishGames()
+	respond(w, req, nil, err)
+}
+
+func (b *Backend) handleLaunch(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	game, err := b.library.Get(params.StringOpt(req.Params, "id", ""))
+	if err != nil {
+		respond(w, req, nil, err)
+		return
+	}
+	if params.BoolOpt(req.Params, "makeExecutable", false) {
+		if err := makeExecutable(game.Exec); err != nil {
+			respond(w, req, nil, err)
+			return
+		}
+	}
+	err = b.runner.Launch(game)
+	if errors.Is(err, runner.ErrNotExecutable) {
+		respond(w, req, map[string]any{"needsExecutable": true}, nil)
+		return
+	}
+	if err != nil {
+		respond(w, req, nil, err)
+		return
+	}
+	_ = b.library.Update(game.ID, func(g *library.Game) { g.LastPlayed = time.Now().Unix() })
+	b.publishGames()
+	respond(w, req, nil, nil)
+}
+
+func makeExecutable(path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	return os.Chmod(path, info.Mode().Perm()|0o100)
+}
+
+func (b *Backend) handleStop(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	err := b.runner.Stop(params.StringOpt(req.Params, "id", ""), params.BoolOpt(req.Params, "force", false))
+	respond(w, req, nil, err)
+}
+
+func (b *Backend) handleScan(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	dir, err := paths.ExpandPath(params.StringOpt(req.Params, "path", ""))
+	if err != nil {
+		respond(w, req, nil, err)
+		return
+	}
+	found, err := scan.Folder(dir)
+	if err != nil {
+		respond(w, req, nil, err)
+		return
+	}
+	// A game counts as known whichever of its launchers it was added with.
+	known := map[string]bool{}
+	for _, game := range b.library.List() {
+		known[game.Exec] = true
+	}
+	total := len(found)
+	found = slices.DeleteFunc(found, func(f scan.Found) bool {
+		return known[f.Exec] || slices.ContainsFunc(f.Alternatives, func(path string) bool { return known[path] })
+	})
+	respond(w, req, map[string]any{"found": found, "known": total - len(found)}, nil)
+}
+
+// handleDialog answers when the user is done with the desktop's file chooser.
+func (b *Backend) handleDialog(ctx context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	conn, err := dbus.ConnectSessionBus()
+	if err != nil {
+		respond(w, req, nil, err)
+		return
+	}
+	defer conn.Close()
+	picked, err := pickPath(ctx, conn, params.StringOpt(req.Params, "title", ""), params.StringOpt(req.Params, "dir", ""), params.BoolOpt(req.Params, "folder", false))
+	switch {
+	case errors.Is(err, portal.ErrCancelled):
+		respond(w, req, map[string]any{"path": ""}, nil)
+	case errors.Is(err, portal.ErrNoPortal):
+		respond(w, req, nil, errors.New("no file chooser is available, type the path instead"))
+	default:
+		respond(w, req, map[string]any{"path": picked}, err)
+	}
+}

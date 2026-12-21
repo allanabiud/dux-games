@@ -1,0 +1,149 @@
+package backend
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/allanabiud/dux-games/core/internal/sgdb"
+	"github.com/duxlabs-dev/dux-go/ipc"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const pngBytes = "\x89PNG\r\n\x1a\n0000"
+
+func startBackend(t *testing.T) *Backend {
+	t.Helper()
+	home := t.TempDir()
+	for _, name := range []string{"XDG_RUNTIME_DIR", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"} {
+		t.Setenv(name, filepath.Join(home, name))
+	}
+	t.Setenv("HOME", home)
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
+	b, err := Start(context.Background(), "dgames", "test")
+	require.NoError(t, err)
+	t.Cleanup(b.Close)
+	return b
+}
+
+func request(t *testing.T, b *Backend, method string, params map[string]any) (map[string]any, string) {
+	t.Helper()
+	client, err := ipc.Dial(b.SocketPath())
+	require.NoError(t, err)
+	defer client.Close()
+	resp, err := client.Call(ipc.Request{ID: 1, Method: method, Params: params})
+	require.NoError(t, err)
+	if resp.Error != "" {
+		return nil, resp.Error
+	}
+	result, ok := (*resp.Result).(map[string]any)
+	require.True(t, ok)
+	return result, ""
+}
+
+func call(t *testing.T, b *Backend, method string, params map[string]any) map[string]any {
+	t.Helper()
+	result, failure := request(t, b, method, params)
+	require.Empty(t, failure)
+	return result
+}
+
+func makeGame(t *testing.T, mode os.FileMode) (string, string) {
+	t.Helper()
+	root := t.TempDir()
+	exe := filepath.Join(root, "my-game", "start.sh")
+	require.NoError(t, os.MkdirAll(filepath.Dir(exe), 0o755))
+	require.NoError(t, os.WriteFile(exe, []byte("#!/bin/sh\nexec sleep 60\n"), mode))
+	return root, exe
+}
+
+func TestScanImportLaunchStop(t *testing.T) {
+	b := startBackend(t)
+	root, _ := makeGame(t, 0o644)
+
+	found := call(t, b, "scan.folder", map[string]any{"path": root})["found"].([]any)
+	require.Len(t, found, 1)
+	assert.EqualValues(t, 1, call(t, b, "games.import", map[string]any{"games": found})["added"])
+	again := call(t, b, "scan.folder", map[string]any{"path": root})
+	assert.Empty(t, again["found"])
+	assert.EqualValues(t, 1, again["known"])
+
+	id := b.library.List()[0].ID
+	assert.Equal(t, true, call(t, b, "games.launch", map[string]any{"id": id})["needsExecutable"])
+	call(t, b, "games.launch", map[string]any{"id": id, "makeExecutable": true})
+	assert.Contains(t, call(t, b, "games.list", nil)["running"], id)
+	_, failure := request(t, b, "games.remove", map[string]any{"id": id})
+	assert.NotEmpty(t, failure)
+
+	quit := make(chan struct{})
+	b.quit = func() { close(quit) }
+	assert.Equal(t, true, call(t, b, "ui.close", nil)["staying"])
+	call(t, b, "games.stop", map[string]any{"id": id})
+	select {
+	case <-quit:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the backend stayed after the last game ended")
+	}
+	assert.NotZero(t, b.library.List()[0].LastPlayed)
+}
+
+func fakeSteamGridDB(t *testing.T) *httptest.Server {
+	t.Helper()
+	mux := http.NewServeMux()
+	var server *httptest.Server
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer good" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		if r.URL.Path == "/api/search/autocomplete/My Game" {
+			_, _ = w.Write([]byte(`{"success":true,"data":[{"id":1,"name":"My Game 2"},{"id":7,"name":"My Game"}]}`))
+			return
+		}
+		if filepath.Base(r.URL.Path) != "7" {
+			_, _ = w.Write([]byte(`{"success":true,"data":[]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"success":true,"data":[{"id":3,"url":"` + server.URL + `/image.png"}]}`))
+	})
+	mux.HandleFunc("/image.png", func(w http.ResponseWriter, r *http.Request) {
+		assert.Empty(t, r.Header.Get("Authorization"))
+		_, _ = w.Write([]byte(pngBytes))
+	})
+	server = httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	return server
+}
+
+func TestArtworkIsFetchedForAddedGames(t *testing.T) {
+	b := startBackend(t)
+	server := fakeSteamGridDB(t)
+	client := b.art.api()
+	client.Base = server.URL + "/api"
+	client.AllowHost = func(host string) bool { return host == "127.0.0.1" }
+
+	_, failure := request(t, b, "art.setKey", map[string]any{"key": "bad"})
+	assert.Equal(t, sgdb.ErrBadKey.Error(), failure)
+	assert.NoFileExists(t, b.art.keyPath)
+	call(t, b, "art.setKey", map[string]any{"key": " good "})
+	info, err := os.Stat(b.art.keyPath)
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+
+	_, exe := makeGame(t, 0o755)
+	call(t, b, "games.save", map[string]any{"game": map[string]any{"name": "My Game", "exec": exe}})
+	require.Eventually(t, func() bool { return b.art.status()["busy"] == false && len(b.library.List()[0].Art) == 4 }, 5*time.Second, 20*time.Millisecond)
+	game := b.library.List()[0]
+	assert.Equal(t, 7, game.SgdbID)
+	assert.FileExists(t, game.Art["hero"])
+}
+
+func TestDownloadsStayOnSteamGridDB(t *testing.T) {
+	_, _, err := sgdb.New("key").Download(context.Background(), "https://steamgriddb.com.example.net/a.png")
+	assert.ErrorContains(t, err, "refusing")
+}
