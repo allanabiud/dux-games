@@ -48,6 +48,11 @@ Singleton {
     property alias floatingWindowForegroundLayers: adapter.floatingWindowForegroundLayers
     property alias floatingWindowForegroundTransparency: adapter.floatingWindowForegroundTransparency
     property alias gamesFolders: adapter.gamesFolders
+    // Where new things go. Empty is the usual place.
+    property alias installDir: adapter.installDir
+    property alias prefixesDir: adapter.prefixesDir
+    property alias runnersDir: adapter.runnersDir
+    readonly property string usualInstallDir: gamesFolders[0] ?? Paths.strip(Paths.home) + "/Games"
     property alias coverWidth: adapter.coverWidth
     property alias sortBy: adapter.sortBy
     property alias viewMode: adapter.viewMode
@@ -160,6 +165,9 @@ Singleton {
             property list<string> gamesFolders: []
             // The only folder v0.1.0 knew, moved to gamesFolders.
             property string gamesFolder: ""
+            property string installDir: ""
+            property string prefixesDir: ""
+            property string runnersDir: ""
             property int coverWidth: 176
             property string sortBy: "name"
             property string viewMode: "cover"

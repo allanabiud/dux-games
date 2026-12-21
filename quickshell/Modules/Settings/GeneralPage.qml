@@ -88,6 +88,31 @@ SettingsPage {
     }
 
     SettingsCard {
+        title: I18n.tr("Default locations")
+
+        LocationRow {
+            title: I18n.tr("Installed games")
+            iconName: "install_desktop"
+            settingKey: "installDir"
+            usual: SettingsData.usualInstallDir
+        }
+
+        LocationRow {
+            title: I18n.tr("Windows prefixes")
+            iconName: "folder_special"
+            settingKey: "prefixesDir"
+            usual: Paths.dataDir + "/prefixes"
+        }
+
+        LocationRow {
+            title: I18n.tr("Proton builds")
+            iconName: "deployed_code"
+            settingKey: "runnersDir"
+            usual: Paths.dataDir + "/runners"
+        }
+    }
+
+    SettingsCard {
         title: I18n.tr("Window")
 
         ToggleRow {
