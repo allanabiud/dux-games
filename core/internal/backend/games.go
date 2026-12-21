@@ -195,13 +195,31 @@ func (b *Backend) launch(id string) (settingUp bool, err error) {
 		}
 		command, game.Env, settingUp = through.Command, through.Env, through.New
 	}
-	if err := b.runner.Launch(game, command...); err != nil {
+	wrap, err := runner.Wrap(game)
+	if err != nil {
+		return false, err
+	}
+	// Behind another command, the runner cannot tell that the game itself is not allowed to start.
+	if len(command) == 0 && len(wrap) > 0 && !isExecutable(game.Exec) {
+		return false, runner.ErrNotExecutable
+	}
+	if err := b.runner.Launch(game, append(wrap, command...)...); err != nil {
 		return false, err
 	}
 	go b.keepAwake()
 	_ = b.library.Update(id, func(g *library.Game) { g.LastPlayed = time.Now().Unix() })
 	b.publishGames()
 	return settingUp, nil
+}
+
+func isExecutable(path string) bool {
+	info, err := os.Stat(path)
+	return err != nil || info.Mode()&0o111 != 0
+}
+
+// handleLaunchTools tells which tools can be used for games here.
+func (b *Backend) handleLaunchTools(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	w.Respond(req.ID, map[string]any{"installed": runner.Installed(), "vulkan": b.compat.HasVulkan()})
 }
 
 func makeExecutable(path string) error {

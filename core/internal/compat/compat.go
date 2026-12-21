@@ -124,6 +124,8 @@ func (f *Finder) Default(runners []Runner) string {
 	return f.automatic(runners)
 }
 
+func (f *Finder) HasVulkan() bool { return f.hasVulkan() }
+
 func (f *Finder) umu() (string, error) {
 	if path, err := exec.LookPath(umuCommand); err == nil {
 		return path, nil

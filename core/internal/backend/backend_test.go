@@ -262,3 +262,20 @@ func TestSharedPrefixIsNotDeleted(t *testing.T) {
 	call(t, b, "games.remove", map[string]any{"id": id})
 	assert.DirExists(t, prefix)
 }
+
+func TestToolsStartInFrontOfTheGame(t *testing.T) {
+	b := startBackend(t)
+	bin, out := t.TempDir(), filepath.Join(t.TempDir(), "out")
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "mangohud"), []byte("#!/bin/sh\necho \"$*\" > '"+out+"'\nexec \"$@\"\n"), 0o755))
+	t.Setenv("PATH", bin+":/usr/bin:/bin")
+	_, exe := makeGame(t, 0o644)
+	id := call(t, b, "games.save", map[string]any{"game": map[string]any{"name": "Game", "exec": exe, "args": "-w", "tools": []string{"mangohud"}}})["id"]
+	assert.Equal(t, true, call(t, b, "games.launch", map[string]any{"id": id})["needsExecutable"])
+	call(t, b, "games.launch", map[string]any{"id": id, "makeExecutable": true})
+	require.Eventually(t, func() bool {
+		data, _ := os.ReadFile(out)
+		return string(data) == exe+" -w\n"
+	}, 5*time.Second, 20*time.Millisecond)
+	call(t, b, "games.stop", map[string]any{"id": id})
+	require.Eventually(t, func() bool { return len(b.runner.Running()) == 0 }, 5*time.Second, 20*time.Millisecond)
+}

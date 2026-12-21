@@ -30,6 +30,10 @@ const (
 	linuxOnlyVersion = 1
 
 	Windows = "windows"
+
+	GameMode  = "gamemode"
+	Gamescope = "gamescope"
+	MangoHud  = "mangohud"
 )
 
 type Game struct {
@@ -40,6 +44,10 @@ type Game struct {
 	Dir    string            `json:"dir,omitempty"`
 	Env    map[string]string `json:"env,omitempty"`
 	Hidden bool              `json:"hidden,omitempty"`
+	// Wrapper is a command that gets the game's own as its arguments, and Gamescope the options for that tool.
+	Wrapper   string   `json:"wrapper,omitempty"`
+	Tools     []string `json:"tools,omitempty"`
+	Gamescope string   `json:"gamescope,omitempty"`
 	// Platform is empty for Linux games. The other three are only used by Windows games.
 	Platform   string            `json:"platform,omitempty"`
 	Runner     string            `json:"runner,omitempty"`
@@ -57,6 +65,7 @@ func (g Game) clone() Game {
 	g.Env = maps.Clone(g.Env)
 	g.Art = maps.Clone(g.Art)
 	g.Dlls = maps.Clone(g.Dlls)
+	g.Tools = slices.Clone(g.Tools)
 	return g
 }
 
@@ -131,6 +140,7 @@ func (l *Library) Save(g Game) (Game, error) {
 	err := l.Update(g.ID, func(old *Game) {
 		old.Name, old.Exec, old.Args, old.Dir = g.Name, g.Exec, g.Args, g.Dir
 		old.Env, old.Hidden = maps.Clone(g.Env), g.Hidden
+		old.Wrapper, old.Tools, old.Gamescope = g.Wrapper, slices.Clone(g.Tools), g.Gamescope
 		old.Platform, old.Runner, old.Prefix, old.Dlls = g.Platform, g.Runner, g.Prefix, maps.Clone(g.Dlls)
 		saved = old.clone()
 	})
@@ -324,8 +334,15 @@ func validate(g Game) error {
 	if info.IsDir() {
 		return errors.New("the executable is a folder")
 	}
-	if _, err := SplitArgs(g.Args); err != nil {
-		return err
+	for _, line := range []string{g.Args, g.Wrapper, g.Gamescope} {
+		if _, err := SplitArgs(line); err != nil {
+			return err
+		}
+	}
+	for _, tool := range g.Tools {
+		if !slices.Contains([]string{GameMode, Gamescope, MangoHud}, tool) {
+			return fmt.Errorf("unknown tool %q", tool)
+		}
 	}
 	for key := range g.Env {
 		if key == "" || strings.ContainsAny(key, "= \x00") {
