@@ -158,7 +158,7 @@ OverlayDialog {
 
         PadButton {
             anchors.verticalCenter: parent.verticalCenter
-            visible: Gamepad.inUse
+            visible: Gamepad.hinting
             text: Gamepad.labels.previous
         }
 
@@ -176,7 +176,7 @@ OverlayDialog {
 
         PadButton {
             anchors.verticalCenter: parent.verticalCenter
-            visible: Gamepad.inUse
+            visible: Gamepad.hinting
             text: Gamepad.labels.next
         }
     }

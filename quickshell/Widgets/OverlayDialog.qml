@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import qs.Common
 import qs.DCommon.Widgets
+import qs.Services
 
 Popup {
     id: root
@@ -25,7 +26,7 @@ Popup {
 
     parent: Overlay.overlay
     width: parent?.width ?? 0
-    height: parent?.height ?? 0
+    height: (parent?.height ?? 0) - Gamepad.keyboardHeight
     padding: 0
     modal: true
     dim: false
@@ -39,6 +40,7 @@ Popup {
         onClicked: root.cancelAction()
     }
 
+    onHeightChanged: Qt.callLater(dialog.revealFocus)
     onAboutToShow: dialog.opened = true
     onAboutToHide: dialog.opened = false
     onRejected: close()

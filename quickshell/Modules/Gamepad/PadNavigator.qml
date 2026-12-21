@@ -18,7 +18,8 @@ Item {
     required property var dialogs
     required property OnDemand menu
     readonly property Item focusItem: Window.activeFocusItem
-    readonly property bool ready: sender.item !== null
+    readonly property Item sender: senderLoader.item
+    readonly property bool ready: sender !== null
     // Menus and dialogs take the focus a moment after the press that opens them, so settling waits for it.
     property bool settling: false
 
@@ -128,7 +129,7 @@ Item {
             if (at.name === "page" && (focusItem === null || focusItem === surface))
                 hostWindow.focusContent();
             else
-                sender.item.press(key);
+                sender.press(key);
             return;
         }
         if (at.name === "toolbar" && action === "down") {
@@ -141,7 +142,7 @@ Item {
         const pictures = find(focusItem, item => item instanceof GridView);
         if (pictures && pictures.count > 0) {
             const before = pictures.currentIndex;
-            sender.item.press(key);
+            sender.press(key);
             if (pictures.currentIndex !== before || sideways)
                 return;
         }
@@ -152,7 +153,7 @@ Item {
                 return;
             }
             if (find(focusItem, item => typeof item.stepBy === "function" || item instanceof DTabBar || typeof item.focusSegment === "function")) {
-                sender.item.press(key);
+                sender.press(key);
                 return;
             }
         }
@@ -162,7 +163,10 @@ Item {
     function accept() {
         const at = place();
         if (focusItem instanceof TextInput) {
-            move("down");
+            if (focusItem.readOnly)
+                move("down");
+            else
+                keyboard.get().show(focusItem);
             return;
         }
         const dropdown = dropdownAt(focusItem);
@@ -173,7 +177,7 @@ Item {
         // A second press while a game is still starting would stop it.
         if (focusItem instanceof PlayButton && Date.now() - Games.launchedAt < 4000)
             return;
-        sender.item.press(Qt.Key_Return);
+        sender.press(Qt.Key_Return);
         settling = true;
         Qt.callLater(settle);
     }
@@ -185,7 +189,7 @@ Item {
             return;
         const at = place();
         if (at.name === "menu")
-            sender.item.press(Qt.Key_Home);
+            sender.press(Qt.Key_Home);
         else if (at.name === "form" && !stops(at.scope).some(stop => within(focusItem, stop.item)))
             step(at.scope, "down");
     }
@@ -199,6 +203,12 @@ Item {
             hostWindow.wake();
             return;
         }
+        if (keyboard.item?.opened) {
+            keyboard.item.handle(action);
+            return;
+        }
+        if (repeated && action === "play")
+            return;
         switch (action) {
         case "up":
         case "down":
@@ -213,7 +223,7 @@ Item {
             return;
         }
         if (action === "back") {
-            sender.item.press(Qt.Key_Escape);
+            sender.press(Qt.Key_Escape);
             return;
         }
         if (action === "play" && ToastService.actionLabel !== "") {
@@ -229,7 +239,7 @@ Item {
         }
         if (name === "menu") {
             if (action === menuButton)
-                sender.item.press(Qt.Key_Escape);
+                sender.press(Qt.Key_Escape);
             return;
         }
         menuButton = action;
@@ -298,9 +308,22 @@ Item {
     }
 
     Loader {
-        id: sender
+        id: senderLoader
         active: Gamepad.connected && SettingsData.gamepad
         source: "KeySender.qml"
+    }
+
+    onReadyChanged: {
+        if (!ready)
+            keyboard.item?.close();
+    }
+
+    OnDemand {
+        id: keyboard
+
+        sourceComponent: PadKeyboard {
+            sender: root.sender
+        }
     }
 
     Component.onDestruction: Gamepad.wanted = false

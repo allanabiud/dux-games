@@ -318,6 +318,7 @@ FloatingWindow {
             id: settings
 
             anchors.fill: parent
+            anchors.bottomMargin: Gamepad.keyboardHeight
             active: window.settingsOpen
             focus: active
             sourceComponent: SettingsView {
@@ -335,7 +336,7 @@ FloatingWindow {
 
             x: window.onLibrary ? library.toolbar.middle - width / 2 : (surface.width - width) / 2
             y: window.onLibrary ? header.height + (Theme.fieldHeightLarge - height) / 2 : Math.max(header.height, Theme.spacingL)
-            visible: Gamepad.inUse && fits && !window.settingsOpen && !window.asleep
+            visible: Gamepad.hinting && fits && !window.settingsOpen && !window.asleep
             hints: window.onLibrary ? [[Gamepad.labels.accept, I18n.tr("Open")], [Gamepad.labels.play, I18n.tr("Play")], [Gamepad.labels.menu, I18n.tr("Options")], [Gamepad.labels.previous + " " + Gamepad.labels.next, I18n.tr("View")], [Gamepad.labels.more, I18n.tr("Menu")]] : [[Gamepad.labels.accept, I18n.tr("Select")], [Gamepad.labels.play, I18n.tr("Play")], [Gamepad.labels.back, I18n.tr("Back")]]
         }
 

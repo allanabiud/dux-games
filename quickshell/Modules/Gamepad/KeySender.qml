@@ -7,6 +7,11 @@ Item {
         events.keyClick(key, Qt.NoModifier, -1);
     }
 
+    // One character of ASCII.
+    function type(character) {
+        events.keyClickChar(character, Qt.NoModifier, -1);
+    }
+
     TestEvent {
         id: events
     }

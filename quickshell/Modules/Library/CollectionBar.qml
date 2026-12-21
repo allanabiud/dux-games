@@ -171,7 +171,7 @@ FocusScope {
     PadHints {
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        visible: Gamepad.inUse && root.width - list.contentWidth > width + more.width + Theme.spacingXL
+        visible: Gamepad.hinting && root.width - list.contentWidth > width + more.width + Theme.spacingXL
         hints: [[Gamepad.labels.previousGroup + " " + Gamepad.labels.nextGroup, I18n.tr("Collection")]]
     }
 

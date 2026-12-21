@@ -308,12 +308,12 @@ OverlayDialog {
         PadButton {
             id: previousHint
             anchors.verticalCenter: parent.verticalCenter
-            visible: Gamepad.inUse
+            visible: Gamepad.hinting
             text: Gamepad.labels.previous
         }
 
         DTabBar {
-            width: parent.width - (Gamepad.inUse ? previousHint.width + nextHint.width + parent.spacing * 2 : 0)
+            width: parent.width - (Gamepad.hinting ? previousHint.width + nextHint.width + parent.spacing * 2 : 0)
             model: root.tabs
             currentIndex: root.tabIndex
             onTabClicked: index => root.tab = root.tabs[index].key
@@ -322,7 +322,7 @@ OverlayDialog {
         PadButton {
             id: nextHint
             anchors.verticalCenter: parent.verticalCenter
-            visible: Gamepad.inUse
+            visible: Gamepad.hinting
             text: Gamepad.labels.next
         }
     }

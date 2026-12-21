@@ -17,6 +17,10 @@ Singleton {
     property string layout: "xbox"
     // Whether the pad was used last, rather than the mouse.
     property bool inUse: false
+    // What the on-screen keyboard covers at the bottom of the window.
+    property real keyboardHeight: 0
+    // The keyboard has buttons of its own, so what the page does with them is not shown then.
+    readonly property bool hinting: inUse && keyboardHeight === 0
     readonly property var labels: ({
             "xbox": {
                 "accept": "A",

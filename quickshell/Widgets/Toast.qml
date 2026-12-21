@@ -60,7 +60,7 @@ Item {
 
             PadButton {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: Gamepad.inUse && ToastService.actionLabel !== ""
+                visible: Gamepad.hinting && ToastService.actionLabel !== ""
                 text: Gamepad.labels.play
                 color: Theme.withAlpha(Theme.inverseOnSurface, 0.14)
                 textColor: Theme.inverseOnSurface
