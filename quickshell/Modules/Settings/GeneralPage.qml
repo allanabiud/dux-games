@@ -1,0 +1,133 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import qs.Common
+import qs.DCommon.Settings
+import qs.DCommon.Widgets
+import qs.Services
+
+SettingsPage {
+    id: root
+
+    property bool choosing: false
+
+    function chooseFolder() {
+        choosing = true;
+        Games.call("dialog.open", {
+            "title": I18n.tr("Games folder"),
+            "dir": SettingsData.gamesFolder,
+            "folder": true
+        }, result => {
+            if (result.path)
+                SettingsData.gamesFolder = result.path;
+        }, () => root.choosing = false);
+    }
+
+    SettingsCard {
+        title: I18n.tr("Library")
+
+        OptionDropdownRow {
+            text: I18n.tr("View")
+            keywords: "layout grid covers banners icons carousel"
+            settingKey: "viewMode"
+            choices: [["cover", I18n.tr("Covers")], ["banner", I18n.tr("Banners")], ["icon", I18n.tr("Icons")], ["carousel", I18n.tr("Carousel")]]
+        }
+
+        OptionDropdownRow {
+            text: I18n.tr("Sort by")
+            keywords: "order sorting"
+            settingKey: "sortBy"
+            choices: [["name", I18n.tr("Name")], ["recent", I18n.tr("Last played")], ["playtime", I18n.tr("Playtime")], ["added", I18n.tr("Recently added")]]
+        }
+
+        SliderRow {
+            text: I18n.tr("Artwork size")
+            description: I18n.tr("Applies to every view")
+            keywords: "cover tile zoom scale"
+            settingKey: "coverWidth"
+            minimum: 120
+            maximum: 280
+            unit: "px"
+        }
+
+        SettingsRow {
+            clickable: !root.choosing
+            showChevron: true
+            iconName: "folder_open"
+            title: I18n.tr("Games folder")
+            subtitle: SettingsData.gamesFolder ? Paths.shortenHome(SettingsData.gamesFolder) : I18n.tr("Not set")
+            keywords: "directory import path location"
+            onClicked: root.chooseFolder()
+        }
+    }
+
+    SettingsCard {
+        title: I18n.tr("Window")
+
+        ToggleRow {
+            text: I18n.tr("Open in fullscreen")
+            description: I18n.tr("F11 toggles fullscreen")
+            keywords: "full screen start launch maximize"
+            settingKey: "startFullscreen"
+        }
+    }
+
+    SettingsCard {
+        title: I18n.tr("Gamepad")
+
+        ToggleRow {
+            text: I18n.tr("Use a gamepad")
+            description: Gamepad.connected ? Gamepad.pads.map(pad => pad.name).join(", ") : I18n.tr("No gamepad connected")
+            keywords: "controller joystick xbox playstation nintendo"
+            settingKey: "gamepad"
+        }
+
+        ToggleRow {
+            visible: SettingsData.gamepad
+            text: I18n.tr("Left stick navigation")
+            description: I18n.tr("Turn off if your stick drifts")
+            keywords: "controller analog drift dead zone"
+            settingKey: "gamepadStick"
+        }
+
+        Repeater {
+            model: SettingsData.gamepad && Gamepad.connected ? [["accept", I18n.tr("Select")], ["back", I18n.tr("Back")], ["play", I18n.tr("Play")], ["menu", I18n.tr("Game options")], ["previous", I18n.tr("Previous tab")], ["next", I18n.tr("Next tab")], ["settings", I18n.tr("Settings")], ["more", I18n.tr("Menu")]] : []
+
+            SettingsRow {
+                id: button
+
+                required property var modelData
+
+                title: modelData[1]
+                keywords: "gamepad controller button"
+
+                DKeycap {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Gamepad.labels[button.modelData[0]]
+                }
+            }
+        }
+    }
+
+    SettingsCard {
+        title: I18n.tr("Keyboard shortcuts")
+
+        Repeater {
+            model: [[I18n.tr("Search games"), "Ctrl+F"], [I18n.tr("Switch view"), "Ctrl+1 – 4"], [I18n.tr("Open the selected game"), "Enter"], [I18n.tr("Go back"), "Esc"], [I18n.tr("Fullscreen"), "F11"], [I18n.tr("Close the window"), "Ctrl+Q"]]
+
+            SettingsRow {
+                id: shortcut
+
+                required property var modelData
+
+                title: modelData[0]
+                keywords: "keyboard shortcut key " + modelData[1]
+
+                DKeycap {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: shortcut.modelData[1]
+                }
+            }
+        }
+    }
+}
