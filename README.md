@@ -42,8 +42,11 @@ Arguments, working folder and environment variables for each game.
 
 ## Planned
 
-- Windows games through Proton and Wine
-- On-screen keyboard for gamepads
+- [ ] Windows games through Proton and Wine
+- [ ] Gamescope, MangoHud and GameMode options for each game
+- [ ] On-screen keyboard for gamepads
+- [ ] Import from Steam, Heroic and Lutris
+- [ ] Favorites and collections
 
 ## Installation
 
