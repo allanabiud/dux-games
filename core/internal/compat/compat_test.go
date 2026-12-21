@@ -112,3 +112,29 @@ func TestPrepareSaysWhatIsMissing(t *testing.T) {
 	assert.ErrorContains(t, err, "GE-Proton8-1 is gone")
 	assert.NoDirExists(t, prefix)
 }
+
+func TestWineBuildsOfOtherApps(t *testing.T) {
+	f, _ := setup(t, false, []string{"wine", "winetricks"}, []string{"GE-Proton11-19"})
+	builds := t.TempDir()
+	f.wineDirs = []string{builds}
+	for name, mode := range map[string]os.FileMode{"wine-ge-8-26-x86_64": 0o755, "lutris-7.2": 0o755, "broken": 0o644} {
+		require.NoError(t, os.MkdirAll(filepath.Join(builds, name, "bin"), 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(builds, name, "bin/wine"), nil, mode))
+	}
+	assert.Equal(t, []string{"GE-Proton11-19", "wine-ge-8-26-x86_64", "lutris-7.2", "Wine"}, names(f.List()))
+
+	build := filepath.Join(builds, "wine-ge-8-26-x86_64")
+	g := library.Game{Prefix: filepath.Join(t.TempDir(), "p"), Runner: build}
+	launch, err := f.Prepare(g)
+	require.NoError(t, err)
+	assert.Equal(t, []string{filepath.Join(build, "bin/wine")}, launch.Command)
+	assert.Equal(t, filepath.Join(build, "bin/wine"), launch.Env["WINE"])
+	assert.Equal(t, filepath.Join(build, "bin/wineserver"), launch.Env["WINESERVER"])
+	assert.NotContains(t, launch.Env, "PROTONPATH")
+	script, err := f.script(g)
+	require.NoError(t, err)
+	assert.Equal(t, "winetricks", filepath.Base(script))
+	fixes, proton := f.Fixes(g)
+	assert.False(t, proton)
+	assert.Empty(t, fixes)
+}

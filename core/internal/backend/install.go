@@ -240,7 +240,7 @@ func (b *Backend) startSetup(current *installation) error {
 			return err
 		}
 		game.Env = through.Env
-		if through.New && through.Runner == compat.Wine {
+		if through.New && compat.IsWine(through.Runner) {
 			program = []string{"wineboot", "-i"}
 			current.Stage = stagePrefix
 		}

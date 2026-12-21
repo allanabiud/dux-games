@@ -50,10 +50,10 @@ func (f *Finder) runnerOf(g library.Game) string {
 // script is the system's winetricks for Wine. Proton only works with its own.
 func (f *Finder) script(g library.Game) (string, error) {
 	runner := f.runnerOf(g)
-	switch runner {
-	case "":
+	switch {
+	case runner == "":
 		return "", ErrNoRunner
-	case Wine:
+	case IsWine(runner):
 		path, err := exec.LookPath(winetricks)
 		if err != nil {
 			return "", ErrNoWinetricks
@@ -147,7 +147,7 @@ func (f *Finder) AddComponents(g library.Game, launch *Launch, names []string) (
 		return nil, ErrNothingToAdd
 	}
 	launch.Env["WINETRICKS_LATEST_VERSION_CHECK"] = "disabled"
-	if launch.Runner == Wine {
+	if IsWine(launch.Runner) {
 		// The other downloaders write their progress in ways of their own.
 		if _, err := exec.LookPath("curl"); err == nil {
 			launch.Env["WINETRICKS_DOWNLOADER"] = "curl"

@@ -50,6 +50,8 @@ type Finder struct {
 	ownDirs    []string
 	protonDirs []string
 	hasVulkan  func() bool
+	// wineDirs is where other apps keep builds of Wine.
+	wineDirs []string
 	// ownUmu is the copy the app downloads for systems without umu.
 	ownUmu string
 
@@ -60,6 +62,8 @@ type Finder struct {
 func NewFinder(dataDir string) *Finder {
 	home, _ := os.UserHomeDir()
 	share := cmp.Or(os.Getenv("XDG_DATA_HOME"), filepath.Join(home, ".local/share"))
+	config := cmp.Or(os.Getenv("XDG_CONFIG_HOME"), filepath.Join(home, ".config"))
+	flatpak := filepath.Join(home, ".var/app")
 	return &Finder{
 		ownDirs: []string{filepath.Join(dataDir, "runners")},
 		protonDirs: []string{
@@ -69,28 +73,26 @@ func NewFinder(dataDir string) *Finder {
 			filepath.Join(home, ".steam/root/steamapps/common"),
 			filepath.Join(share, "umu/compatibilitytools"),
 			"/usr/share/steam/compatibilitytools.d",
+			filepath.Join(flatpak, "com.valvesoftware.Steam/.local/share/Steam/compatibilitytools.d"),
+			filepath.Join(share, "lutris/runners/proton"),
+			filepath.Join(config, "heroic/tools/proton"),
+			filepath.Join(flatpak, "com.heroicgameslauncher.hgl/config/heroic/tools/proton"),
+		},
+		wineDirs: []string{
+			filepath.Join(share, "lutris/runners/wine"),
+			filepath.Join(flatpak, "net.lutris.Lutris/data/lutris/runners/wine"),
+			filepath.Join(config, "heroic/tools/wine"),
+			filepath.Join(flatpak, "com.heroicgameslauncher.hgl/config/heroic/tools/wine"),
 		},
 		hasVulkan: vulkanCheck(),
 	}
 }
 
-// List has the newest Proton builds first and Wine last.
+// List has the newest Proton builds first, then the builds of Wine, and the system's Wine last.
 func (f *Finder) List() []Runner {
-	runners := []Runner{}
 	seen := map[string]bool{}
-	for _, dir := range slices.Concat(f.own(), f.protonDirs) {
-		entries, _ := os.ReadDir(dir)
-		for _, entry := range entries {
-			path := filepath.Join(dir, entry.Name())
-			real, err := filepath.EvalSymlinks(path)
-			if err != nil || strings.HasPrefix(entry.Name(), ".") || seen[real] || !isProton(path) {
-				continue
-			}
-			seen[real] = true
-			runners = append(runners, Runner{ID: path, Name: entry.Name()})
-		}
-	}
-	slices.SortStableFunc(runners, func(a, b Runner) int { return compareNatural(b.Name, a.Name) })
+	runners := builds(slices.Concat(f.own(), f.protonDirs), isProton, seen)
+	runners = append(runners, builds(f.wineDirs, isWineBuild, seen)...)
 	if _, err := exec.LookPath(Wine); err == nil {
 		runners = append(runners, Runner{ID: Wine, Name: "Wine"})
 	}
@@ -113,6 +115,25 @@ func (f *Finder) chosenRunner() string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.chosen
+}
+
+// builds has one runner for each folder in dirs that is one, the newest first.
+func builds(dirs []string, is func(string) bool, seen map[string]bool) []Runner {
+	runners := []Runner{}
+	for _, dir := range dirs {
+		entries, _ := os.ReadDir(dir)
+		for _, entry := range entries {
+			path := filepath.Join(dir, entry.Name())
+			real, err := filepath.EvalSymlinks(path)
+			if err != nil || strings.HasPrefix(entry.Name(), ".") || seen[real] || !is(path) {
+				continue
+			}
+			seen[real] = true
+			runners = append(runners, Runner{ID: path, Name: entry.Name()})
+		}
+	}
+	slices.SortStableFunc(runners, func(a, b Runner) int { return compareNatural(b.Name, a.Name) })
+	return runners
 }
 
 // Default is what a game without a runner of its own gets.
@@ -163,13 +184,18 @@ func (f *Finder) Prepare(g library.Game) (Launch, error) {
 	}
 	launch := Launch{Runner: id, New: !IsPrefix(g.Prefix), Env: map[string]string{"WINEPREFIX": g.Prefix}}
 	switch {
-	case id == Wine:
-		wine, err := exec.LookPath(Wine)
+	case IsWine(id):
+		wine, err := wineOf(id)
 		if err != nil {
-			return Launch{}, ErrNoRunner
+			return Launch{}, err
 		}
 		launch.Command = []string{wine}
 		launch.Env["WINEDEBUG"] = cmp.Or(os.Getenv("WINEDEBUG"), "fixme-all")
+		// winetricks and the like find the same Wine through these.
+		launch.Env["WINE"] = wine
+		if id != Wine {
+			launch.Env["WINESERVER"] = filepath.Join(id, "bin/wineserver")
+		}
 	case !isProton(id):
 		return Launch{}, fmt.Errorf("%s is gone, choose another runner for the game", filepath.Base(id))
 	default:
@@ -215,6 +241,25 @@ func makePrefix(dir string) error {
 func IsPrefix(dir string) bool {
 	_, err := os.Stat(filepath.Join(dir, "system.reg"))
 	return err == nil
+}
+
+// IsWine is true for the system's Wine and builds of it, which start games without umu.
+func IsWine(id string) bool { return id == Wine || isWineBuild(id) }
+
+func wineOf(id string) (string, error) {
+	if id != Wine {
+		return filepath.Join(id, "bin", Wine), nil
+	}
+	wine, err := exec.LookPath(Wine)
+	if err != nil {
+		return "", ErrNoRunner
+	}
+	return wine, nil
+}
+
+func isWineBuild(dir string) bool {
+	info, err := os.Stat(filepath.Join(dir, "bin", Wine))
+	return filepath.IsAbs(dir) && err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0 && !isProton(dir)
 }
 
 func isProton(dir string) bool {
