@@ -69,22 +69,27 @@ func (r *Runner) Launch(g library.Game, command ...string) error {
 		return ErrNotExecutable
 	}
 
+	return r.Run(g.ID, g, slices.Concat(command, []string{g.Exec}, args))
+}
+
+// Run follows a command under a name of its own, with the folder, variables and logs of the game.
+func (r *Runner) Run(key string, g library.Game, argv []string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.sessions[g.ID] != nil {
+	if r.sessions[key] != nil {
 		return ErrRunning
 	}
 	if err := os.MkdirAll(r.endDir, 0o700); err != nil {
 		return err
 	}
-	_ = os.Remove(r.endFile(g.ID))
-	pid, err := r.start(g, slices.Concat(command, []string{g.Exec}, args))
+	_ = os.Remove(r.endFile(key))
+	pid, err := r.start(key, g, argv)
 	if err != nil {
 		return fmt.Errorf("cannot start %s: %w", g.Name, err)
 	}
 	now := time.Now()
 	s := &session{pid: pid, ticks: startTicks(pid), started: now, credit: now}
-	r.sessions[g.ID] = s
+	r.sessions[key] = s
 	r.save()
 	return nil
 }
@@ -92,7 +97,7 @@ func (r *Runner) Launch(g library.Game, command ...string) error {
 func (r *Runner) endFile(id string) string { return filepath.Join(r.endDir, id) }
 
 // start returns the process that follows the game, once the game itself is running.
-func (r *Runner) start(g library.Game, argv []string) (int, error) {
+func (r *Runner) start(key string, g library.Game, argv []string) (int, error) {
 	status, childStatus, err := os.Pipe()
 	if err != nil {
 		return 0, err
@@ -100,7 +105,7 @@ func (r *Runner) start(g library.Game, argv []string) (int, error) {
 	defer status.Close()
 
 	// This path keeps working when an update replaces the binary.
-	cmd := exec.Command("/proc/self/exe", append([]string{followCommand, r.endFile(g.ID)}, argv...)...)
+	cmd := exec.Command("/proc/self/exe", append([]string{followCommand, r.endFile(key)}, argv...)...)
 	cmd.Args[0] = "dgames"
 	cmd.Dir = g.Dir
 	cmd.Env = environment(g.Env)
@@ -125,7 +130,7 @@ func (r *Runner) start(g library.Game, argv []string) (int, error) {
 	}
 	go func() {
 		_ = cmd.Wait()
-		r.ended(g.ID)
+		r.ended(key)
 	}()
 	return cmd.Process.Pid, nil
 }
