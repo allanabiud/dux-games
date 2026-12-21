@@ -25,6 +25,10 @@ type Found struct {
 	Exec         string   `json:"exec"`
 	Icon         string   `json:"icon"`
 	Alternatives []string `json:"alternatives"`
+	Platform     string   `json:"platform,omitempty"`
+	// Args and WorkDir belong to Exec, not to the alternatives.
+	Args    string `json:"args,omitempty"`
+	WorkDir string `json:"workDir,omitempty"`
 }
 
 type candidate struct {

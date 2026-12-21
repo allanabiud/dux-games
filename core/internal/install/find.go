@@ -2,7 +2,6 @@ package install
 
 import (
 	"cmp"
-	"encoding/json"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -59,8 +58,11 @@ func Find(name, prefix, dir string, before []string) []Choice {
 		}
 	}
 
-	choices := fromGOG(programs)
-	choices = append(choices, fromShortcuts(prefix)...)
+	return rank(name, programs, append(fromGOG(programs), fromShortcuts(prefix)...))
+}
+
+// rank puts the programs behind the choices that are known to start the game, and leaves out what surely does not.
+func rank(name string, programs []string, choices []Choice) []Choice {
 	slices.SortStableFunc(programs, func(a, b string) int { return cmp.Compare(rate(name, b), rate(name, a)) })
 	for _, path := range programs {
 		choices = append(choices, Choice{Name: strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)), Exec: path, Dir: filepath.Dir(path)})
@@ -125,26 +127,8 @@ func fromGOG(programs []string) []Choice {
 }
 
 func readGOG(dir, path string) []Choice {
-	stat, err := os.Stat(path)
-	if err != nil || stat.Size() > maxInfo {
-		return nil
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	var info struct {
-		PlayTasks []struct {
-			Primary   bool   `json:"isPrimary"`
-			Hidden    bool   `json:"isHidden"`
-			Type      string `json:"type"`
-			Name      string `json:"name"`
-			Path      string `json:"path"`
-			Arguments string `json:"arguments"`
-			Folder    string `json:"workingDir"`
-		} `json:"playTasks"`
-	}
-	if json.Unmarshal(data, &info) != nil {
+	info, ok := parseGOG(path)
+	if !ok {
 		return nil
 	}
 	var first, rest []Choice
