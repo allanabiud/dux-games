@@ -47,6 +47,7 @@ type Manager struct {
 	Client      *http.Client
 	api         string
 	umuSource   Build
+	dxvkSource  Build
 	// setup lets umu fetch what a build needs to run, which would otherwise happen unseen at the first start. The
 	// build is installed without it too.
 	setup func(ctx context.Context, umu, proton string) error
@@ -59,6 +60,8 @@ type Manager struct {
 	fetched time.Time
 	jobs    []*job
 	sizes   map[string]int64
+	// dxvkDone is how much of DXVK is downloaded, or -1.
+	dxvkDone float64
 }
 
 // NewManager calls changed when the runners did, and jobsChanged for every step of a download, with the name of the
@@ -78,10 +81,13 @@ func NewManager(dataDir, cacheDir, configDir string, changed func(), jobsChanged
 		Client:      &http.Client{},
 		api:         githubAPI,
 		umuSource:   Build{Name: "umu", Size: umuSize, url: umuAddress, sha256: umuSum},
+		dxvkSource:  Build{Name: "dxvk", Size: dxvkSize, url: dxvkAddress, sha256: dxvkSum},
 		setup:       runSetup,
 		sizes:       map[string]int64{},
+		dxvkDone:    -1,
 	}
 	m.ownUmu = filepath.Join(m.umuDir, "umu", umuCommand)
+	m.ownDXVK = filepath.Join(dataDir, "dxvk-"+dxvkVersion, "dxvk-"+dxvkVersion)
 	if chosen, err := os.ReadFile(m.defaultFile); err == nil {
 		m.setChosen(strings.TrimSpace(string(chosen)))
 	}
@@ -93,6 +99,11 @@ func NewManager(dataDir, cacheDir, configDir string, changed func(), jobsChanged
 	}
 	m.loadJobs()
 	return m
+}
+
+func hasPython() bool {
+	_, err := exec.LookPath("python3")
+	return err == nil
 }
 
 func (m *Manager) folder() string {
@@ -132,14 +143,18 @@ func (m *Manager) State() map[string]any {
 		}
 		out = append(out, entry)
 	}
+	dxvk := m.dxvkState(runners)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return map[string]any{
+		"dxvk":      dxvk,
+		"umu":       map[string]any{"from": m.UmuFrom(), "python": hasPython()},
 		"runners":   out,
 		"default":   m.Default(runners),
 		"automatic": m.automatic(runners),
 		"chosen":    m.chosenRunner(),
 		"vulkan":    m.hasVulkan(),
+		"graphics":  CheckGraphics(),
 	}
 }
 

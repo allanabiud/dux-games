@@ -129,6 +129,8 @@ func setupManager(t *testing.T, proton []byte) (*Manager, *fakeGitHub) {
 	t.Cleanup(func() { retryPause = old })
 	m := NewManager(filepath.Join(dir, "data"), filepath.Join(dir, "cache"), filepath.Join(dir, "config"), func() {}, func(string) {})
 	m.api = server.URL
+	// Nothing goes to the real GitHub.
+	m.dxvkSource.url = server.URL + "/file?dxvk"
 	m.hasVulkan = func() bool { return true }
 	m.setup = func(context.Context, string, string) error { return nil }
 	return m, github

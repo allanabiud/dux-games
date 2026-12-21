@@ -318,8 +318,21 @@ func (m *Manager) hold(ctx context.Context) (release func(), err error) {
 	}
 }
 
-// Prepare also gets umu for a Proton build that did not come from here.
+// Prepare also gets umu for a Proton build that did not come from here, and DXVK for Wine.
 func (m *Manager) Prepare(ctx context.Context, g library.Game) (Launch, error) {
+	launch, err := m.prepare(ctx, g)
+	if err != nil || !m.UsesDXVK(g) {
+		return launch, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, umuLimit)
+	defer cancel()
+	if err := m.needDXVK(ctx); err != nil {
+		return Launch{}, fmt.Errorf("cannot get DXVK, turn it off for the game or try again: %w", err)
+	}
+	return launch, m.addDXVK(g, &launch)
+}
+
+func (m *Manager) prepare(ctx context.Context, g library.Game) (Launch, error) {
 	launch, err := m.Finder.Prepare(g)
 	if !errors.Is(err, ErrNoUmu) {
 		return launch, err

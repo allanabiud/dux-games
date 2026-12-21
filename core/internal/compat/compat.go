@@ -54,6 +54,8 @@ type Finder struct {
 	wineDirs []string
 	// ownUmu is the copy the app downloads for systems without umu.
 	ownUmu string
+	// ownDXVK is the folder of the DXVK release the app downloads, with one folder for 32 and one for 64 bits.
+	ownDXVK string
 
 	mu     sync.Mutex
 	chosen string
@@ -147,6 +149,9 @@ func (f *Finder) Default(runners []Runner) string {
 
 func (f *Finder) HasVulkan() bool { return f.hasVulkan() }
 
+// SetVulkan replaces the check, for tests that should not depend on the computer they run on.
+func (f *Finder) SetVulkan(has bool) { f.hasVulkan = func() bool { return has } }
+
 func (f *Finder) umu() (string, error) {
 	if path, err := exec.LookPath(umuCommand); err == nil {
 		return path, nil
@@ -158,6 +163,17 @@ func (f *Finder) umu() (string, error) {
 		return "", ErrNoPython
 	}
 	return f.ownUmu, nil
+}
+
+// UmuFrom tells where umu comes from: the system, the app's own download, or nowhere yet.
+func (f *Finder) UmuFrom() string {
+	if _, err := exec.LookPath(umuCommand); err == nil {
+		return "system"
+	}
+	if info, err := os.Stat(f.ownUmu); err == nil && info.Mode().IsRegular() {
+		return "app"
+	}
+	return ""
 }
 
 // automatic is GE-Proton where Vulkan works, otherwise Wine, which draws through OpenGL.

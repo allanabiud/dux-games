@@ -50,6 +50,8 @@ type Game struct {
 	Collections []string          `json:"collections,omitempty"`
 	// NoFixes keeps Proton from using what umu knows about the game.
 	NoFixes bool `json:"noFixes,omitempty"`
+	// NoDXVK keeps Wine drawing Direct3D itself.
+	NoDXVK bool `json:"noDxvk,omitempty"`
 	// Wrapper is a command that gets the game's own as its arguments, and Gamescope the options for that tool.
 	Wrapper   string   `json:"wrapper,omitempty"`
 	Tools     []string `json:"tools,omitempty"`
@@ -151,7 +153,7 @@ func (l *Library) Save(g Game) (Game, error) {
 	var saved Game
 	err := l.Update(g.ID, func(old *Game) {
 		old.Name, old.Exec, old.Args, old.Dir = g.Name, g.Exec, g.Args, g.Dir
-		old.Env, old.Hidden, old.NoFixes = maps.Clone(g.Env), g.Hidden, g.NoFixes
+		old.Env, old.Hidden, old.NoFixes, old.NoDXVK = maps.Clone(g.Env), g.Hidden, g.NoFixes, g.NoDXVK
 		old.Wrapper, old.Tools, old.Gamescope = g.Wrapper, slices.Clone(g.Tools), g.Gamescope
 		old.Launcher = g.Launcher
 		old.Platform, old.Runner, old.Prefix, old.Dlls = g.Platform, g.Runner, g.Prefix, maps.Clone(g.Dlls)
