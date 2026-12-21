@@ -154,9 +154,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and [CHANGELOG.md](CHANGELOG.md
 
 ## Credits
 
-- [dux-app-starter](https://github.com/duxlabs-dev/dux-app-starter) and [dux-files](https://github.com/duxlabs-dev/dux-files) by Avenge Media LLC (MIT), which this is built from
-- [Dux Music](https://github.com/Conava/dux-music) by Marlon Kranz (MIT), which the tray icon is based on
-- Game Hub in [dankapps](https://github.com/JDKamalakar/dankapps), for the idea
+- [dux-app-starter](https://github.com/duxlabs-dev/dux-app-starter) and [dux-files](https://github.com/duxlabs-dev/dux-files) by [duxlabs-dev](https://github.com/duxlabs-dev) (MIT), which this is built from
+- [Dux Music](https://github.com/Conava/dux-music) by [Conava](https://github.com/Conava) (MIT), which the tray icon is based on
+- Game Hub in [dankapps](https://github.com/JDKamalakar/dankapps) by [JDKamalakar](https://github.com/JDKamalakar), for the idea
 
 ## License
 
