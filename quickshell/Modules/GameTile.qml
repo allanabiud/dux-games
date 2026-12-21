@@ -1,0 +1,142 @@
+import QtQuick
+import Quickshell.Widgets
+import qs.Common
+import qs.DCommon.Widgets
+import qs.Services
+
+Item {
+    id: root
+
+    required property var game
+    property bool current: false
+    property string kind: "grid"
+    property real ratio: 1.5
+    readonly property bool small: kind === "icon"
+    readonly property bool running: Games.isRunning(game.id)
+
+    property alias coverItem: cover
+
+    signal opened
+    signal menuRequested(point at)
+
+    Accessible.role: Accessible.Button
+    Accessible.name: game.name
+    Accessible.onPressAction: opened()
+
+    HoverHandler {
+        id: hover
+        cursorShape: Qt.PointingHandCursor
+    }
+
+    TapHandler {
+        onTapped: root.opened()
+    }
+
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        onTapped: point => root.menuRequested(root.mapToItem(null, point.position))
+    }
+
+    Rectangle {
+        anchors.fill: cover
+        anchors.margins: -4
+        radius: cover.radius + 4
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.primary
+        visible: root.current
+    }
+
+    ClippingRectangle {
+        id: cover
+
+        anchors.top: parent.top
+        anchors.topMargin: Theme.spacingS
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: parent.width - Theme.spacingL
+        height: Math.round(width * root.ratio)
+        radius: Theme.cornerRadiusL
+        color: Theme.cardSurface
+
+        GameArt {
+            id: art
+            anchors.fill: parent
+            game: root.game
+            kind: root.kind
+            iconSize: Math.round(Math.min(parent.width, parent.height) * (root.small ? 0.7 : 0.45))
+        }
+
+        // Stands in for a shadow under the logo, which would cost an effect for every tile.
+        Rectangle {
+            anchors.fill: parent
+            visible: root.kind === "hero" && art.hasArt
+            gradient: Gradient {
+                GradientStop {
+                    position: 0.35
+                    color: Theme.withAlpha(Theme.scrimColor, 0)
+                }
+                GradientStop {
+                    position: 1
+                    color: Theme.withAlpha(Theme.scrimColor, 0.6)
+                }
+            }
+        }
+
+        // Logos come thousands of pixels wide; the cached copy keeps a full grid quick.
+        CachingImage {
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            anchors.margins: Theme.spacingL
+            width: parent.width * 0.5
+            height: parent.height * 0.45
+            imagePath: root.kind === "hero" ? root.game.art?.logo ?? "" : ""
+            maxCacheSize: 512
+            cacheVariant: "logo"
+            animate: false
+            fillMode: Image.PreserveAspectFit
+            visible: status === Image.Ready && art.hasArt
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            color: Theme.withAlpha(Theme.scrimColor, 0.35)
+            opacity: hover.hovered || root.current ? 1 : 0
+
+            Behavior on opacity {
+                enabled: Theme.animationsEnabled
+                NumberAnimation {
+                    duration: Theme.expressiveDurations.expressiveFastEffects
+                }
+            }
+        }
+
+        DActionButton {
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: root.small ? Theme.spacingXS : Theme.spacingS
+            visible: hover.hovered || root.current || root.running
+            buttonSize: root.small ? Theme.buttonHeightXS : Theme.iconButtonSize
+            focusPolicy: Qt.NoFocus
+            iconFilled: true
+            iconName: root.running ? "stop" : "play_arrow"
+            iconColor: root.running ? Theme.onTertiaryContainer : Theme.onPrimary
+            backgroundColor: root.running ? Theme.tertiaryContainer : Theme.primary
+            Accessible.name: root.running ? I18n.tr("Stop") : I18n.tr("Play")
+            enabled: !Games.isStopping(root.game.id)
+            onClicked: Games.toggle(root.game)
+        }
+    }
+
+    StyledText {
+        anchors.top: cover.bottom
+        anchors.topMargin: Theme.spacingS
+        anchors.left: cover.left
+        anchors.right: cover.right
+        text: root.running ? I18n.tr("%1 · playing").arg(root.game.name) : root.game.name
+        color: root.running ? Theme.tertiary : Theme.surfaceText
+        font.weight: Theme.fontWeightMedium
+        horizontalAlignment: root.small ? Text.AlignHCenter : Text.AlignLeft
+        elide: Text.ElideRight
+        wrapMode: Text.NoWrap
+    }
+}
