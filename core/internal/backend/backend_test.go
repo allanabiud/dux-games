@@ -253,6 +253,25 @@ func TestWindowsGameRunsThroughWineInItsPrefix(t *testing.T) {
 	assert.FileExists(t, exe)
 }
 
+func TestLinuxGameRunsInTheSteamRuntime(t *testing.T) {
+	b := startBackend(t)
+	bin, out := t.TempDir(), filepath.Join(t.TempDir(), "out")
+	script := "#!/bin/sh\necho \"$UMU_NO_PROTON|$PROTONPATH|$*\" > '" + out + "'\nexec /bin/sleep 60\n"
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "umu-run"), []byte(script), 0o755))
+	t.Setenv("PATH", bin+":/usr/bin:/bin")
+	_, exe := makeGame(t, 0o755)
+
+	id := call(t, b, "games.save", map[string]any{"game": map[string]any{"name": "Game", "exec": exe, "args": "-w", "steamRuntime": true}})["id"]
+	assert.True(t, b.library.List()[0].SteamRuntime)
+	call(t, b, "games.launch", map[string]any{"id": id})
+	require.Eventually(t, func() bool {
+		data, _ := os.ReadFile(out)
+		return string(data) == "1|umu-sniper|"+exe+" -w\n"
+	}, 5*time.Second, 20*time.Millisecond)
+	call(t, b, "games.stop", map[string]any{"id": id})
+	require.Eventually(t, func() bool { return len(b.runner.Running()) == 0 }, 5*time.Second, 20*time.Millisecond)
+}
+
 func TestSharedPrefixIsNotDeleted(t *testing.T) {
 	b := startBackend(t)
 	exe, prefix := filepath.Join(t.TempDir(), "Game.exe"), t.TempDir()

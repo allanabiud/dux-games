@@ -14,6 +14,7 @@ import (
 	"github.com/allanabiud/dux-games/core/internal/gamepad"
 	"github.com/allanabiud/dux-games/core/internal/launchers"
 	"github.com/allanabiud/dux-games/core/internal/library"
+	"github.com/allanabiud/dux-games/core/internal/osrelease"
 	"github.com/allanabiud/dux-games/core/internal/runner"
 	"github.com/allanabiud/dux-games/core/internal/tray"
 	"github.com/duxlabs-dev/dux-go/colorscheme"
@@ -298,7 +299,7 @@ func (b *Backend) publishPads() {
 	}
 	b.publishing.Lock()
 	defer b.publishing.Unlock()
-	b.bus.Publish(topicPads, map[string]any{"pads": b.pads.Pads()})
+	b.bus.Publish(topicPads, map[string]any{"pads": b.pads.Pads(), "rules": gamepad.RulesPackage(osrelease.Path)})
 }
 
 // A game outlives a crash or logout of the app, so the time played is saved as it goes.

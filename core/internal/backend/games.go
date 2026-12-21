@@ -237,7 +237,6 @@ func (b *Backend) launch(id string, extra map[string]string) (settingUp bool, er
 		return false, err
 	}
 	addEnv(&game, extra)
-	var command []string
 	if _, is := b.runner.Running()[toolKey(id)]; is {
 		return false, errToolRunning
 	}
@@ -248,20 +247,27 @@ func (b *Backend) launch(id string, extra map[string]string) (settingUp bool, er
 		}
 		return false, b.started(id, b.runner.RunThrough(game, start.Command, start.Process))
 	}
-	if game.Platform == library.Windows {
+	var through compat.Launch
+	switch {
+	case game.Platform == library.Windows:
 		b.compat.UseFixes(&game)
-		through, err := b.compat.Prepare(b.ctx, game)
-		if err != nil {
-			return false, err
-		}
-		command, game.Env, settingUp = through.Command, through.Env, through.New
+		through, err = b.compat.Prepare(b.ctx, game)
+	case game.SteamRuntime:
+		through, err = b.compat.InRuntime(b.ctx, game)
+	default:
+		through.Env = game.Env
 	}
+	if err != nil {
+		return false, err
+	}
+	command := through.Command
+	game.Env, settingUp = through.Env, through.New
 	wrap, err := runner.Wrap(game)
 	if err != nil {
 		return false, err
 	}
 	// Behind another command, the runner cannot tell that the game itself is not allowed to start.
-	if len(command) == 0 && len(wrap) > 0 && !isExecutable(game.Exec) {
+	if (len(command) > 0 && game.SteamRuntime || len(command) == 0 && len(wrap) > 0) && !isExecutable(game.Exec) {
 		return false, runner.ErrNotExecutable
 	}
 	return settingUp, b.started(id, b.runner.Launch(game, append(wrap, command...)...))
