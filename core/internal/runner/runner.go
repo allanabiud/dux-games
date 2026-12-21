@@ -74,30 +74,55 @@ func (r *Runner) Launch(g library.Game, command ...string) error {
 
 // Run follows a command under a name of its own, with the folder, variables and logs of the game.
 func (r *Runner) Run(key string, g library.Game, argv []string) error {
+	_, err := r.RunWithOutput(key, g, argv, "")
+	return err
+}
+
+// RunWithOutput also tells where the output goes, which is spare when no logs are kept.
+func (r *Runner) RunWithOutput(key string, g library.Game, argv []string, spare string) (string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.sessions[key] != nil {
-		return ErrRunning
+		return "", ErrRunning
 	}
 	if err := os.MkdirAll(r.endDir, 0o700); err != nil {
-		return err
+		return "", err
 	}
 	_ = os.Remove(r.endFile(key))
-	pid, err := r.start(key, g, argv)
+	out, err := r.output(g, argv, spare)
 	if err != nil {
-		return fmt.Errorf("cannot start %s: %w", g.Name, err)
+		return "", err
+	}
+	output := ""
+	if out != nil {
+		defer out.Close()
+		output = out.Name()
+	}
+	pid, err := r.start(key, g, argv, out)
+	if err != nil {
+		return "", fmt.Errorf("cannot start %s: %w", g.Name, err)
 	}
 	now := time.Now()
 	s := &session{pid: pid, ticks: startTicks(pid), started: now, credit: now}
 	r.sessions[key] = s
 	r.save()
-	return nil
+	return output, nil
+}
+
+func (r *Runner) output(g library.Game, argv []string, spare string) (*os.File, error) {
+	switch {
+	case r.SaveLogs():
+		return r.newLog(g, argv)
+	case spare != "":
+		return os.OpenFile(spare, os.O_CREATE|os.O_TRUNC|os.O_WRONLY|os.O_APPEND, 0o600)
+	}
+	return nil, nil
 }
 
 func (r *Runner) endFile(id string) string { return filepath.Join(r.endDir, id) }
 
 // start returns the process that follows the game, once the game itself is running.
-func (r *Runner) start(key string, g library.Game, argv []string) (int, error) {
+func (r *Runner) start(key string, g library.Game, argv []string, out *os.File) (int, error) {
 	status, childStatus, err := os.Pipe()
 	if err != nil {
 		return 0, err
@@ -109,12 +134,7 @@ func (r *Runner) start(key string, g library.Game, argv []string) (int, error) {
 	cmd.Args[0] = "dgames"
 	cmd.Dir = g.Dir
 	cmd.Env = environment(g.Env)
-	if r.SaveLogs() {
-		out, err := r.newLog(g, argv)
-		if err != nil {
-			return 0, err
-		}
-		defer out.Close()
+	if out != nil {
 		cmd.Stdout, cmd.Stderr = out, out
 	}
 	cmd.ExtraFiles = []*os.File{childStatus}
