@@ -28,14 +28,14 @@ FocusScope {
             "label": I18n.tr("Last played"),
             "value": Games.lastPlayed(game)
         },
-        ...(game.launcher ? [] : [
+        ...(game.launcher && !windows ? [] : [
             {
                 "label": I18n.tr("Platform"),
                 "value": windows ? I18n.tr("Windows") : I18n.tr("Linux"),
                 "logo": true
             }
         ]),
-        ...(windows ? [
+        ...(windows && !game.launcher ? [
             {
                 "label": I18n.tr("Runs with"),
                 "value": Runners.nameFor(game)

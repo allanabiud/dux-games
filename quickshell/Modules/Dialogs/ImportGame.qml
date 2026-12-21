@@ -72,7 +72,7 @@ Rectangle {
         anchors.left: picture.right
         anchors.leftMargin: Theme.spacingM
         anchors.right: choice.visible ? choice.left : check.left
-        anchors.rightMargin: Theme.spacingM
+        anchors.rightMargin: choice.visible ? Theme.spacingM : 0
         anchors.verticalCenter: parent.verticalCenter
         opacity: root.picked ? 1 : 0.6
 
@@ -92,7 +92,7 @@ Rectangle {
                 id: logo
 
                 anchors.verticalCenter: parent.verticalCenter
-                visible: root.launcher === ""
+                visible: root.launcher === "" || Games.isWindows(root.found)
                 game: root.found
                 size: Theme.fontSizeSmall
                 color: Theme.surfaceVariantText
@@ -102,11 +102,11 @@ Rectangle {
                 width: parent.width - (logo.visible ? logo.width + parent.spacing : 0)
                 text: {
                     const time = root.found.game?.playtime >= 60 ? " · " + I18n.tr("%1 played").arg(Games.duration(root.found.game.playtime)) : "";
-                    return (root.launcher ? I18n.tr("Starts through %1").arg(root.launcher) : choice.visible ? Games.isWindows(root.found) ? I18n.tr("Windows") : I18n.tr("Linux") : root.shorten(root.exec)) + time;
+                    return (root.launcher ? I18n.tr("Through %1").arg(root.launcher) : choice.visible ? Games.isWindows(root.found) ? I18n.tr("Windows") : I18n.tr("Linux") : root.shorten(root.exec)) + time;
                 }
                 color: Theme.surfaceVariantText
                 font.pixelSize: Theme.fontSizeSmall
-                elide: Text.ElideMiddle
+                elide: root.launcher ? Text.ElideRight : Text.ElideMiddle
                 wrapMode: Text.NoWrap
             }
         }

@@ -11,9 +11,9 @@ OverlayDialog {
     property var game: ({})
     property string failure: ""
     readonly property bool isNew: !game.id
-    readonly property bool windows: Games.isWindows(game)
     // Another launcher starts this one, with its own settings.
     readonly property string launcher: game.launcher || ""
+    readonly property bool windows: Games.isWindows(game) && launcher === ""
     property bool useFixes: true
     // What Proton knows the game as, null until the answer is there.
     property var known: null

@@ -134,7 +134,7 @@ DMenu {
     MenuAction {
         id: toolsRow
 
-        visible: Games.isWindows(root.game)
+        visible: Games.isWindows(root.game) && !root.game.launcher
         iconName: "build"
         text: I18n.tr("Windows tools")
         submenu: true
