@@ -1,0 +1,168 @@
+pragma Singleton
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import qs.Common
+import qs.Services
+
+Singleton {
+    id: root
+
+    property var games: []
+    property var running: ({})
+    property bool loaded: false
+    property double now: Date.now()
+    // When each game was asked to quit. Some take seconds to save, or crash on the way out.
+    property var stopAsked: ({})
+    property double clock: 0
+    readonly property int stopPatience: 6000
+    // A fullscreen launcher keeps the focus on some compositors, so new windows get it handed over for a while.
+    property double focusUntil: 0
+    property double launchedAt: 0
+
+    function find(id) {
+        return games.find(game => game.id === id) ?? null;
+    }
+
+    function isRunning(id) {
+        return running[id] !== undefined;
+    }
+
+    // Reports failures itself; callback only runs when the call worked, finished always.
+    function call(method, params, callback, finished) {
+        Backend.call(method, params, result => {
+            finished?.();
+            if (result.error) {
+                ToastService.show(result.error, {
+                    "duration": 6000
+                });
+                return;
+            }
+            callback?.(result);
+        });
+    }
+
+    function launch(game, makeExecutable) {
+        launchedAt = Date.now();
+        call("games.launch", {
+            "id": game.id,
+            "makeExecutable": makeExecutable === true
+        }, result => {
+            if (!result.needsExecutable) {
+                focusUntil = Date.now() + 120000;
+                return;
+            }
+            ToastService.show(I18n.tr("%1 is not marked as executable").arg(game.name), {
+                "actionLabel": I18n.tr("Allow and play"),
+                "action": () => root.launch(game, true)
+            });
+        });
+    }
+
+    function canForce(id) {
+        return stopAsked[id] !== undefined && clock - stopAsked[id] > stopPatience;
+    }
+
+    function isStopping(id) {
+        return stopAsked[id] !== undefined && !canForce(id);
+    }
+
+    function stop(game, force) {
+        clock = Date.now();
+        stopAsked = Object.assign({}, stopAsked, {
+            [game.id]: clock
+        });
+        call("games.stop", {
+            "id": game.id,
+            "force": force === true
+        });
+    }
+
+    function toggle(game) {
+        if (!isRunning(game.id))
+            launch(game);
+        else if (!isStopping(game.id))
+            stop(game, canForce(game.id));
+    }
+
+    Timer {
+        interval: 500
+        repeat: true
+        running: Object.keys(root.stopAsked).length > 0
+        onTriggered: root.clock = Date.now()
+    }
+
+    Connections {
+        target: ToplevelManager.toplevels
+
+        function onObjectInsertedPost(toplevel) {
+            if (Date.now() > root.focusUntil || Object.keys(root.running).length === 0)
+                return;
+            handover.toplevel = toplevel;
+            handover.restart();
+        }
+    }
+
+    Timer {
+        id: handover
+
+        property var toplevel: null
+
+        interval: 80
+        onTriggered: {
+            // Only from our own window: whoever moved on to something else is left alone.
+            if (toplevel && ToplevelManager.activeToplevel?.appId === "io.github.allanabiud.DuxGames" && toplevel !== ToplevelManager.activeToplevel)
+                toplevel.activate();
+            toplevel = null;
+        }
+    }
+
+    function setHidden(game, hidden) {
+        call("games.hide", {
+            "id": game.id,
+            "hidden": hidden
+        }, () => ToastService.info(hidden ? I18n.tr("%1 is hidden").arg(game.name) : I18n.tr("%1 is back in the library").arg(game.name)));
+    }
+
+    function playtime(game) {
+        const minutes = Math.floor((game.playtime || 0) / 60);
+        if (minutes < 1)
+            return game.lastPlayed ? I18n.tr("Under a minute") : I18n.tr("Not played yet");
+        if (minutes < 60)
+            return I18n.tr("%1 min").arg(minutes);
+        return I18n.tr("%1 h %2 min").arg(Math.floor(minutes / 60)).arg(minutes % 60);
+    }
+
+    function lastPlayed(game) {
+        if (!game.lastPlayed)
+            return I18n.tr("Never");
+        const played = new Date(game.lastPlayed * 1000);
+        const midnight = new Date(now);
+        midnight.setHours(0, 0, 0, 0);
+        const days = Math.ceil((midnight.getTime() - played.getTime()) / 86400000);
+        if (days <= 0)
+            return I18n.tr("Today");
+        if (days === 1)
+            return I18n.tr("Yesterday");
+        return Qt.formatDate(played, Qt.locale().dateFormat(Locale.ShortFormat));
+    }
+
+    function summary(game) {
+        return game.lastPlayed ? I18n.tr("%1 played · %2").arg(playtime(game)).arg(lastPlayed(game)) : playtime(game);
+    }
+
+    Component.onCompleted: Backend.subscribe("games", state => {
+        root.now = Date.now();
+        root.games = state.games || [];
+        root.running = state.running || {};
+        const asked = Object.assign({}, root.stopAsked);
+        for (const id in asked) {
+            if (root.running[id] === undefined)
+                delete asked[id];
+        }
+        root.stopAsked = asked;
+        root.loaded = true;
+    })
+}

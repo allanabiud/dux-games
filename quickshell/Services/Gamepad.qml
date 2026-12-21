@@ -1,0 +1,108 @@
+pragma Singleton
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import qs.Common
+import qs.Services
+
+Singleton {
+    id: root
+
+    property var pads: []
+    readonly property bool connected: pads.length > 0
+    // The window asks for presses only while it is in use. A running game has the pad to itself.
+    property bool wanted: false
+    readonly property bool listening: wanted && connected && SettingsData.gamepad
+    property string layout: "xbox"
+    // Whether the pad was used last, rather than the mouse.
+    property bool inUse: false
+    readonly property var labels: ({
+            "xbox": {
+                "accept": "A",
+                "back": "B",
+                "play": "X",
+                "menu": "Y",
+                "previous": "LB",
+                "next": "RB",
+                "settings": "Start",
+                "more": "Back"
+            },
+            "playstation": {
+                "accept": "✕",
+                "back": "○",
+                "play": "□",
+                "menu": "△",
+                "previous": "L1",
+                "next": "R1",
+                "settings": "Options",
+                "more": "Create"
+            },
+            "nintendo": {
+                "accept": "A",
+                "back": "B",
+                "play": "Y",
+                "menu": "X",
+                "previous": "L",
+                "next": "R",
+                "settings": "+",
+                "more": "−"
+            }
+        })[layout]
+
+    property bool known: false
+    property bool asking: false
+    property string asked: ""
+    readonly property string wish: JSON.stringify({
+        "on": listening,
+        "stick": SettingsData.gamepadStick
+    })
+
+    signal pressed(string action, bool repeated)
+
+    // One request at a time, so that the last wish is the one that stays.
+    function sync() {
+        if (asking || asked === wish || !Backend.connected)
+            return;
+        asking = true;
+        asked = wish;
+        Backend.call("gamepad.listen", JSON.parse(wish), () => {
+            root.asking = false;
+            root.sync();
+        });
+    }
+
+    onWishChanged: Qt.callLater(sync)
+    onListeningChanged: {
+        if (!listening)
+            inUse = false;
+    }
+
+    Connections {
+        target: Backend
+        function onConnectedChanged() {
+            root.asked = "";
+            root.known = false;
+            Qt.callLater(root.sync);
+        }
+    }
+
+    Component.onCompleted: {
+        Backend.subscribe("gamepads", state => {
+            const before = root.pads;
+            root.pads = state.pads || [];
+            if (root.connected)
+                root.layout = root.pads[root.pads.length - 1].layout;
+            if (root.known && SettingsData.gamepad && root.pads.length > before.length)
+                ToastService.info(I18n.tr("Gamepad connected"));
+            root.known = true;
+        });
+        Backend.subscribe("gamepad", press => {
+            if (!root.listening)
+                return;
+            root.layout = press.layout;
+            root.inUse = true;
+            root.pressed(press.action, press.repeat === true);
+        });
+    }
+}
