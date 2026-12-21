@@ -108,9 +108,10 @@ FocusScope {
         return here.some(game => Games.isWindows(game)) && here.some(game => !Games.isWindows(game));
     }
     readonly property string platform: hasBothPlatforms ? wantedPlatform : ""
+    readonly property var searched: platform === "" ? grouped : grouped.filter(game => Games.isWindows(game) === (platform === "windows"))
     readonly property var shown: {
         const words = toolbar.searchText.trim().toLowerCase().split(/\s+/);
-        return grouped.filter(game => (platform === "" || Games.isWindows(game) === (platform === "windows")) && words.every(word => game.name.toLowerCase().includes(word))).sort(sorters[SettingsData.sortBy] ?? sorters.name);
+        return searched.filter(game => words.every(word => game.name.toLowerCase().includes(word))).sort(sorters[SettingsData.sortBy] ?? sorters.name);
     }
 
     signal gameOpened(string id)
@@ -263,6 +264,7 @@ FocusScope {
         anchors.rightMargin: Theme.spacingL
         views: root.views
         view: root.view
+        gameCount: root.searched.length
         canShowHidden: root.hiddenCount > 0
         showingHidden: root.showingHidden
         onHiddenToggled: root.showHidden = !root.showingHidden

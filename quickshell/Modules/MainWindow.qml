@@ -337,7 +337,7 @@ FloatingWindow {
             x: window.onLibrary ? library.toolbar.middle - width / 2 : (surface.width - width) / 2
             y: window.onLibrary ? header.height + (Theme.fieldHeightLarge - height) / 2 : Math.max(header.height, Theme.spacingL)
             visible: Gamepad.hinting && fits && !window.settingsOpen && !window.asleep
-            hints: window.onLibrary ? [[Gamepad.labels.accept, I18n.tr("Open")], [Gamepad.labels.play, I18n.tr("Play")], [Gamepad.labels.menu, I18n.tr("Options")], [Gamepad.labels.previous + " " + Gamepad.labels.next, I18n.tr("View")], [Gamepad.labels.more, I18n.tr("Menu")]] : [[Gamepad.labels.accept, I18n.tr("Select")], [Gamepad.labels.play, I18n.tr("Play")], [Gamepad.labels.back, I18n.tr("Back")]]
+            hints: window.onLibrary ? [[Gamepad.labels.accept, I18n.tr("Open")], [Gamepad.labels.play, I18n.tr("Play")], [Gamepad.labels.menu, I18n.tr("Game options")], [Gamepad.labels.previous + " " + Gamepad.labels.next, I18n.tr("View")], ...(library.toolbar.room > 660 ? [[Gamepad.labels.settings, I18n.tr("Settings")]] : []), [Gamepad.labels.more, I18n.tr("Menu")]] : [[Gamepad.labels.accept, I18n.tr("Select")], [Gamepad.labels.play, I18n.tr("Play")], [Gamepad.labels.back, I18n.tr("Back")]]
         }
 
         PadNavigator {

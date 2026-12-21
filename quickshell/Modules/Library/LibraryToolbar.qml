@@ -18,6 +18,8 @@ Item {
     property string platform: ""
     property bool canChoosePlatform: false
     property alias searchText: search.text
+    // How many games a search goes through.
+    property int gameCount: 0
     readonly property var downloadsPopup: downloadsMenu.item
     // The space between the search and the buttons.
     readonly property real room: width - actions.width - search.width - Theme.spacingL * 2
@@ -55,11 +57,19 @@ Item {
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
         width: Math.min(360, root.width - actions.width - Theme.spacingM)
-        placeholderText: I18n.tr("Search games")
+        placeholderText: root.gameCount === 0 ? I18n.tr("Search games") : root.gameCount === 1 ? I18n.tr("Search 1 game") : I18n.tr("Search %1 games").arg(root.gameCount)
         keyForwardTargets: []
         Keys.onDownPressed: root.leaveRequested()
         Keys.onEscapePressed: root.searchEnded()
         onAccepted: root.searchAccepted()
+
+        PadButton {
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.spacingM
+            anchors.verticalCenter: parent.verticalCenter
+            visible: Gamepad.hinting && search.text === ""
+            text: Gamepad.labels.search
+        }
     }
 
     Row {

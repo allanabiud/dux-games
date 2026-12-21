@@ -204,7 +204,10 @@ Item {
             return;
         }
         if (keyboard.item?.opened) {
-            keyboard.item.handle(action);
+            if (action === "search")
+                keyboard.item.close();
+            else
+                keyboard.item.handle(action);
             return;
         }
         if (repeated && action === "play")
@@ -267,6 +270,9 @@ Item {
             if (hostWindow.onLibrary && library.turnGroup(action === "nextGroup" ? 1 : -1))
                 Qt.callLater(library.focusGrid);
             return;
+        case "search":
+            search();
+            return;
         case "more":
             menu.get().show();
             settling = true;
@@ -286,6 +292,21 @@ Item {
                 Games.launch(game);
             return;
         }
+    }
+
+    // From the page of a game it goes back to the library first.
+    function search() {
+        if (hostWindow.settingsOpen) {
+            settings.item.focusSearch();
+        } else {
+            if (!hostWindow.onLibrary)
+                hostWindow.goBack();
+            library.toolbar.focusSearch();
+        }
+        Qt.callLater(() => {
+            if (focusItem instanceof TextInput)
+                keyboard.get().show(focusItem);
+        });
     }
 
     function enterSettings() {

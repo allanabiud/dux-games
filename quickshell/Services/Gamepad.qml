@@ -32,7 +32,8 @@ Singleton {
                 "previousGroup": "LT",
                 "nextGroup": "RT",
                 "settings": "Start",
-                "more": "Back"
+                "more": "Back",
+                "search": "RS"
             },
             "playstation": {
                 "accept": "✕",
@@ -44,7 +45,8 @@ Singleton {
                 "previousGroup": "L2",
                 "nextGroup": "R2",
                 "settings": "Options",
-                "more": "Create"
+                "more": "Create",
+                "search": "R3"
             },
             "nintendo": {
                 "accept": "A",
@@ -56,7 +58,8 @@ Singleton {
                 "previousGroup": "ZL",
                 "nextGroup": "ZR",
                 "settings": "+",
-                "more": "−"
+                "more": "−",
+                "search": "RS"
             }
         })[layout]
 
