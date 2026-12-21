@@ -182,12 +182,12 @@ func TestInstallUseAndRemove(t *testing.T) {
 	assert.ErrorContains(t, m.Install(t.Context(), "GE-Proton9-1"), "already installed")
 	assert.NoFileExists(t, m.partFile("GE-Proton9-1"))
 
-	require.NoError(t, m.SetDefault(wineID))
+	require.NoError(t, m.SetDefault(Wine))
 	again := NewManager(filepath.Dir(m.runnersDir), t.TempDir(), filepath.Dir(m.defaultFile), func() {}, func(string) {})
-	assert.Equal(t, wineID, again.Default(again.List()))
+	assert.Equal(t, Wine, again.Default(again.List()))
 	assert.Error(t, m.SetDefault("/nope"))
 
-	assert.Error(t, m.Remove(wineID))
+	assert.Error(t, m.Remove(Wine))
 	assert.Error(t, m.Remove(filepath.Join(home, "files")))
 	assert.Error(t, m.Remove(m.runnersDir+"/../runners"))
 	require.NoError(t, m.Remove(home))
@@ -334,12 +334,12 @@ func TestGetsUmuWhenThereIsNone(t *testing.T) {
 
 	// A build from elsewhere is there without it.
 	require.NoError(t, os.RemoveAll(m.umuDir))
-	launch, err := m.Prepare(t.Context(), library.Game{Platform: library.Windows, Runner: m.target("GE-Proton9-1"), Prefix: t.TempDir()})
+	launch, err := m.Prepare(t.Context(), library.Game{Platform: library.Windows, Runner: filepath.Join(m.runnersDir, "GE-Proton9-1"), Prefix: t.TempDir()})
 	require.NoError(t, err)
 	assert.Equal(t, []string{path}, launch.Command)
 	require.NoError(t, os.RemoveAll(m.umuDir))
 	github.serve = func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) }
-	_, err = m.Prepare(t.Context(), library.Game{Platform: library.Windows, Runner: m.target("GE-Proton9-1"), Prefix: t.TempDir()})
+	_, err = m.Prepare(t.Context(), library.Game{Platform: library.Windows, Runner: filepath.Join(m.runnersDir, "GE-Proton9-1"), Prefix: t.TempDir()})
 	assert.ErrorContains(t, err, "cannot get umu")
 }
 
@@ -363,11 +363,33 @@ func TestExtractStaysInItsFolder(t *testing.T) {
 
 func TestCleanDropsHalfUnpackedBuilds(t *testing.T) {
 	m, _ := setupManager(t, nil)
-	half := filepath.Join(m.runnersDir, ".GE-Proton9-1.new", "GE-Proton9-1")
+	half := filepath.Join(m.runnersDir, temporaryMark+"GE-Proton9-1.new", "GE-Proton9-1")
 	require.NoError(t, os.MkdirAll(half, 0o755))
-	kept := filepath.Join(m.runnersDir, "Custom")
-	require.NoError(t, os.MkdirAll(kept, 0o755))
+	elsewhere := t.TempDir()
+	m.Folder = func() string { return elsewhere }
+	kept := []string{filepath.Join(m.runnersDir, "Custom"), filepath.Join(elsewhere, ".config")}
+	for _, dir := range kept {
+		require.NoError(t, os.MkdirAll(dir, 0o755))
+	}
 	m.Clean()
 	assert.NoDirExists(t, half)
-	assert.DirExists(t, kept)
+	for _, dir := range kept {
+		assert.DirExists(t, dir)
+	}
+}
+
+func TestBuildsStayListedWhenTheFolderChanges(t *testing.T) {
+	m, _ := setupManager(t, pack(t, true, protonEntries(noise(4096))...))
+	elsewhere := t.TempDir()
+	m.Folder = func() string { return elsewhere }
+	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1"))
+	assert.Empty(t, waitDone(t, m).Error)
+	home := filepath.Join(elsewhere, "GE-Proton9-1")
+	assert.DirExists(t, home)
+
+	again := NewManager(filepath.Dir(m.runnersDir), t.TempDir(), filepath.Dir(m.defaultFile), func() {}, func(string) {})
+	assert.Contains(t, names(again.List()), "GE-Proton9-1")
+	require.NoError(t, again.Remove(home))
+	assert.NoDirExists(t, home)
+	assert.DirExists(t, elsewhere)
 }

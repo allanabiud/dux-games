@@ -101,7 +101,7 @@ func (m *Manager) Install(ctx context.Context, name string) error {
 	switch {
 	case i < 0:
 		return errors.New("there is no build called " + name)
-	case isProton(m.target(name)):
+	case m.has(name):
 		return errors.New(name + " is already installed")
 	}
 	m.mu.Lock()
@@ -248,7 +248,7 @@ func (m *Manager) loadJobs() {
 		return
 	}
 	for _, s := range stored {
-		if !validName(s.Name) || isProton(m.target(s.Name)) {
+		if !validName(s.Name) || m.has(s.Name) {
 			continue
 		}
 		j := newJob(Build{Name: s.Name, Project: s.Project, Size: s.Size, url: s.URL, sha256: s.SHA256})
@@ -261,7 +261,9 @@ func (m *Manager) loadJobs() {
 
 func (m *Manager) partFile(name string) string { return filepath.Join(m.cacheDir, name+".part") }
 
-func (m *Manager) target(name string) string { return filepath.Join(m.runnersDir, name) }
+func (m *Manager) has(name string) bool {
+	return slices.ContainsFunc(m.own(), func(dir string) bool { return isProton(filepath.Join(dir, name)) })
+}
 
 func (m *Manager) install(ctx context.Context, j *job) error {
 	umu, err := m.needUmu(ctx)
@@ -279,8 +281,9 @@ func (m *Manager) install(ctx context.Context, j *job) error {
 	}
 	defer release()
 	m.report(ctx, j, StageUnpack, j.Total)
-	unpacked := filepath.Join(m.runnersDir, "."+j.Name)
-	defer os.RemoveAll(unpacked)
+	dir := m.folder()
+	unpacked, target := filepath.Join(dir, temporaryMark+j.Name), filepath.Join(dir, j.Name)
+	defer func() { _ = os.RemoveAll(unpacked) }()
 	if err := unpackFile(ctx, part, true, unpacked); err != nil {
 		return err
 	}
@@ -291,13 +294,16 @@ func (m *Manager) install(ctx context.Context, j *job) error {
 	if len(entries) != 1 || !isProton(filepath.Join(unpacked, entries[0].Name())) {
 		return errors.New("the archive does not hold a Proton build")
 	}
-	if err := os.Rename(filepath.Join(unpacked, entries[0].Name()), m.target(j.Name)); err != nil {
+	if err := os.Rename(filepath.Join(unpacked, entries[0].Name()), target); err != nil {
+		return err
+	}
+	if err := m.remember(dir); err != nil {
 		return err
 	}
 	_ = os.Remove(part)
 	m.report(ctx, j, StageSetup, j.Total)
 	// Without it, umu gets the rest when the first game starts.
-	if err := m.setup(ctx, umu, m.target(j.Name)); err != nil {
+	if err := m.setup(ctx, umu, target); err != nil {
 		log.Warnf("%s: %v", j.Name, err)
 	}
 	return nil
@@ -362,7 +368,7 @@ func unpackFile(ctx context.Context, archive string, compressed bool, dir string
 	if err := os.RemoveAll(temporary); err != nil {
 		return err
 	}
-	defer os.RemoveAll(temporary)
+	defer func() { _ = os.RemoveAll(temporary) }()
 	if err := extract(ctx, file, compressed, temporary); err != nil {
 		return err
 	}

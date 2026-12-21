@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,7 +18,7 @@ import (
 )
 
 const (
-	wineID       = "wine"
+	Wine         = "wine"
 	umuCommand   = "umu-run"
 	noMenuFiles  = "winemenubuilder.exe=d"
 	defaultFixes = "umu-default"
@@ -44,7 +45,9 @@ type Launch struct {
 }
 
 type Finder struct {
-	// protonDirs hold one folder for each Proton build.
+	// ownDirs is where builds were downloaded to, and protonDirs where other apps have them. Each holds one folder
+	// for each build.
+	ownDirs    []string
 	protonDirs []string
 	hasVulkan  func() bool
 	// ownUmu is the copy the app downloads for systems without umu.
@@ -58,8 +61,8 @@ func NewFinder(dataDir string) *Finder {
 	home, _ := os.UserHomeDir()
 	share := cmp.Or(os.Getenv("XDG_DATA_HOME"), filepath.Join(home, ".local/share"))
 	return &Finder{
+		ownDirs: []string{filepath.Join(dataDir, "runners")},
 		protonDirs: []string{
-			filepath.Join(dataDir, "runners"),
 			filepath.Join(share, "Steam/compatibilitytools.d"),
 			filepath.Join(share, "Steam/steamapps/common"),
 			filepath.Join(home, ".steam/root/compatibilitytools.d"),
@@ -75,7 +78,7 @@ func NewFinder(dataDir string) *Finder {
 func (f *Finder) List() []Runner {
 	runners := []Runner{}
 	seen := map[string]bool{}
-	for _, dir := range f.protonDirs {
+	for _, dir := range slices.Concat(f.own(), f.protonDirs) {
 		entries, _ := os.ReadDir(dir)
 		for _, entry := range entries {
 			path := filepath.Join(dir, entry.Name())
@@ -88,10 +91,16 @@ func (f *Finder) List() []Runner {
 		}
 	}
 	slices.SortStableFunc(runners, func(a, b Runner) int { return compareNatural(b.Name, a.Name) })
-	if _, err := exec.LookPath(wineID); err == nil {
-		runners = append(runners, Runner{ID: wineID, Name: "Wine"})
+	if _, err := exec.LookPath(Wine); err == nil {
+		runners = append(runners, Runner{ID: Wine, Name: "Wine"})
 	}
 	return runners
+}
+
+func (f *Finder) own() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.ownDirs)
 }
 
 func (f *Finder) setChosen(id string) {
@@ -130,13 +139,13 @@ func (f *Finder) umu() (string, error) {
 
 // automatic is GE-Proton where Vulkan works, otherwise Wine, which draws through OpenGL.
 func (f *Finder) automatic(runners []Runner) string {
-	hasWine := slices.ContainsFunc(runners, func(r Runner) bool { return r.ID == wineID })
+	hasWine := slices.ContainsFunc(runners, func(r Runner) bool { return r.ID == Wine })
 	_, noUmu := f.umu()
 	switch {
 	case len(runners) == 0:
 		return ""
 	case hasWine && (noUmu != nil || !f.hasVulkan()):
-		return wineID
+		return Wine
 	}
 	if i := slices.IndexFunc(runners, func(r Runner) bool { return strings.HasPrefix(r.Name, "GE-Proton") }); i >= 0 {
 		return runners[i].ID
@@ -153,10 +162,10 @@ func (f *Finder) Prepare(g library.Game) (Launch, error) {
 	if id == "" {
 		return Launch{}, ErrNoRunner
 	}
-	launch := Launch{Runner: id, New: !isPrefix(g.Prefix), Env: map[string]string{"WINEPREFIX": g.Prefix}}
+	launch := Launch{Runner: id, New: !IsPrefix(g.Prefix), Env: map[string]string{"WINEPREFIX": g.Prefix}}
 	switch {
-	case id == wineID:
-		wine, err := exec.LookPath(wineID)
+	case id == Wine:
+		wine, err := exec.LookPath(Wine)
 		if err != nil {
 			return Launch{}, ErrNoRunner
 		}
@@ -182,8 +191,11 @@ func (f *Finder) Prepare(g library.Game) (Launch, error) {
 		launch.Env[key] = value
 	}
 	// Without this, installers and some games leave entries in the desktop's own menu.
-	overrides := cmp.Or(launch.Env["WINEDLLOVERRIDES"], os.Getenv("WINEDLLOVERRIDES"))
-	launch.Env["WINEDLLOVERRIDES"] = strings.TrimPrefix(overrides+";"+noMenuFiles, ";")
+	overrides := []string{cmp.Or(launch.Env["WINEDLLOVERRIDES"], os.Getenv("WINEDLLOVERRIDES"))}
+	for _, name := range slices.Sorted(maps.Keys(g.Dlls)) {
+		overrides = append(overrides, name+"="+g.Dlls[name])
+	}
+	launch.Env["WINEDLLOVERRIDES"] = strings.TrimPrefix(strings.Join(append(overrides, noMenuFiles), ";"), ";")
 	return launch, makePrefix(g.Prefix)
 }
 
@@ -200,7 +212,8 @@ func makePrefix(dir string) error {
 	return os.Remove(probe)
 }
 
-func isPrefix(dir string) bool {
+// IsPrefix is false until the runner has filled the folder.
+func IsPrefix(dir string) bool {
 	_, err := os.Stat(filepath.Join(dir, "system.reg"))
 	return err == nil
 }

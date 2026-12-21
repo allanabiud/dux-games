@@ -73,11 +73,11 @@ func TestDefaultRunner(t *testing.T) {
 func TestPrepareWine(t *testing.T) {
 	f, _ := setup(t, false, []string{"wine"}, nil)
 	prefix := filepath.Join(t.TempDir(), "prefixes", "game")
-	launch, err := f.Prepare(library.Game{Prefix: prefix, Env: map[string]string{"WINEDLLOVERRIDES": "dinput8=n,b", "A": "1"}})
+	launch, err := f.Prepare(library.Game{Prefix: prefix, Env: map[string]string{"WINEDLLOVERRIDES": "dinput8=n,b", "A": "1"}, Dlls: map[string]string{"winhttp": "n,b", "d3d9": ""}})
 	require.NoError(t, err)
 	assert.Equal(t, "wine", filepath.Base(launch.Command[0]))
 	assert.Equal(t, prefix, launch.Env["WINEPREFIX"])
-	assert.Equal(t, "dinput8=n,b;winemenubuilder.exe=d", launch.Env["WINEDLLOVERRIDES"])
+	assert.Equal(t, "dinput8=n,b;d3d9=;winhttp=n,b;winemenubuilder.exe=d", launch.Env["WINEDLLOVERRIDES"])
 	assert.Equal(t, "1", launch.Env["A"])
 	entries, err := os.ReadDir(prefix)
 	require.NoError(t, err)

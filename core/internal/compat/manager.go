@@ -21,6 +21,9 @@ const (
 	setupLimit = 30 * time.Minute
 	setupGrace = 5 * time.Second
 
+	// temporaryMark starts the name of what is half unpacked or half deleted.
+	temporaryMark = ".dgames-"
+
 	umuVersion = "1.4.4"
 	umuSize    = 430080
 	umuSum     = "eb590691841f7fad3fc3ad8fd5db4ccb87849fe7948e62b28ece7a4ee48cc851"
@@ -32,7 +35,10 @@ var ErrNoPython = errors.New("install Python to play Windows games with Proton")
 // Manager installs and removes Proton builds of the app's own.
 type Manager struct {
 	*Finder
+	// Folder is where new builds go. Empty is the app's own folder.
+	Folder      func() string
 	runnersDir  string
+	foldersFile string
 	umuDir      string
 	cacheDir    string
 	defaultFile string
@@ -60,7 +66,9 @@ type Manager struct {
 func NewManager(dataDir, cacheDir, configDir string, changed func(), jobsChanged func(finished string)) *Manager {
 	m := &Manager{
 		Finder:      NewFinder(dataDir),
+		Folder:      func() string { return "" },
 		runnersDir:  filepath.Join(dataDir, "runners"),
+		foldersFile: filepath.Join(configDir, "runner-folders"),
 		umuDir:      filepath.Join(dataDir, "umu-"+umuVersion),
 		cacheDir:    filepath.Join(cacheDir, "downloads"),
 		defaultFile: filepath.Join(configDir, "default-runner"),
@@ -77,9 +85,35 @@ func NewManager(dataDir, cacheDir, configDir string, changed func(), jobsChanged
 	if chosen, err := os.ReadFile(m.defaultFile); err == nil {
 		m.setChosen(strings.TrimSpace(string(chosen)))
 	}
+	folders, _ := os.ReadFile(m.foldersFile)
+	for _, dir := range strings.Split(string(folders), "\n") {
+		if filepath.IsAbs(dir) {
+			m.ownDirs = append(m.ownDirs, dir)
+		}
+	}
 	m.loadJobs()
 	return m
 }
+
+func (m *Manager) folder() string {
+	if dir := m.Folder(); filepath.IsAbs(dir) {
+		return filepath.Clean(dir)
+	}
+	return m.runnersDir
+}
+
+// remember keeps the builds of a folder in the list after new ones go elsewhere.
+func (m *Manager) remember(dir string) error {
+	m.Finder.mu.Lock()
+	defer m.Finder.mu.Unlock()
+	if slices.Contains(m.ownDirs, dir) {
+		return nil
+	}
+	m.ownDirs = append(m.ownDirs, dir)
+	return atomicfile.WriteFileMkdir(m.foldersFile, []byte(strings.Join(m.ownDirs[1:], "\n")+"\n"), 0o600, 0o755)
+}
+
+func (m *Manager) isOwn(id string) bool { return slices.Contains(m.own(), filepath.Dir(id)) }
 
 type listed struct {
 	Runner
@@ -92,7 +126,7 @@ func (m *Manager) State() map[string]any {
 	runners := m.List()
 	out := make([]listed, 0, len(runners))
 	for _, r := range runners {
-		entry := listed{Runner: r, Own: isInside(r.ID, m.runnersDir)}
+		entry := listed{Runner: r, Own: m.isOwn(r.ID)}
 		if entry.Own {
 			entry.Size = m.size(r.ID)
 		}
@@ -154,7 +188,7 @@ func (m *Manager) Available(ctx context.Context) ([]Build, error) {
 }
 
 func (m *Manager) Remove(id string) error {
-	if !isInside(id, m.runnersDir) || filepath.Dir(id) != filepath.Clean(m.runnersDir) || !isProton(id) {
+	if !m.isOwn(id) || !isProton(id) {
 		return errors.New("only builds downloaded here can be removed")
 	}
 	m.mu.Lock()
@@ -164,7 +198,7 @@ func (m *Manager) Remove(id string) error {
 		return errors.New("it is still being set up")
 	}
 	// Out of the way in one step, so that a half deleted build never looks like a whole one.
-	doomed := filepath.Join(m.runnersDir, "."+filepath.Base(id)+".old")
+	doomed := filepath.Join(filepath.Dir(id), temporaryMark+filepath.Base(id)+".old")
 	if err := os.RemoveAll(doomed); err != nil {
 		return err
 	}
@@ -178,12 +212,14 @@ func (m *Manager) Remove(id string) error {
 	return os.RemoveAll(doomed)
 }
 
-// Clean removes what an install left behind when the app was killed.
+// Clean removes what an install left behind when the app was killed. The folders can hold other things too.
 func (m *Manager) Clean() {
-	entries, _ := os.ReadDir(m.runnersDir)
-	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), ".") {
-			_ = os.RemoveAll(filepath.Join(m.runnersDir, entry.Name()))
+	for _, dir := range append(m.own(), m.folder()) {
+		entries, _ := os.ReadDir(dir)
+		for _, entry := range entries {
+			if strings.HasPrefix(entry.Name(), temporaryMark) {
+				_ = os.RemoveAll(filepath.Join(dir, entry.Name()))
+			}
 		}
 	}
 }
@@ -197,7 +233,7 @@ func runSetup(ctx context.Context, umu, proton string) error {
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(prefix)
+	defer func() { _ = os.RemoveAll(prefix) }()
 	cmd := exec.CommandContext(ctx, umu, "/usr/bin/true")
 	cmd.Env = append(os.Environ(), "PROTONPATH="+proton, "GAMEID="+defaultFixes, "UMU_NO_PROTON=1", "WINEPREFIX="+prefix)
 	cmd.WaitDelay = setupGrace

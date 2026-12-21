@@ -46,15 +46,16 @@ func vulkanCheck() func() bool {
 	})
 }
 
+// instanceInfo is a VkInstanceCreateInfo with everything but its type left empty.
 type instanceInfo struct {
-	kind           uint32
-	next           uintptr
-	flags          uint32
-	app            uintptr
-	layerCount     uint32
-	layers         uintptr
-	extensionCount uint32
-	extensions     uintptr
+	kind uint32
+	_    uintptr
+	_    uint32
+	_    uintptr
+	_    uint32
+	_    uintptr
+	_    uint32
+	_    uintptr
 }
 
 // findVulkan looks for a graphics card that is new enough. Drivers that draw on the processor don't count.

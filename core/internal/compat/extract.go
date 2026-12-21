@@ -11,7 +11,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"strings"
 )
 
 // extract unpacks into dir and nowhere else: os.Root refuses paths and links that lead out of it.
@@ -97,9 +96,4 @@ func folderSize(dir string) int64 {
 		return nil
 	})
 	return total
-}
-
-func isInside(file, dir string) bool {
-	rel, err := filepath.Rel(dir, file)
-	return err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, "../")
 }
