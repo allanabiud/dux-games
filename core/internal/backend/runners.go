@@ -3,6 +3,7 @@ package backend
 import (
 	"context"
 	"errors"
+	"github.com/duxlabs-dev/dux-go/log"
 	"strings"
 
 	"github.com/allanabiud/dux-games/core/internal/library"
@@ -50,7 +51,45 @@ func (b *Backend) handleRunnersAvailable(ctx context.Context, w *ipc.ConnWriter,
 
 // handleRunnerInstall also goes on with a paused download. It uses the context of the app: the download goes on when the window closes.
 func (b *Backend) handleRunnerInstall(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
-	respond(w, req, nil, b.compat.Install(b.ctx, params.StringOpt(req.Params, "name", "")))
+	respond(w, req, nil, b.compat.Install(b.ctx, params.StringOpt(req.Params, "name", ""), ""))
+}
+
+// handleRunnerUpdate downloads the newest build of the same project, which then takes the place of the old one.
+func (b *Backend) handleRunnerUpdate(ctx context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	id := params.StringOpt(req.Params, "id", "")
+	newest, err := b.compat.Newest(ctx, id)
+	if err != nil {
+		respond(w, req, nil, err)
+		return
+	}
+	for _, r := range b.compat.List() {
+		if r.Name == newest.Name {
+			b.replaceRunner(id, r.ID)
+			respond(w, req, nil, nil)
+			return
+		}
+	}
+	respond(w, req, nil, b.compat.Install(b.ctx, newest.Name, id))
+}
+
+// replaceRunner moves the games and the default from an old build to its update, and removes the old one unless a game
+// is running with it.
+func (b *Backend) replaceRunner(old, updated string) {
+	busy := b.runnerInUse(old)
+	for _, game := range b.library.List() {
+		if game.Runner == old {
+			_ = b.library.Update(game.ID, func(g *library.Game) { g.Runner = updated })
+		}
+	}
+	if err := b.compat.TakeOver(old, updated); err != nil {
+		log.Warnf("cannot make %s the default runner: %v", updated, err)
+	}
+	if !busy {
+		if err := b.compat.Remove(old); err != nil {
+			log.Warnf("cannot remove %s: %v", old, err)
+		}
+	}
+	b.publishGames()
 }
 
 func (b *Backend) handleRunnerCancel(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
