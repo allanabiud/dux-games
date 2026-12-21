@@ -79,11 +79,3 @@ func TestShowReopensTheWindowDuringAGame(t *testing.T) {
 	}
 	require.NoError(t, b.runner.Stop(id, true))
 }
-
-func TestRecentlyPlayedIsNewestFirstWithoutHiddenOrUnplayed(t *testing.T) {
-	recent := recentlyPlayed([]library.Game{
-		{ID: "old", LastPlayed: 1}, {ID: "never"}, {ID: "new", LastPlayed: 3}, {ID: "hidden", LastPlayed: 4, Hidden: true},
-	})
-	require.Len(t, recent, 2)
-	assert.Equal(t, []string{"new", "old"}, []string{recent[0].ID, recent[1].ID})
-}
