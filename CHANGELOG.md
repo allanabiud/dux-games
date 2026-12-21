@@ -10,6 +10,7 @@
 - Leaves fullscreen while an installer or Windows tool is open, and returns to it after.
 - Windows tools in a game's menu: run a patch or other file in its prefix, open Wine's settings or the prefix folder.
 - MangoHud, GameMode and gamescope for each game, or any other command in front of it.
+- Uses the fixes Proton comes with for games it knows, by their GOG number or title. They can be turned off for each game.
 - DLL overrides for each Windows game, for mods and patches that need them.
 - Default locations for installed games, prefixes and Proton builds.
 - Runners page in the settings to download and remove GE-Proton and UMU-Proton builds, and choose the default.
