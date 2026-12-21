@@ -63,6 +63,7 @@ FocusScope {
     signal gameOpened(string id)
     signal addRequested(string platform)
     signal importRequested
+    signal installRequested
     signal settingsRequested
     signal editRequested(var game)
     signal artworkRequested(var game)
@@ -198,6 +199,7 @@ FocusScope {
         }
         onSettingsRequested: root.settingsRequested()
         onImportRequested: root.importRequested()
+        onInstallRequested: root.installRequested()
         onAddRequested: platform => root.addRequested(platform)
         platform: root.platform
         canChoosePlatform: root.hasBothPlatforms

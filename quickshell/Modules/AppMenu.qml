@@ -37,7 +37,10 @@ DMenu {
     Action {
         iconName: root.hostWindow.fullscreen ? "fullscreen_exit" : "fullscreen"
         text: root.hostWindow.fullscreen ? I18n.tr("Leave fullscreen") : I18n.tr("Fullscreen")
-        run: () => root.hostWindow.fullscreen = !root.hostWindow.fullscreen
+        run: () => {
+            root.hostWindow.gaveWay = false;
+            root.hostWindow.fullscreen = !root.hostWindow.fullscreen;
+        }
     }
 
     DMenuDivider {}

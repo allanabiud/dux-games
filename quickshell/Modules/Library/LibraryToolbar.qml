@@ -29,6 +29,7 @@ Item {
     signal searchAccepted
     signal settingsRequested
     signal importRequested
+    signal installRequested
     signal addRequested(string platform)
     signal platformChosen(string platform)
 
@@ -252,6 +253,15 @@ Item {
                 onClicked: {
                     addMenu.item.close();
                     root.addRequested("windows");
+                }
+            }
+
+            MenuAction {
+                text: I18n.tr("Game installer")
+                iconName: "install_desktop"
+                onClicked: {
+                    addMenu.item.close();
+                    root.installRequested();
                 }
             }
 

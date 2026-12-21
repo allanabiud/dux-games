@@ -32,6 +32,9 @@ Singleton {
         return game?.platform === "windows";
     }
 
+    // Patches, Wine's settings and the like, which open windows of their own.
+    readonly property bool toolOpen: Object.keys(running).some(id => id.startsWith("tool-"))
+
     function isRunning(id) {
         return running[id] !== undefined;
     }
@@ -59,7 +62,7 @@ Singleton {
             if (!result.needsExecutable) {
                 focusUntil = Date.now() + 120000;
                 if (result.settingUp)
-                    ToastService.show(I18n.tr("Setting up Windows for %1. This takes longer the first time.").arg(game.name), {
+                    ToastService.show(I18n.tr("Setting up the prefix for %1. This takes longer the first time.").arg(game.name), {
                         "duration": 6000
                     });
                 return;
@@ -127,6 +130,29 @@ Singleton {
                 toplevel.activate();
             toplevel = null;
         }
+    }
+
+    // Wine's own settings when there is no path.
+    function runTool(game, path) {
+        call("games.tool", {
+            "id": game.id,
+            "path": path || ""
+        }, result => {
+            if (result.settingUp)
+                ToastService.show(I18n.tr("Setting up the prefix for %1. This takes longer the first time.").arg(game.name), {
+                    "duration": 6000
+                });
+        });
+    }
+
+    function pickTool(game) {
+        call("dialog.open", {
+            "title": I18n.tr("Choose what to run"),
+            "dir": game.dir
+        }, result => {
+            if (result.path)
+                runTool(game, result.path);
+        });
     }
 
     function setHidden(game, hidden) {

@@ -23,7 +23,7 @@ FloatingWindow {
     property bool settingsOpen: false
     property int settingsPage: 0
     readonly property int artworkSettings: 1
-    readonly property var dialogs: [artwork.item, editor.item, importer.item, removal.item, library.toolbar.downloadsPopup, settings.item?.page?.dialog].filter(dialog => !!dialog)
+    readonly property var dialogs: [artwork.item, editor.item, discarding.item, installer.item, importer.item, removal.item, library.toolbar.downloadsPopup, settings.item?.page?.dialog].filter(dialog => !!dialog)
     readonly property var game: gameId ? Games.find(gameId) : null
     readonly property bool onLibrary: !settingsOpen && !game
     // The game page stays until it has shrunk back into the library.
@@ -58,6 +58,20 @@ FloatingWindow {
 
     // Not a binding: the setting only decides how the window opens.
     Component.onCompleted: fullscreen = SettingsData.startFullscreen
+
+    // Compositors keep the small windows of installers behind a fullscreen one.
+    readonly property bool givesWay: Installer.showing || Games.toolOpen
+    property bool gaveWay: false
+
+    onGivesWayChanged: {
+        if (givesWay && fullscreen) {
+            gaveWay = true;
+            fullscreen = false;
+        } else if (!givesWay && gaveWay) {
+            gaveWay = false;
+            fullscreen = true;
+        }
+    }
 
     Connections {
         target: surface.Window.window
@@ -185,7 +199,10 @@ FloatingWindow {
 
         Shortcut {
             sequences: ["F11"]
-            onActivated: window.fullscreen = !window.fullscreen
+            onActivated: {
+                window.gaveWay = false;
+                window.fullscreen = !window.fullscreen;
+            }
         }
 
         Instantiator {
@@ -226,6 +243,7 @@ FloatingWindow {
             onGameOpened: id => window.gameId = id
             onAddRequested: platform => editor.get().create(platform)
             onImportRequested: importer.get().start()
+            onInstallRequested: installer.get().show()
             onSettingsRequested: window.openSettings(0)
             onEditRequested: game => editor.get().edit(game)
             onArtworkRequested: game => Artwork.hasKey ? artwork.get().show(game) : window.openSettings(window.artworkSettings)
@@ -341,6 +359,33 @@ FloatingWindow {
 
             sourceComponent: GameEditor {
                 onArtworkRequested: kind => artwork.get().showFor(this, kind)
+            }
+        }
+
+        Connections {
+            target: Installer
+
+            function onFinished() {
+                installer.get().show();
+            }
+        }
+
+        OnDemand {
+            id: installer
+
+            sourceComponent: InstallDialog {
+                onAddRequested: choice => editor.get().addInstalled(Installer.current, choice)
+                onDiscardRequested: Games.isWindows(Installer.current) ? discarding.get().open() : Games.call("install.discard", {})
+            }
+        }
+
+        OnDemand {
+            id: discarding
+
+            sourceComponent: ConfirmDialog {
+                title: I18n.tr("Delete the new prefix?")
+                message: I18n.tr("Everything the installer put in it is deleted. Files outside of it stay where they are.")
+                onConfirmed: Games.call("install.discard", {})
             }
         }
 

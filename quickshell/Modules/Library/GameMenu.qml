@@ -22,6 +22,31 @@ DMenu {
         openAt(at.x, at.y);
     }
 
+    readonly property DMenu tools: DMenu {
+        parent: root.parent
+
+        Action {
+            enabled: !root.running
+            iconName: "terminal"
+            text: I18n.tr("Run a file")
+            run: game => Games.pickTool(game)
+        }
+
+        Action {
+            enabled: !root.running
+            iconName: "tune"
+            text: I18n.tr("Wine settings")
+            run: game => Games.runTool(game)
+        }
+
+        Action {
+            enabled: root.game?.hasPrefix === true
+            iconName: "folder_open"
+            text: I18n.tr("Open prefix folder")
+            run: game => Qt.openUrlExternally(Paths.fileUrl(game.prefix))
+        }
+    }
+
     component Action: MenuAction {
         property var run: null
 
@@ -71,6 +96,16 @@ DMenu {
         iconName: "description"
         text: I18n.tr("Open logs")
         run: game => Qt.openUrlExternally(Paths.fileUrl(game.logs))
+    }
+
+    MenuAction {
+        id: toolsRow
+
+        visible: Games.isWindows(root.game)
+        iconName: "build"
+        text: I18n.tr("Windows tools")
+        submenu: true
+        onClicked: root.openSubmenu(root.tools, toolsRow)
     }
 
     DMenuDivider {}
