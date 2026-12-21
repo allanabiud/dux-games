@@ -7,6 +7,7 @@
 - Favorites, and collections with names of your own. The library can show just one of them, and LT and RT go through them.
 - Import from Lutris, in the same dialog as games folders. Linux and Windows games keep their settings and prefix and start without it, others start through Lutris. Its playtime comes along, also for games you already have.
 - An on-screen keyboard for gamepads. A on a text field opens it.
+- Pressing the right stick jumps to the search, which says how many games it goes through.
 - Windows games through Wine or Proton. Each game gets its own prefix.
 - Importing a games folder finds Windows games too. A game that has a Linux version next to it is added as that.
 - Game installers: Add > Game installer runs a Windows or Linux installer, finds the game afterwards and adds it. Windows ones get a new prefix, and GOG's Linux ones are unpacked without their own setup.
@@ -18,7 +19,9 @@
 - Default locations for installed games, prefixes and Proton builds.
 - Runners page in the settings to download and remove GE-Proton and UMU-Proton builds, and choose the default.
 - Windows games are marked in the library, which can show only Linux or only Windows games.
-- Wider dialog for adding and editing games, with tabs. The cover, banner, logo and icon show up once the name is entered, and can be changed before the game is added.
+- Wider dialogs with tabs at the side for editing games, choosing artwork, adding components and importing. A new game's cover, banner, logo and icon show up once the name is entered, and can be changed before it is added.
+- Settings are split into Library, Artwork, Playing, Controls, Runners, Appearance and About.
+- Games without a cover or banner show their name on a colour of their own.
 - Downloads can be paused, continued and cancelled, from the Runners page or the library.
 - Game logs are off until turned on in the settings, and then kept for the last 10 runs of each game.
 

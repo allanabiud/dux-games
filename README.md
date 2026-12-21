@@ -115,6 +115,7 @@ dgames ipc games.stop id=<id>   # Stop it
 | Y | △ | X | Game options |
 | LB, RB | L1, R1 | L, R | Previous and next tab |
 | LT, RT | L2, R2 | ZL, ZR | Previous and next collection |
+| Right stick click | R3 | Right stick click | Search |
 | Start | Options | + | Settings |
 | Back | Create | − | Menu: hidden games, fullscreen, close |
 
