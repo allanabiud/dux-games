@@ -195,6 +195,7 @@ func (b *Backend) routes() *ipc.Mux {
 	mux.Handle("dialog.open", b.handleDialog)
 	mux.Handle("art.setKey", b.handleArtKey)
 	mux.Handle("art.search", b.handleArtSearch)
+	mux.Handle("art.suggest", b.handleArtSuggest)
 	mux.Handle("art.images", b.handleArtImages)
 	mux.Handle("art.apply", b.handleArtApply)
 	mux.Handle("art.clear", b.handleArtClear)

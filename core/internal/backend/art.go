@@ -1,6 +1,7 @@
 package backend
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"os"
@@ -96,34 +97,44 @@ func (a *artwork) fetchMissing(ctx context.Context, ids []string) {
 	for _, id := range ids {
 		wanted[id] = true
 	}
-	var games []library.Game
+	var jobs []artJob
 	for _, game := range a.library.List() {
 		if (len(ids) == 0 || wanted[game.ID]) && len(game.Art) < len(sgdb.Kinds) {
-			games = append(games, game)
+			jobs = append(jobs, artJob{game: game, missing: true})
 		}
 	}
-	if len(games) == 0 {
+	a.fetch(ctx, jobs)
+}
+
+// artJob is one game to get artwork for. Picked maps types to the image the user chose, or to nothing for none.
+type artJob struct {
+	game    library.Game
+	picked  map[string]string
+	missing bool
+}
+
+func (a *artwork) fetch(ctx context.Context, jobs []artJob) {
+	if len(jobs) == 0 {
 		return
 	}
-
 	a.mu.Lock()
 	if a.pending == 0 {
 		a.total, a.missed, a.lastErr = 0, nil, ""
 	}
-	a.pending += len(games)
-	a.total += len(games)
+	a.pending += len(jobs)
+	a.total += len(jobs)
 	a.mu.Unlock()
 	a.statusChanged()
 
-	queue := make(chan library.Game, len(games))
-	for _, game := range games {
-		queue <- game
+	queue := make(chan artJob, len(jobs))
+	for _, job := range jobs {
+		queue <- job
 	}
 	close(queue)
-	for range min(artWorkers, len(games)) {
+	for range min(artWorkers, len(jobs)) {
 		go func() {
-			for game := range queue {
-				a.finish(game, a.fill(ctx, game))
+			for job := range queue {
+				a.finish(job.game, a.fill(ctx, job))
 			}
 		}()
 	}
@@ -146,8 +157,20 @@ func (a *artwork) finish(game library.Game, err error) {
 
 var errNoMatch = errors.New("SteamGridDB does not know this game")
 
-func (a *artwork) fill(ctx context.Context, game library.Game) error {
-	client := a.api()
+func (a *artwork) fill(ctx context.Context, job artJob) error {
+	client, game := a.api(), job.game
+	var failure error
+	for kind, url := range job.picked {
+		if url == "" {
+			continue
+		}
+		if err := a.apply(ctx, game.ID, kind, url); err != nil {
+			failure = err
+		}
+	}
+	if !job.missing {
+		return failure
+	}
 	if game.SgdbID == 0 {
 		matches, err := client.Search(ctx, game.Name)
 		if err != nil {
@@ -162,9 +185,8 @@ func (a *artwork) fill(ctx context.Context, game library.Game) error {
 			return err
 		}
 	}
-	var failure error
 	for _, kind := range sgdb.Kinds {
-		if game.Art[kind] != "" {
+		if _, decided := job.picked[kind]; decided || game.Art[kind] != "" {
 			continue
 		}
 		images, err := client.Images(ctx, kind, game.SgdbID)
@@ -176,6 +198,45 @@ func (a *artwork) fill(ctx context.Context, game library.Game) error {
 		}
 	}
 	return failure
+}
+
+// suggest is what a game of that name, or that is known to be id, would get. The images are still on SteamGridDB.
+func (a *artwork) suggest(ctx context.Context, name string, id int) (int, map[string]sgdb.Image, error) {
+	client := a.api()
+	if id == 0 {
+		matches, err := client.Search(ctx, name)
+		if err != nil {
+			return 0, nil, err
+		}
+		match, ok := bestMatch(name, matches)
+		if !ok {
+			return 0, map[string]sgdb.Image{}, nil
+		}
+		id = match.ID
+	}
+	firsts := make([]sgdb.Image, len(sgdb.Kinds))
+	failures := make([]error, len(sgdb.Kinds))
+	var wg sync.WaitGroup
+	for i, kind := range sgdb.Kinds {
+		wg.Go(func() {
+			images, err := client.Images(ctx, kind, id)
+			failures[i] = err
+			if len(images) > 0 {
+				firsts[i] = images[0]
+			}
+		})
+	}
+	wg.Wait()
+	art := map[string]sgdb.Image{}
+	for i, kind := range sgdb.Kinds {
+		if firsts[i].URL != "" {
+			art[kind] = firsts[i]
+		}
+	}
+	if len(art) > 0 {
+		return id, art, nil
+	}
+	return id, art, cmp.Or(failures...)
 }
 
 func (a *artwork) apply(ctx context.Context, id, kind, url string) error {
@@ -225,6 +286,11 @@ func (b *Backend) handleArtKey(ctx context.Context, w *ipc.ConnWriter, req ipc.R
 func (b *Backend) handleArtSearch(ctx context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
 	matches, err := b.art.api().Search(ctx, params.StringOpt(req.Params, "term", ""))
 	respond(w, req, map[string]any{"matches": matches}, err)
+}
+
+func (b *Backend) handleArtSuggest(ctx context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	id, art, err := b.art.suggest(ctx, params.StringOpt(req.Params, "name", ""), params.IntOpt(req.Params, "sgdbId", 0))
+	respond(w, req, map[string]any{"sgdbId": id, "art": art}, err)
 }
 
 func (b *Backend) handleArtImages(ctx context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {

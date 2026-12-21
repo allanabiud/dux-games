@@ -178,6 +178,40 @@ func TestArtworkIsFetchedForAddedGames(t *testing.T) {
 	assert.FileExists(t, game.Art["hero"])
 }
 
+func TestPickedArtworkIsSavedWithTheGame(t *testing.T) {
+	b := startBackend(t)
+	server := fakeSteamGridDB(t)
+	client := b.art.api()
+	client.Base = server.URL + "/api"
+	client.AllowHost = func(host string) bool { return host == "127.0.0.1" }
+	call(t, b, "art.setKey", map[string]any{"key": "good"})
+
+	suggested := call(t, b, "art.suggest", map[string]any{"name": "My Game"})
+	assert.EqualValues(t, 7, suggested["sgdbId"])
+	assert.Len(t, suggested["art"], 4)
+	assert.Empty(t, call(t, b, "art.suggest", map[string]any{"name": "Unknown"})["art"])
+	assert.Len(t, call(t, b, "art.suggest", map[string]any{"name": "Unknown", "sgdbId": 7})["art"], 4)
+
+	idle := func() bool { return b.art.status()["busy"] == false }
+	_, exe := makeGame(t, 0o755)
+	call(t, b, "games.save", map[string]any{
+		"game": map[string]any{"name": "Another name", "exec": exe}, "sgdbId": 7,
+		"art": map[string]any{"grid": server.URL + "/image.png", "logo": ""},
+	})
+	require.Eventually(t, func() bool { return idle() && len(b.library.List()[0].Art) == 3 }, 5*time.Second, 20*time.Millisecond)
+	game := b.library.List()[0]
+	assert.NotContains(t, game.Art, "logo")
+	assert.Equal(t, 7, game.SgdbID)
+
+	_, failure := request(t, b, "games.save", map[string]any{"game": map[string]any{"name": "Bad", "exec": exe}, "art": map[string]any{"../x": "y"}})
+	assert.NotEmpty(t, failure)
+	call(t, b, "games.save", map[string]any{
+		"game": map[string]any{"id": game.ID, "name": "Another name", "exec": exe}, "art": map[string]any{"icon": ""},
+	})
+	assert.NotContains(t, b.library.List()[0].Art, "icon")
+	assert.Contains(t, b.library.List()[0].Art, "grid")
+}
+
 func TestDownloadsStayOnSteamGridDB(t *testing.T) {
 	_, _, err := sgdb.New("key").Download(context.Background(), "https://steamgriddb.com.example.net/a.png")
 	assert.ErrorContains(t, err, "refusing")

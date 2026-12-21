@@ -52,17 +52,44 @@ func (b *Backend) handleSave(_ context.Context, w *ipc.ConnWriter, req ipc.Reque
 		respond(w, req, nil, err)
 		return
 	}
+	picked := map[string]string{}
+	if _, given := req.Params["art"]; given {
+		if err := decode(req.Params, "art", &picked); err != nil {
+			respond(w, req, nil, err)
+			return
+		}
+	}
+	for kind := range picked {
+		if err := validKind(kind); err != nil {
+			respond(w, req, nil, err)
+			return
+		}
+	}
 	isNew := game.ID == ""
 	saved, err := b.library.Save(game)
 	if err != nil {
 		respond(w, req, nil, err)
 		return
 	}
+	b.saveArt(saved, isNew, picked, params.IntOpt(req.Params, "sgdbId", 0))
 	b.publishGames()
-	if isNew {
-		b.art.fetchMissing(b.ctx, []string{saved.ID})
-	}
 	respond(w, req, map[string]any{"id": saved.ID}, nil)
+}
+
+// saveArt gets the artwork that was picked in the background, and for a new game also what was left open.
+func (b *Backend) saveArt(game library.Game, isNew bool, picked map[string]string, sgdbID int) {
+	if sgdbID != 0 {
+		game.SgdbID = sgdbID
+		_ = b.library.Update(game.ID, func(g *library.Game) { g.SgdbID = sgdbID })
+	}
+	for kind, url := range picked {
+		if url == "" {
+			_ = b.library.ClearArt(game.ID, kind)
+		}
+	}
+	if b.art.api().Key != "" && (isNew || len(picked) > 0) {
+		b.art.fetch(b.ctx, []artJob{{game: game, picked: picked, missing: isNew}})
+	}
 }
 
 func (b *Backend) handleImport(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
