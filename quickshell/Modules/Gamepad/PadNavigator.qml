@@ -70,9 +70,15 @@ Item {
             return {
                 "item": item,
                 "x": at.x,
+                "y": at.y,
                 "row": Math.round(at.y / 16)
             };
         }).sort((a, b) => a.row - b.row || a.x - b.x);
+    }
+
+    // Next to each other, though their middles are at different heights.
+    function beside(a, b) {
+        return Math.abs(a.y - b.y) < (a.item.height + b.item.height) / 2 && Math.abs(a.x - b.x) >= (a.item.width + b.item.width) / 2;
     }
 
     function step(scope, action) {
@@ -83,10 +89,10 @@ Item {
             next = all[0];
         else if (action === "left" || action === "right") {
             const row = all.filter(stop => stop.row === here.row);
-            next = row[row.indexOf(here) + (action === "left" ? -1 : 1)];
+            next = row[row.indexOf(here) + (action === "left" ? -1 : 1)] ?? all.filter(stop => beside(stop, here) && (action === "left") === (stop.x < here.x)).sort((a, b) => Math.abs(a.y - here.y) - Math.abs(b.y - here.y) || Math.abs(a.x - here.x) - Math.abs(b.x - here.x))[0];
         } else {
             const down = action === "down";
-            const beyond = all.filter(stop => down ? stop.row > here.row : stop.row < here.row);
+            const beyond = all.filter(stop => !beside(stop, here) && (down ? stop.row > here.row : stop.row < here.row));
             const row = (down ? beyond[0] : beyond[beyond.length - 1])?.row;
             next = beyond.filter(stop => stop.row === row).sort((a, b) => Math.abs(a.x - here.x) - Math.abs(b.x - here.x))[0];
         }
