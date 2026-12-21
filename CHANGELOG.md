@@ -8,6 +8,7 @@
 - Game installers: Add > Game installer runs a Windows or Linux installer, finds the game afterwards and adds it. Windows ones get a new prefix, and GOG's Linux ones are unpacked without their own setup.
 - Leaves fullscreen while an installer or Windows tool is open, and returns to it after.
 - Windows tools in a game's menu: run a patch or other file in its prefix, open Wine's settings or the prefix folder.
+- MangoHud, GameMode and gamescope for each game, or any other command in front of it.
 - DLL overrides for each Windows game, for mods and patches that need them.
 - Default locations for installed games, prefixes and Proton builds.
 - Runners page in the settings to download and remove GE-Proton and UMU-Proton builds, and choose the default.

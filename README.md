@@ -37,7 +37,7 @@ Played through Wine or Proton, with each game in its own prefix. GE-Proton and U
 Runs Windows and Linux installers and adds the game they leave behind. Windows games can get patches, DLL overrides and Wine's own settings later.
 
 **Launch options**
-Arguments, working folder and environment variables for each game.
+Arguments, working folder and environment variables for each game, and MangoHud, GameMode or gamescope.
 
 ## Screenshots
 
@@ -51,7 +51,6 @@ Arguments, working folder and environment variables for each game.
 
 ## Planned
 
-- [ ] Gamescope, MangoHud and GameMode options for each game
 - [ ] On-screen keyboard for gamepads
 - [ ] Import from Steam, Heroic and Lutris
 - [ ] Favorites and collections
