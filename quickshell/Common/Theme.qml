@@ -502,6 +502,8 @@ Singleton {
     readonly property real navigationVerticalPadding: 6
     readonly property real popupEnterScale: 0.92
     readonly property real pendingOpacity: 0.6
+    // Games that are not installed any more.
+    readonly property real goneOpacity: 0.4
     readonly property real spinnerStrokeWidth: 2
     readonly property real tabMinWidth: 64
     readonly property real tabIndicatorHeight: 3

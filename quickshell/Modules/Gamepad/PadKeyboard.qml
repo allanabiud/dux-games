@@ -140,8 +140,12 @@ Popup {
             sender.press(Qt.Key_Backspace);
             return;
         case "done":
-            close();
-            sender.press(Qt.Key_Return);
+            {
+                // A field can leave in another way than with Return, the search to its results.
+                const key = field?.padDoneKey ?? Qt.Key_Return;
+                close();
+                sender.press(key);
+            }
             return;
         }
     }

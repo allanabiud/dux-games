@@ -15,15 +15,19 @@ DButton {
     buttonHeight: Theme.buttonHeightM
     minimumWidth: 148
     busy: stopping
-    iconName: running ? "stop" : "play_arrow"
+    readonly property bool gone: game?.gone === true && !running
+
+    iconName: running ? "stop" : gone ? "error" : "play_arrow"
     text: {
+        if (gone)
+            return I18n.tr("Not installed");
         if (!running)
             return I18n.tr("Play");
         if (stopping)
             return I18n.tr("Stopping…");
         return stuck ? I18n.tr("Force stop") : I18n.tr("Stop");
     }
-    variant: running ? "tonal" : "filled"
+    variant: running || gone ? "tonal" : "filled"
     danger: stuck
     onClicked: Games.toggle(game)
 }

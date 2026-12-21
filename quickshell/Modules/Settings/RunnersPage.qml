@@ -34,6 +34,12 @@ SettingsPage {
             return Downloads.size(runner.size);
         case runner.id === "wine":
             return I18n.tr("From your system");
+        case runner.id.includes("/lutris/"):
+            return I18n.tr("From Lutris");
+        case runner.id.includes("/heroic/"):
+            return I18n.tr("From Heroic");
+        case runner.id.includes("/Steam/"):
+            return I18n.tr("From Steam");
         default:
             return Paths.shortenHome(runner.id);
         }

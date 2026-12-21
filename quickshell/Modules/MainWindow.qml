@@ -497,6 +497,10 @@ FloatingWindow {
             function onSteamCloseNeeded(game, listed) {
                 steamClosing.get().ask(game, listed);
             }
+
+            function onRemoveAsked(game) {
+                removal.get().ask(game);
+            }
         }
 
         OnDemand {

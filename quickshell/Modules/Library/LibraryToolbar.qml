@@ -54,6 +54,8 @@ Item {
     DSearchField {
         id: search
 
+        readonly property int padDoneKey: Qt.Key_Down
+
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
         width: Math.min(360, root.width - actions.width - Theme.spacingM)

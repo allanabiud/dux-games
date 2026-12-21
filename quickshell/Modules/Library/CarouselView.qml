@@ -187,6 +187,7 @@ FocusScope {
                         game: Games.find(slot.modelData.id) ?? slot.modelData
                         kind: "grid"
                         iconSize: Math.round(parent.width * 0.45)
+                        opacity: game?.gone ? Theme.goneOpacity : 1
                     }
 
                     Rectangle {

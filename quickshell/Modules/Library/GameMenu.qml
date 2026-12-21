@@ -148,6 +148,13 @@ DMenu {
         run: game => Games.setInSteam(game, !game.inSteam)
     }
 
+    Action {
+        visible: root.game?.steamOutdated === true
+        iconName: "sync"
+        text: I18n.tr("Update in Steam")
+        run: game => Games.setInSteam(game, true)
+    }
+
     DMenuDivider {}
 
     Action {

@@ -92,7 +92,17 @@ Singleton {
         });
     }
 
+    signal removeAsked(var game)
+
     function launch(game, makeExecutable) {
+        if (find(game.id)?.gone) {
+            ToastService.show(game.launcher ? I18n.tr("%1 is not installed in %2 any more").arg(game.name).arg(launcherName(game)) : I18n.tr("%1 is not where it was").arg(game.name), {
+                "duration": 6000,
+                "actionLabel": I18n.tr("Remove"),
+                "action": () => root.removeAsked(game)
+            });
+            return;
+        }
         launchedAt = Date.now();
         call("games.launch", {
             "id": game.id,
@@ -209,7 +219,7 @@ Singleton {
             if (result.steamOpen)
                 steamCloseNeeded(game, listed);
             else
-                ToastService.info(listed ? I18n.tr("%1 is in Steam now").arg(game.name) : I18n.tr("%1 is no longer in Steam").arg(game.name));
+                ToastService.info(listed ? I18n.tr("%1 is up to date in Steam").arg(game.name) : I18n.tr("%1 is no longer in Steam").arg(game.name));
         });
     }
 

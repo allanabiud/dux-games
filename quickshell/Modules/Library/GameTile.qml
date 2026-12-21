@@ -64,6 +64,7 @@ Item {
             anchors.fill: parent
             game: root.game
             kind: root.kind
+            opacity: root.game?.gone ? Theme.goneOpacity : 1
             iconSize: Math.round(Math.min(parent.width, parent.height) * (root.small ? 0.7 : 0.45))
         }
 
