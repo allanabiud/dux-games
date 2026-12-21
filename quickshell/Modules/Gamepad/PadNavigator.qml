@@ -1,8 +1,10 @@
 import QtQuick
 import qs.Common
 import qs.DCommon.Widgets
+import qs.Modules.Library
 import qs.Services
-import "../DCommon/Common/FocusNavigation.js" as FocusNavigation
+import qs.Widgets
+import "../../DCommon/Common/FocusNavigation.js" as FocusNavigation
 
 // Moves through the window with a gamepad. Lists, menus and buttons get the keys they already know; forms and
 // settings, which the keyboard crosses with Tab, are crossed by where things are on screen.
@@ -52,10 +54,10 @@ Item {
                 "name": "settings",
                 "scope": settings.item?.page ?? null
             };
-        if (within(focusItem, library.toolbarItem))
+        if (within(focusItem, library.toolbar))
             return {
                 "name": "toolbar",
-                "scope": library.toolbarItem
+                "scope": library.toolbar
             };
         return {
             "name": focusItem === null || within(focusItem, surface) ? "page" : "menu"

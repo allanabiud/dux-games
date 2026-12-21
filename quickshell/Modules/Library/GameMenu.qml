@@ -2,6 +2,7 @@ import QtQuick
 import qs.Common
 import qs.DCommon.Widgets
 import qs.Services
+import qs.Widgets
 
 // What can be done with one game of the library.
 DMenu {

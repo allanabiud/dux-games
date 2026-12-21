@@ -12,8 +12,6 @@ Singleton {
     property var action: null
     property bool active: false
 
-    readonly property int offerDuration: 10000
-
     function show(msg, opts) {
         opts = opts || {};
         message = msg;
@@ -42,7 +40,7 @@ Singleton {
         timer.stop();
     }
 
-    readonly property Timer _timeout: Timer {
+    Timer {
         id: timer
         repeat: false
         onTriggered: root.dismiss()

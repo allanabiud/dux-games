@@ -6,6 +6,7 @@ import Quickshell.Widgets
 import qs.Common
 import qs.DCommon.Widgets
 import qs.Services
+import qs.Widgets
 
 // One game at a time in front of its own artwork, with its neighbours along the bottom.
 FocusScope {

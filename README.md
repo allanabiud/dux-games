@@ -125,7 +125,8 @@ dux-games/
 ├── quickshell/         # The UI
 │   ├── Common/         # Theme, settings, paths
 │   ├── Services/       # Bridges to the backend
-│   └── Modules/        # Window, library, game page, dialogs, settings
+│   ├── Widgets/        # Pieces used in several places
+│   └── Modules/        # Window, library, game page, dialogs, gamepad, settings
 ├── dux-qml-common/     # Shared widget library (submodule, linked as quickshell/DCommon)
 ├── dux-qt-runtime/     # UI runtime (submodule, only built with QTRUNTIME=1)
 └── assets/             # Icons, desktop entry and screenshots

@@ -27,7 +27,8 @@ Go backend and CLI. `dgames run` serves a unix socket and starts the UI as `dgam
 
 - Common/ - Theme, SettingsData, SettingsDefaults, I18n, Paths
 - Services/ - Backend (the socket client), Games, Artwork, Gamepad, ToastService
-- Modules/ - MainWindow, the library and its views, GamePage, dialogs, Settings/
+- Widgets/ - artwork, buttons, menus and dialog bases that several modules use
+- Modules/ - MainWindow and GamePage, with Library/, Dialogs/, Gamepad/ and Settings/ in folders of their own
 
 `shell.qml` hands the app singletons to DCommon at startup. When bumping dux-qml-common, compare the stubs in its `Common/` and `Services/` with ours and add anything new.
 
@@ -55,7 +56,7 @@ Go backend and CLI. `dgames run` serves a unix socket and starts the UI as `dgam
 - The backend reads gamepads only while the window is active, so games get them to themselves. The UI turns presses into key events (`KeySender.qml`), and `PadNavigator.qml` decides where they go.
 - A control the gamepad should reach needs `activeFocusOnTab` or a focusable D* widget, and has to act on Return.
 - Use `MenuAction` for menu rows, not `DMenuItem`. A `DMenuItem` keeps the focus after a click, so Return runs it again the next time the menu opens.
-- A new dialog goes into the `dialogs` list of `PadNavigator` in MainWindow.
+- A new dialog goes into the `dialogs` list in MainWindow, which the gamepad follows.
 - Dropdowns open in a window of their own, so the gamepad changes their value in place.
 
 ## Names

@@ -3,6 +3,7 @@ import Quickshell.Widgets
 import qs.Common
 import qs.DCommon.Widgets
 import qs.Services
+import qs.Widgets
 
 Item {
     id: root

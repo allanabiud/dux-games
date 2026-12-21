@@ -4,6 +4,7 @@ import qs.Common
 import qs.DCommon.Settings
 import qs.DCommon.Widgets
 import qs.Services
+import qs.Widgets
 
 OverlayDialog {
     id: root

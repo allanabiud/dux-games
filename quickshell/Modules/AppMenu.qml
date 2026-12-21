@@ -1,6 +1,8 @@
 import QtQuick
 import qs.Common
 import qs.DCommon.Widgets
+import qs.Modules.Library
+import qs.Widgets
 
 // What is otherwise only a key or a small button away, for a gamepad.
 DMenu {

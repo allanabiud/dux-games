@@ -6,7 +6,6 @@ OverlayDialog {
     id: root
 
     property string message: ""
-    property string subject: ""
     property string confirmText: I18n.tr("Delete", "confirm dialog default confirm button")
     property bool danger: true
 

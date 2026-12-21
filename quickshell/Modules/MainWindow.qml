@@ -5,8 +5,12 @@ import Quickshell
 import Quickshell.Widgets
 import qs.Common
 import qs.DCommon.Widgets
+import qs.Modules.Dialogs
+import qs.Modules.Gamepad
+import qs.Modules.Library
 import qs.Modules.Settings
 import qs.Services
+import qs.Widgets
 import "../DCommon/Common/WindowFit.js" as WindowFit
 
 FloatingWindow {
@@ -170,7 +174,7 @@ FloatingWindow {
         Shortcut {
             sequences: [StandardKey.Find]
             enabled: window.onLibrary
-            onActivated: library.focusSearch()
+            onActivated: library.toolbar.focusSearch()
         }
 
         Shortcut {
@@ -303,9 +307,9 @@ FloatingWindow {
         }
 
         PadHints {
-            readonly property bool fits: window.onLibrary ? library.toolbarRoom > width : surface.width > width + Theme.iconButtonSize * 4
+            readonly property bool fits: window.onLibrary ? library.toolbar.room > width : surface.width > width + Theme.iconButtonSize * 4
 
-            x: window.onLibrary ? library.toolbarMiddle - width / 2 : (surface.width - width) / 2
+            x: window.onLibrary ? library.toolbar.middle - width / 2 : (surface.width - width) / 2
             y: window.onLibrary ? header.height + (Theme.fieldHeightLarge - height) / 2 : Math.max(header.height, Theme.spacingL)
             visible: Gamepad.inUse && fits && !window.settingsOpen && !window.asleep
             hints: window.onLibrary ? [[Gamepad.labels.accept, I18n.tr("Open")], [Gamepad.labels.play, I18n.tr("Play")], [Gamepad.labels.menu, I18n.tr("Options")], [Gamepad.labels.previous + " " + Gamepad.labels.next, I18n.tr("View")], [Gamepad.labels.more, I18n.tr("Menu")]] : [[Gamepad.labels.accept, I18n.tr("Select")], [Gamepad.labels.play, I18n.tr("Play")], [Gamepad.labels.back, I18n.tr("Back")]]

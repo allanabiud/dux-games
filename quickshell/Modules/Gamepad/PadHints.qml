@@ -4,6 +4,7 @@ import QtQuick
 import qs.Common
 import qs.DCommon.Widgets
 import qs.Services
+import qs.Widgets
 
 // What the gamepad's buttons do here.
 Rectangle {

@@ -5,6 +5,7 @@ import Quickshell
 import qs.Common
 import qs.DCommon.Widgets
 import qs.Services
+import qs.Widgets
 
 FocusScope {
     id: root
@@ -37,10 +38,7 @@ FocusScope {
     ]
     readonly property var view: views.find(view => view.key === SettingsData.viewMode) ?? views[0]
     readonly property string artKind: grid.layout.kind
-    readonly property Item toolbarItem: toolbar
-    // The space the toolbar leaves between the search and the buttons.
-    readonly property real toolbarRoom: toolbar.width - actions.width - search.width - Theme.spacingL * 2
-    readonly property real toolbarMiddle: toolbar.x + search.width + (toolbar.width - actions.width - search.width) / 2
+    property alias toolbar: toolbar
     readonly property bool immersive: view.key === "carousel" && shown.length > 0
     property bool showHidden: false
     readonly property int hiddenCount: Games.games.filter(game => game.hidden).length
@@ -52,7 +50,7 @@ FocusScope {
             "added": (a, b) => b.added - a.added || a.name.localeCompare(b.name)
         })
     readonly property var shown: {
-        const words = search.text.trim().toLowerCase().split(/\s+/);
+        const words = toolbar.searchText.trim().toLowerCase().split(/\s+/);
         return Games.games.filter(game => !!game.hidden === showingHidden && words.every(word => game.name.toLowerCase().includes(word))).sort(sorters[SettingsData.sortBy] ?? sorters.name);
     }
 
@@ -110,7 +108,7 @@ FocusScope {
     }
 
     Keys.onPressed: event => {
-        if (searchFocused() || event.key !== Qt.Key_Menu && !(event.key === Qt.Key_F10 && event.modifiers & Qt.ShiftModifier))
+        if (toolbar.searchFocused() || event.key !== Qt.Key_Menu && !(event.key === Qt.Key_F10 && event.modifiers & Qt.ShiftModifier))
             return;
         openMenu();
         event.accepted = true;
@@ -128,31 +126,17 @@ FocusScope {
         }
     }
 
-    function focusSearch() {
-        search.forceActiveFocus();
-        search.selectAll();
-    }
-
-    // The field that types sits inside the search field, which is no focus scope of its own.
-    function searchFocused() {
-        for (let item = root.Window.activeFocusItem; item; item = item.parent) {
-            if (item === search)
-                return true;
-        }
-        return false;
-    }
-
     // Within the page only, so a view that changes behind a dialog, settings or a search leaves them the keyboard.
     function preferView() {
-        if (!searchFocused())
+        if (!toolbar.searchFocused())
             (immersive ? carousel : grid).focus = true;
     }
 
     // True when there was a search to end.
     function endSearch() {
-        if (search.text === "" && !searchFocused())
+        if (toolbar.searchText === "" && !toolbar.searchFocused())
             return false;
-        search.text = "";
+        toolbar.searchText = "";
         focusGrid();
         return true;
     }
@@ -181,12 +165,12 @@ FocusScope {
             startIndex: root.selected
             onSelected: index => root.selected = Math.max(0, index)
             onOpened: id => root.gameOpened(id)
-            onSearchRequested: root.focusSearch()
+            onSearchRequested: toolbar.focusSearch()
             onMenuRequested: (game, at) => root.showMenu(game, at)
         }
     }
 
-    Item {
+    LibraryToolbar {
         id: toolbar
 
         anchors.top: parent.top
@@ -195,170 +179,20 @@ FocusScope {
         anchors.right: parent.right
         anchors.leftMargin: Theme.spacingL
         anchors.rightMargin: Theme.spacingL
-        height: Theme.fieldHeightLarge
-
-        DSearchField {
-            id: search
-
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(360, toolbar.width - actions.width - Theme.spacingM)
-            placeholderText: I18n.tr("Search games")
-            keyForwardTargets: []
-            Keys.onDownPressed: root.focusGrid()
-            Keys.onEscapePressed: root.endSearch()
-            onAccepted: {
-                if (root.shown.length > 0)
-                    root.gameOpened(root.shown[0].id);
-            }
+        views: root.views
+        view: root.view
+        canShowHidden: root.hiddenCount > 0
+        showingHidden: root.showingHidden
+        onHiddenToggled: root.showHidden = !root.showingHidden
+        onLeaveRequested: root.focusGrid()
+        onSearchEnded: root.endSearch()
+        onSearchAccepted: {
+            if (root.shown.length > 0)
+                root.gameOpened(root.shown[0].id);
         }
-
-        Row {
-            id: actions
-
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.spacingXS
-
-            DActionButton {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: root.hiddenCount > 0
-                buttonSize: Theme.iconButtonSize
-                iconName: root.showingHidden ? "visibility" : "visibility_off"
-                tooltipText: root.showingHidden ? I18n.tr("Show the library") : I18n.tr("Show hidden games")
-                onClicked: root.showHidden = !root.showingHidden
-            }
-
-            DActionButton {
-                id: viewButton
-
-                anchors.verticalCenter: parent.verticalCenter
-                buttonSize: Theme.iconButtonSize
-                iconName: root.view.icon
-                tooltipText: I18n.tr("View")
-                onClicked: viewMenu.get().openAt(0, height)
-            }
-
-            DActionButton {
-                id: sortButton
-
-                anchors.verticalCenter: parent.verticalCenter
-                buttonSize: Theme.iconButtonSize
-                iconName: "sort"
-                tooltipText: I18n.tr("Sort")
-                onClicked: sortMenu.get().openAt(0, height)
-            }
-
-            DActionButton {
-                anchors.verticalCenter: parent.verticalCenter
-                buttonSize: Theme.iconButtonSize
-                iconName: "settings"
-                tooltipText: I18n.tr("Settings")
-                onClicked: root.settingsRequested()
-            }
-
-            DButton {
-                id: addButton
-
-                anchors.verticalCenter: parent.verticalCenter
-                text: I18n.tr("Add")
-                iconName: "add"
-                onClicked: addMenu.get().openAt(0, height)
-            }
-        }
-    }
-
-    OnDemand {
-        id: viewMenu
-
-        sourceComponent: DMenu {
-            parent: viewButton
-
-            Repeater {
-                model: root.views
-
-                MenuAction {
-                    required property var modelData
-                    required property int index
-
-                    text: modelData.label
-                    iconName: modelData.icon
-                    shortcutText: "Ctrl+" + (index + 1)
-                    checked: root.view === modelData
-                    onClicked: {
-                        SettingsData.viewMode = modelData.key;
-                        viewMenu.item.close();
-                        root.focusGrid();
-                    }
-                }
-            }
-        }
-    }
-
-    OnDemand {
-        id: sortMenu
-
-        sourceComponent: DMenu {
-            parent: sortButton
-
-            Repeater {
-                model: [
-                    {
-                        "key": "name",
-                        "label": I18n.tr("Name")
-                    },
-                    {
-                        "key": "recent",
-                        "label": I18n.tr("Last played")
-                    },
-                    {
-                        "key": "playtime",
-                        "label": I18n.tr("Playtime")
-                    },
-                    {
-                        "key": "added",
-                        "label": I18n.tr("Recently added")
-                    }
-                ]
-
-                MenuAction {
-                    required property var modelData
-
-                    text: modelData.label
-                    checked: SettingsData.sortBy === modelData.key
-                    onClicked: {
-                        SettingsData.sortBy = modelData.key;
-                        sortMenu.item.close();
-                    }
-                }
-            }
-        }
-    }
-
-    OnDemand {
-        id: addMenu
-
-        sourceComponent: DMenu {
-            parent: addButton
-
-            MenuAction {
-                text: I18n.tr("Import a folder of games")
-                iconName: "create_new_folder"
-                onClicked: {
-                    addMenu.item.close();
-                    root.importRequested();
-                }
-            }
-
-            MenuAction {
-                text: I18n.tr("Add one game")
-                iconName: "stadia_controller"
-                onClicked: {
-                    addMenu.item.close();
-                    root.addRequested();
-                }
-            }
-        }
+        onSettingsRequested: root.settingsRequested()
+        onImportRequested: root.importRequested()
+        onAddRequested: root.addRequested()
     }
 
     DLinearProgress {
@@ -436,7 +270,7 @@ FocusScope {
         Keys.onUpPressed: event => {
             event.accepted = currentIndex < columns;
             if (event.accepted)
-                root.focusSearch();
+                toolbar.focusSearch();
         }
         Keys.onReturnPressed: {
             if (currentIndex >= 0 && currentIndex < root.shown.length)
@@ -475,7 +309,7 @@ FocusScope {
 
         DIcon {
             anchors.horizontalCenter: parent.horizontalCenter
-            name: search.text ? "search_off" : "stadia_controller"
+            name: toolbar.searchText ? "search_off" : "stadia_controller"
             size: 56
             color: Theme.surfaceVariantText
         }
@@ -483,14 +317,14 @@ FocusScope {
         StyledText {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
-            text: search.text ? I18n.tr("No game matches \"%1\"").arg(search.text) : I18n.tr("No games yet")
+            text: toolbar.searchText ? I18n.tr("No game matches \"%1\"").arg(toolbar.searchText) : I18n.tr("No games yet")
             font.pixelSize: Theme.fontSizeXLarge
             wrapMode: Text.Wrap
         }
 
         StyledText {
             width: parent.width
-            visible: !search.text
+            visible: !toolbar.searchText
             horizontalAlignment: Text.AlignHCenter
             text: I18n.tr("Pick the folder you keep your Linux games in, and choose which ones to add.")
             color: Theme.surfaceVariantText
@@ -501,8 +335,8 @@ FocusScope {
             id: importButton
 
             anchors.horizontalCenter: parent.horizontalCenter
-            visible: !search.text
-            Keys.onUpPressed: root.focusSearch()
+            visible: !toolbar.searchText
+            Keys.onUpPressed: toolbar.focusSearch()
             onVisibleChanged: {
                 if (visible && grid.activeFocus)
                     forceActiveFocus();

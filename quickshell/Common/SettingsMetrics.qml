@@ -16,7 +16,6 @@ DSettings.SettingsTokens {
     readonly property real sidebarGroupGap: Theme.spacingS
     readonly property real searchBarGap: Theme.spacingM
     readonly property real dropdownWidth: 220
-    readonly property real dropdownChrome: Theme.spacingS * 2 + Theme.spacingXS + Theme.iconSize + Theme.spacingM
     // On light surfaces the rows are the white cards, so the pane stays at the host tone, the sidebar recesses under it and controls step down to chips
     readonly property color sidebarColor: Theme.lightSurfaces ? Theme.foregroundColor(Theme.hostRecessSurface, true) : "transparent"
     readonly property color paneColor: Theme.lightSurfaces ? "transparent" : Theme.floatingWindowPaneSurface

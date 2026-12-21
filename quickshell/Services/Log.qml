@@ -19,7 +19,6 @@ Singleton {
     readonly property int level: _parseLevel(Quickshell.env("DGAMES_LOG_LEVEL"))
 
     readonly property string _logFilePath: Quickshell.env("DGAMES_LOG_FILE") || ""
-    readonly property bool _useColor: !Quickshell.env("NO_COLOR") && Quickshell.env("DGAMES_LOG_NO_COLOR") !== "1"
 
     function scoped(module) {
         return {

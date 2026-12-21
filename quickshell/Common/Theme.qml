@@ -229,7 +229,6 @@ Singleton {
     // A hovered light chip lands on the dim host tone, so a chip straight on the host takes the card tone there
     readonly property color hostChipSurface: lightSurfaces ? cardSurface : chipSurface
     // Path and search fields: set off from the light toolbar, recessed into the dark one
-    readonly property color toolbarFieldSurface: lightSurfaces ? chipSurface : surfaceContainerLowest
     // A region of the host set back from the rest, like a sidebar. Dark lifts the neighboring pane instead; a light pane cannot rise under white cards.
     readonly property color hostRecessSurface: lightSurfaces ? Tonal.dropTone(hostSurface, Tonal.LIGHT_RECESS_DROP) : hostSurface
     readonly property color tooltipSurface: inverseSurface
@@ -431,7 +430,6 @@ Singleton {
     }
     readonly property real densityStepS: densityLevel * spacingXS
     readonly property real densityStepM: densityLevel * spacingS
-    readonly property real densityStepXS: densityLevel * spacingXXS
     readonly property real groupedListGap: spacingXXS
     readonly property real groupedListInnerRadius: cornerRadiusXS
     readonly property real groupedListOuterRadius: cornerRadiusL
@@ -485,7 +483,6 @@ Singleton {
         }
     }
     readonly property real scrimAlpha: 0.55
-    readonly property real drawerMinAlpha: 0.92
     readonly property color scrimColor: currentThemeData.scrim || "#000000"
     // A light scrim has to end up below the dim host, so it starts one host step under it
     readonly property color backdropColor: lightSurfaces ? Tonal.dropTone(surfaceLadder.host, Tonal.LIGHT_HOST_DROP) : scrimColor
@@ -562,7 +559,6 @@ Singleton {
     readonly property bool floatingWindowForegroundLayers: SettingsData.floatingWindowForegroundLayers
     readonly property real floatingWindowForegroundTransparency: unitClamp(SettingsData.floatingWindowForegroundTransparency)
     readonly property real floatingWindowForegroundAlpha: Surface.foregroundAlpha(floatingWindowForegroundLayers, floatingWindowForegroundTransparency)
-    readonly property bool translucentWindows: floatingWindowTransparency < 1
     readonly property real popupTransparency: floatingWindowTransparency
     readonly property bool foregroundLayers: floatingWindowForegroundLayers
     readonly property real foregroundLayerTransparency: floatingWindowForegroundTransparency
