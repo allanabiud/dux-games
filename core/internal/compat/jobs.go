@@ -337,13 +337,8 @@ func (m *Manager) prepare(ctx context.Context, g library.Game) (Launch, error) {
 	if !errors.Is(err, ErrNoUmu) {
 		return launch, err
 	}
-	if _, err := exec.LookPath("python3"); err != nil {
-		return Launch{}, ErrNoPython
-	}
-	ctx, cancel := context.WithTimeout(ctx, umuLimit)
-	defer cancel()
-	if _, err := m.needUmu(ctx); err != nil {
-		return Launch{}, fmt.Errorf("cannot get umu, which starts Proton: %w", err)
+	if _, err := m.getUmu(ctx); err != nil {
+		return Launch{}, err
 	}
 	return m.Finder.Prepare(g)
 }

@@ -48,6 +48,8 @@ type Game struct {
 	Hidden      bool              `json:"hidden,omitempty"`
 	Favorite    bool              `json:"favorite,omitempty"`
 	Collections []string          `json:"collections,omitempty"`
+	// SteamRuntime starts a Linux game in Steam's runtime, for one that misses libraries on the system.
+	SteamRuntime bool `json:"steamRuntime,omitempty"`
 	// NoFixes keeps Proton from using what umu knows about the game.
 	NoFixes bool `json:"noFixes,omitempty"`
 	// NoDXVK keeps Wine drawing Direct3D itself.
@@ -155,7 +157,7 @@ func (l *Library) Save(g Game) (Game, error) {
 		old.Name, old.Exec, old.Args, old.Dir = g.Name, g.Exec, g.Args, g.Dir
 		old.Env, old.Hidden, old.NoFixes, old.NoDXVK = maps.Clone(g.Env), g.Hidden, g.NoFixes, g.NoDXVK
 		old.Wrapper, old.Tools, old.Gamescope = g.Wrapper, slices.Clone(g.Tools), g.Gamescope
-		old.Launcher = g.Launcher
+		old.Launcher, old.SteamRuntime = g.Launcher, g.SteamRuntime && g.Platform != Windows
 		old.Platform, old.Runner, old.Prefix, old.Dlls = g.Platform, g.Runner, g.Prefix, maps.Clone(g.Dlls)
 		saved = old.clone()
 	})
