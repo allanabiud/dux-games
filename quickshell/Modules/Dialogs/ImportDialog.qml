@@ -18,7 +18,8 @@ OverlayDialog {
     readonly property var selected: shown.filter(item => !skipped[keyOf(item)])
     readonly property var logos: ({
             "lutris": ["lutris", "net.lutris.Lutris"],
-            "steam": ["steam", "com.valvesoftware.Steam"]
+            "steam": ["steam", "com.valvesoftware.Steam"],
+            "heroic": ["com.heroicgameslauncher.hgl", "heroic"]
         })
     property bool scanning: false
     property string failure: ""

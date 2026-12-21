@@ -62,7 +62,8 @@ Singleton {
 
     readonly property var launcherNames: ({
             "lutris": "Lutris",
-            "steam": "Steam"
+            "steam": "Steam",
+            "heroic": "Heroic"
         })
 
     function duration(seconds) {
