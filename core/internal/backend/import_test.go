@@ -19,8 +19,8 @@ func TestImportFromLutris(t *testing.T) {
 	db, err := sql.Open("sqlite", filepath.Join(data, "pga.db"))
 	require.NoError(t, err)
 	defer db.Close()
-	_, err = db.Exec(`CREATE TABLE games (id INTEGER PRIMARY KEY, name TEXT, runner TEXT, directory TEXT, configpath TEXT, playtime REAL, lastplayed INTEGER, installed INTEGER);
-		INSERT INTO games VALUES (1, 'Mine', 'linux', '', 'mine-1', 2, 1700000000, 1), (2, 'Console', 'mednafen', '', '', 1, 0, 1)`)
+	_, err = db.Exec(`CREATE TABLE games (id INTEGER PRIMARY KEY, name TEXT, slug TEXT, runner TEXT, directory TEXT, configpath TEXT, playtime REAL, lastplayed INTEGER, installed INTEGER);
+		INSERT INTO games VALUES (1, 'Mine', 'mine', 'linux', '', 'mine-1', 2, 1700000000, 1), (2, 'Console', '', 'mednafen', '', '', 1, 0, 1)`)
 	require.NoError(t, err)
 
 	scan := func() (map[string]any, []any) {

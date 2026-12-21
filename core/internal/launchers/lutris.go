@@ -27,9 +27,9 @@ type lutris struct {
 }
 
 type lutrisGame struct {
-	id, name, runner, dir, config string
-	hours                         float64
-	lastPlayed                    int64
+	id, name, slug, runner, dir, config string
+	hours                               float64
+	lastPlayed                          int64
 }
 
 func lutrisInstalls() []lutris {
@@ -80,7 +80,7 @@ func (l lutris) games(where string, args ...any) ([]lutrisGame, error) {
 		return nil, err
 	}
 	defer db.Close()
-	rows, err := db.Query(`SELECT id, COALESCE(name, ''), COALESCE(runner, ''), COALESCE(directory, ''), COALESCE(configpath, ''),
+	rows, err := db.Query(`SELECT id, COALESCE(name, ''), COALESCE(slug, ''), COALESCE(runner, ''), COALESCE(directory, ''), COALESCE(configpath, ''),
 		CAST(COALESCE(playtime, 0) AS REAL), CAST(COALESCE(lastplayed, 0) AS INTEGER) FROM games WHERE `+where+` ORDER BY name COLLATE NOCASE`, args...)
 	if err != nil {
 		return nil, err
@@ -89,7 +89,7 @@ func (l lutris) games(where string, args ...any) ([]lutrisGame, error) {
 	var games []lutrisGame
 	for rows.Next() {
 		var g lutrisGame
-		if err := rows.Scan(&g.id, &g.name, &g.runner, &g.dir, &g.config, &g.hours, &g.lastPlayed); err != nil {
+		if err := rows.Scan(&g.id, &g.name, &g.slug, &g.runner, &g.dir, &g.config, &g.hours, &g.lastPlayed); err != nil {
 			return nil, err
 		}
 		games = append(games, g)
@@ -99,7 +99,7 @@ func (l lutris) games(where string, args ...any) ([]lutrisGame, error) {
 
 // convert is false for a game whose files are gone.
 func (l lutris) convert(from lutrisGame) (library.Game, bool) {
-	game := library.Game{Name: from.name, Playtime: int64(from.hours * 3600), LastPlayed: from.lastPlayed}
+	game := library.Game{Name: from.name, Playtime: int64(from.hours * 3600), LastPlayed: from.lastPlayed, Icon: l.icon(from.slug)}
 	settings := l.settings(from)
 	exe := text(settings["game"], "exe")
 	if exe != "" {
@@ -130,6 +130,19 @@ func (l lutris) convert(from lutrisGame) (library.Game, bool) {
 	}
 	addSystem(&game, settings)
 	return game, true
+}
+
+func (l lutris) icon(slug string) string {
+	for _, path := range []string{
+		filepath.Join(filepath.Dir(l.data), "icons/hicolor/128x128/apps/lutris_"+slug+".png"),
+		filepath.Join(l.data, "coverart", slug+".jpg"),
+		filepath.Join(l.data, "coverart", slug+".png"),
+	} {
+		if slug != "" && isFile(path) {
+			return path
+		}
+	}
+	return ""
 }
 
 // settings puts what is set for the game over what is set for its runner and for everything.

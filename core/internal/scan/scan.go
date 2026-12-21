@@ -31,6 +31,8 @@ type Found struct {
 	// Args and WorkDir belong to Exec, not to the alternatives.
 	Args    string `json:"args,omitempty"`
 	WorkDir string `json:"workDir,omitempty"`
+	// Place is the folder or launcher data it was found in.
+	Place string `json:"place"`
 	// Source is the launcher it was found in, and Game everything that one knows about it.
 	Source string        `json:"source,omitempty"`
 	Game   *library.Game `json:"game,omitempty"`

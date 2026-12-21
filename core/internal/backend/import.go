@@ -69,7 +69,7 @@ func (s *search) addLauncher(from launchers.Source, runnerNamed func(string) str
 		game.Runner = runnerNamed(game.Runner)
 		game.Tools = slices.DeleteFunc(game.Tools, func(tool string) bool { return !tools[tool] })
 		s.found = append(s.found, scan.Found{
-			Name: game.Name, Dir: game.Dir, Exec: game.Exec, Platform: game.Platform, Alternatives: []string{}, Source: from.Kind, Game: &game,
+			Place: from.Path, Icon: game.Icon, Name: game.Name, Dir: game.Dir, Exec: game.Exec, Platform: game.Platform, Alternatives: []string{}, Source: from.Kind, Game: &game,
 		})
 	}
 	if source.New+source.Known > 0 || source.Error != "" {
@@ -98,6 +98,7 @@ func (s *search) addFolder(path string) {
 		case s.seen[game.Exec], slices.ContainsFunc(game.Alternatives, func(path string) bool { return s.seen[path] }):
 		default:
 			source.New++
+			game.Place = dir
 			s.found = append(s.found, game)
 		}
 		s.seen[game.Exec] = true

@@ -34,7 +34,7 @@ func makeLutris(t *testing.T, data string, rows ...string) {
 	db, err := sql.Open("sqlite", filepath.Join(data, "pga.db"))
 	require.NoError(t, err)
 	defer db.Close()
-	_, err = db.Exec(`CREATE TABLE games (id INTEGER PRIMARY KEY, name TEXT, runner TEXT, directory TEXT, configpath TEXT, playtime REAL, lastplayed INTEGER, installed INTEGER)`)
+	_, err = db.Exec(`CREATE TABLE games (id INTEGER PRIMARY KEY, name TEXT, slug TEXT, runner TEXT, directory TEXT, configpath TEXT, playtime REAL, lastplayed INTEGER, installed INTEGER)`)
 	require.NoError(t, err)
 	for _, row := range rows {
 		_, err = db.Exec("INSERT INTO games VALUES (" + row + ")")
@@ -46,13 +46,13 @@ func TestLutrisGames(t *testing.T) {
 	home := newHome(t)
 	data := filepath.Join(home, ".local/share/lutris")
 	makeLutris(t, data,
-		`1, 'Native', 'linux', NULL, 'native-1', 1.5, 1700000000, 1`,
-		`2, 'Windows', 'wine', '`+home+`/Games/win', 'windows-2', NULL, NULL, 1`,
-		`3, 'Console', 'mednafen', '', 'console-3', 0, 0, 1`,
-		`4, 'Gone', 'linux', '', 'gone-4', 0, 0, 1`,
-		`5, 'Not installed', 'linux', '', '', 3, 0, 0`,
-		`6, 'On Steam', 'steam', '', '', 0, 0, 1`,
-		`7, 'No prefix', 'wine', '', 'noprefix-7', 0, 0, 1`,
+		`1, 'Native', 'game', 'linux', NULL, 'native-1', 1.5, 1700000000, 1`,
+		`2, 'Windows', 'game', 'wine', '`+home+`/Games/win', 'windows-2', NULL, NULL, 1`,
+		`3, 'Console', 'game', 'mednafen', '', 'console-3', 0, 0, 1`,
+		`4, 'Gone', 'game', 'linux', '', 'gone-4', 0, 0, 1`,
+		`5, 'Not installed', 'game', 'linux', '', '', 3, 0, 0`,
+		`6, 'On Steam', 'game', 'steam', '', '', 0, 0, 1`,
+		`7, 'No prefix', 'game', 'wine', '', 'noprefix-7', 0, 0, 1`,
 	)
 	native := write(t, filepath.Join(home, "Games/native/start.sh"), "#!/bin/sh\n")
 	windows := write(t, filepath.Join(home, "Games/win/drive_c/Game/game.exe"), "")
@@ -65,19 +65,21 @@ func TestLutrisGames(t *testing.T) {
 	write(t, data+"/games/gone-4.yml", "game:\n  exe: /nowhere/start.sh\n")
 	write(t, data+"/games/noprefix-7.yml", "game:\n  exe: "+loose+"\n")
 
+	icon := write(t, data+"/coverart/game.jpg", "")
+
 	sources := Sources()
 	require.Len(t, sources, 1)
 	require.NoError(t, sources[0].Err)
 	assert.Equal(t, []library.Game{
-		{Name: "Console", Launcher: "lutris:3"},
+		{Name: "Console", Icon: icon, Launcher: "lutris:3"},
 		{
-			Name: "Native", Exec: native, Args: `--skip "intro video"`, Dir: filepath.Dir(native), Playtime: 5400, LastPlayed: 1700000000,
+			Name: "Native", Icon: icon, Exec: native, Args: `--skip "intro video"`, Dir: filepath.Dir(native), Playtime: 5400, LastPlayed: 1700000000,
 			Env: map[string]string{"EVERYWHERE": "1", "OVER": "game"}, Wrapper: "nice -n 5",
 			Tools: []string{library.MangoHud, library.Gamescope}, Gamescope: "-W 1920 -H 1080",
 		},
-		{Name: "No prefix", Launcher: "lutris:7"},
+		{Name: "No prefix", Icon: icon, Launcher: "lutris:7"},
 		{
-			Name: "Windows", Exec: windows, Dir: filepath.Dir(windows), Platform: library.Windows, Prefix: filepath.Join(home, "Games/win"),
+			Name: "Windows", Icon: icon, Exec: windows, Dir: filepath.Dir(windows), Platform: library.Windows, Prefix: filepath.Join(home, "Games/win"),
 			Runner: "GE-Proton11-1", Env: map[string]string{"EVERYWHERE": "1", "OVER": "all"},
 			Dlls: map[string]string{"dinput8": "n,b", "winmm": ""},
 		},
@@ -87,7 +89,7 @@ func TestLutrisGames(t *testing.T) {
 func TestLutrisFromFlathub(t *testing.T) {
 	home := newHome(t)
 	app := filepath.Join(home, ".var/app/net.lutris.Lutris")
-	makeLutris(t, app+"/data/lutris", `9, 'Mine (2)', 'linux', '', 'mine-9', 0, 0, 1`)
+	makeLutris(t, app+"/data/lutris", `9, 'Mine (2)', 'game', 'linux', '', 'mine-9', 0, 0, 1`)
 	exe := write(t, filepath.Join(home, "mine"), "")
 	write(t, app+"/config/lutris/games/mine-9.yml", "game:\n  exe: "+exe+"\n")
 	bin := t.TempDir()
