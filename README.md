@@ -51,7 +51,6 @@ Arguments, working folder and environment variables for each game, and MangoHud,
 
 ## Planned
 
-- [ ] On-screen keyboard for gamepads
 - [ ] Import from Steam, Heroic and Lutris
 
 ## Installation
@@ -118,7 +117,7 @@ dgames ipc games.stop id=<id>   # Stop it
 | Start | Options | + | Settings |
 | Back | Create | − | Menu: hidden games, fullscreen, close |
 
-Typing and picking files need a keyboard or mouse.
+A on a text field opens an on-screen keyboard. Picking files needs a keyboard or mouse.
 
 ## Files
 

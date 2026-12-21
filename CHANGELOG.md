@@ -5,6 +5,7 @@
 ### New Features
 
 - Favorites, and collections with names of your own. The library can show just one of them, and LT and RT go through them.
+- An on-screen keyboard for gamepads. A on a text field opens it.
 - Windows games through Wine or Proton. Each game gets its own prefix.
 - Importing a games folder finds Windows games too. A game that has a Linux version next to it is added as that.
 - Game installers: Add > Game installer runs a Windows or Linux installer, finds the game afterwards and adds it. Windows ones get a new prefix, and GOG's Linux ones are unpacked without their own setup.
