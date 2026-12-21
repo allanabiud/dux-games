@@ -90,9 +90,8 @@ func (a axis) scale(value int32) float64 {
 
 // mapper turns raw input events into actions. The D-pad and the stick are both directions.
 type mapper struct {
-	actions  map[uint16]string
-	axes     map[uint16]axis
-	useStick bool
+	actions map[uint16]string
+	axes    map[uint16]axis
 
 	stickX, stickY float64
 	// A stick counts once it has been seen in the middle: one that is stuck or leant on never starts.
@@ -104,8 +103,8 @@ type mapper struct {
 	pressed    []string
 }
 
-func newMapper(actions map[uint16]string, axes map[uint16]axis, useStick bool) *mapper {
-	m := &mapper{actions: actions, axes: axes, useStick: useStick, dpad: map[uint16]bool{}}
+func newMapper(actions map[uint16]string, axes map[uint16]axis) *mapper {
+	m := &mapper{actions: actions, axes: axes, dpad: map[uint16]bool{}}
 	m.move(absX, axes[absX].start)
 	m.move(absY, axes[absY].start)
 	m.stickReady = m.centred()
@@ -181,13 +180,8 @@ func (m *mapper) report() []string {
 }
 
 func (m *mapper) direction() string {
-	x := m.hatX + side(m.dpad[btnRight]) - side(m.dpad[btnLeft])
-	y := m.hatY + side(m.dpad[btnDown]) - side(m.dpad[btnUp])
-	if d := towards(x, y, 0.5, m.held); d != "" {
+	if d := m.dpadDirection(); d != "" {
 		return d
-	}
-	if !m.useStick {
-		return ""
 	}
 	if !m.stickReady {
 		m.stickReady = m.centred()
@@ -198,6 +192,21 @@ func (m *mapper) direction() string {
 		threshold = stickRelease
 	}
 	return towards(m.stickX, m.stickY, threshold, m.held)
+}
+
+func (m *mapper) dpadDirection() string {
+	x := m.hatX + side(m.dpad[btnRight]) - side(m.dpad[btnLeft])
+	y := m.hatY + side(m.dpad[btnDown]) - side(m.dpad[btnUp])
+	return towards(x, y, 0.5, m.held)
+}
+
+// dropStick ignores the stick until it has been in the middle again. False when the D-pad is what is held.
+func (m *mapper) dropStick() bool {
+	if m.dpadDirection() != "" {
+		return false
+	}
+	m.stickReady, m.held = false, ""
+	return true
 }
 
 func (m *mapper) centred() bool { return math.Hypot(m.stickX, m.stickY) < stickCentred }

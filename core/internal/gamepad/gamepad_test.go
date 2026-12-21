@@ -17,7 +17,7 @@ func stickMapper(startX int32) *mapper {
 		absX: {-32768, 32767, startX}, absY: {-32768, 32767, 0},
 		absHatX: {-1, 1, 0}, absHatY: {-1, 1, 0},
 	}
-	return newMapper(actionsOf(LayoutXbox, vendorMicrosoft, "xpad"), axes, true)
+	return newMapper(actionsOf(LayoutXbox, vendorMicrosoft, "xpad"), axes)
 }
 
 func at(m *mapper, code uint16, value int32) []string {
@@ -47,11 +47,16 @@ func TestStuckStickIsIgnoredUntilCentred(t *testing.T) {
 	assert.Equal(t, []string{"left"}, at(m, absX, -32768))
 }
 
-func TestStickCanBeTurnedOff(t *testing.T) {
+func TestStickThatGetsStuckIsDropped(t *testing.T) {
 	m := stickMapper(0)
-	m.useStick = false
-	assert.Empty(t, at(m, absX, 32767))
-	assert.Equal(t, []string{"up"}, at(m, absHatY, -1))
+	assert.Equal(t, []string{"left"}, at(m, absX, -30000))
+	assert.True(t, m.dropStick())
+	assert.Empty(t, at(m, absX, -29500))
+	assert.Equal(t, []string{"right"}, at(m, absHatX, 1), "the D-pad works meanwhile")
+	assert.False(t, m.dropStick(), "holding the D-pad has no limit")
+	at(m, absHatX, 0)
+	at(m, absX, 0)
+	assert.Equal(t, []string{"left"}, at(m, absX, -30000))
 }
 
 func TestLostEventsStartOver(t *testing.T) {
@@ -137,7 +142,7 @@ func TestWatcherFollowsPads(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(w.Close)
 	assert.Empty(t, w.Pads())
-	w.Listen(true, true)
+	w.Listen(true)
 
 	pipe := input.add(t, "event1", "Pad", padKeys)
 	<-changes
@@ -157,7 +162,7 @@ func TestWatcherFollowsPads(t *testing.T) {
 	time.Sleep(repeatInterval * 3)
 	assert.Empty(t, presses, "a released direction stops repeating")
 
-	w.Listen(false, true)
+	w.Listen(false)
 	send(t, pipe, evKey, btnSouth, 1)
 	time.Sleep(50 * time.Millisecond)
 	assert.Empty(t, presses, "a game has the pad to itself")
@@ -165,4 +170,35 @@ func TestWatcherFollowsPads(t *testing.T) {
 	require.NoError(t, os.Remove(filepath.Join(input.dev, "event1")))
 	<-changes
 	assert.Empty(t, w.Pads())
+}
+
+func TestStuckStickStopsRepeating(t *testing.T) {
+	old := stickLimit
+	stickLimit = 700 * time.Millisecond
+	input := newFakeInput(t)
+	pipe := input.add(t, "event1", "Pad", "7cdb000000000000 0 0 0 0")
+	presses := make(chan Press, 64)
+	w, err := New(func(p Press) { presses <- p }, func() {})
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		w.Close()
+		time.Sleep(50 * time.Millisecond)
+		stickLimit = old
+	})
+	w.Listen(true)
+
+	send(t, pipe, evAbs, absX, -30000)
+	assert.Equal(t, "left", next(t, presses).Action)
+	assert.True(t, next(t, presses).Repeat)
+	time.Sleep(stickLimit + repeatInterval)
+	for len(presses) > 0 {
+		<-presses
+	}
+	send(t, pipe, evAbs, absX, -29000)
+	time.Sleep(repeatDelay + repeatInterval)
+	assert.Empty(t, presses)
+
+	send(t, pipe, evAbs, absX, 0)
+	send(t, pipe, evAbs, absX, 30000)
+	assert.Equal(t, Press{Action: "right", Layout: LayoutXbox}, next(t, presses))
 }

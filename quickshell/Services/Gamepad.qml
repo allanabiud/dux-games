@@ -54,8 +54,7 @@ Singleton {
     property bool asking: false
     property string asked: ""
     readonly property string wish: JSON.stringify({
-        "on": listening,
-        "stick": SettingsData.gamepadStick
+        "on": listening
     })
 
     signal pressed(string action, bool repeated)

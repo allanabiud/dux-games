@@ -241,7 +241,7 @@ func (b *Backend) handleVersion(_ context.Context, w *ipc.ConnWriter, req ipc.Re
 // handleListen opens the gamepads while the window is in use, and lets go of them for a game.
 func (b *Backend) handleListen(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
 	if b.pads != nil {
-		b.pads.Listen(req.GetOr("on", false), req.GetOr("stick", true))
+		b.pads.Listen(req.GetOr("on", false))
 	}
 	w.Respond(req.ID, map[string]any{"ok": true})
 }

@@ -21,9 +21,9 @@ type inputMask struct {
 	codes uint64
 }
 
-// prepare reads the range of each axis, and asks the kernel to wake us only for what is used. Triggers and an
-// unused stick would otherwise keep reporting every tremble.
-func prepare(file *os.File, useStick bool) map[uint16]axis {
+// prepare reads the range of each axis, and asks the kernel to wake us only for what is used. Triggers and the
+// right stick would otherwise keep reporting every tremble.
+func prepare(file *os.File) map[uint16]axis {
 	axes := map[uint16]axis{
 		absX: {-32768, 32767, 0}, absY: {-32768, 32767, 0},
 		absHatX: {-1, 1, 0}, absHatY: {-1, 1, 0},
@@ -39,11 +39,7 @@ func prepare(file *os.File, useStick bool) map[uint16]axis {
 				axes[code] = axis{info.low, info.high, info.value}
 			}
 		}
-		wanted := []uint16{absHatX, absHatY}
-		if useStick {
-			wanted = append(wanted, absX, absY)
-		}
-		setMask(fd, evAbs, wanted, axisCount/8)
+		setMask(fd, evAbs, []uint16{absX, absY, absHatX, absHatY}, axisCount/8)
 		setMask(fd, evKey, []uint16{btnSouth, btnEast, btnNorth, btnWest, btnTL, btnTR, btnSelect, btnStart, btnUp, btnDown, btnLeft, btnRight}, keyMaskSize)
 	})
 	return axes

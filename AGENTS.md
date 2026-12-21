@@ -38,7 +38,7 @@ Go backend and CLI. `dgames run` serves a unix socket and starts the UI as `dgam
 - Everything has to work with mouse, keyboard and gamepad. See below.
 - QML uses Theme tokens instead of hardcoded colors, spacing or other constants.
 - Use the D* widgets in DCommon/ instead of raw ListView/Flickable/ScrollView. Do not edit DCommon/ here, it belongs to dux-qml-common.
-- All user-facing text goes through `I18n.tr()`. Keep it short and plain: "Turn off if your stick drifts", not a sentence explaining the feature.
+- All user-facing text goes through `I18n.tr()`. Keep it short and plain: "F11 toggles fullscreen", not a sentence explaining the feature.
 - Go must build and test with `CGO_ENABLED=0`. No cgo dependencies.
 - Do not start editing code in response to a question.
 - Avoid comments where names and code can say it. If one is needed, keep it to a line or two.

@@ -82,14 +82,6 @@ SettingsPage {
             settingKey: "gamepad"
         }
 
-        ToggleRow {
-            visible: SettingsData.gamepad
-            text: I18n.tr("Left stick navigation")
-            description: I18n.tr("Turn off if your stick drifts")
-            keywords: "controller analog drift dead zone"
-            settingKey: "gamepadStick"
-        }
-
         Repeater {
             model: SettingsData.gamepad && Gamepad.connected ? [["accept", I18n.tr("Select")], ["back", I18n.tr("Back")], ["play", I18n.tr("Play")], ["menu", I18n.tr("Game options")], ["previous", I18n.tr("Previous tab")], ["next", I18n.tr("Next tab")], ["settings", I18n.tr("Settings")], ["more", I18n.tr("Menu")]] : []
 

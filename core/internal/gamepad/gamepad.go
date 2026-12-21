@@ -32,6 +32,9 @@ var (
 	sysDir = "/sys/class/input"
 )
 
+// stickLimit is how long a stick may point one way before it counts as stuck there.
+var stickLimit = 5 * time.Second
+
 type Pad struct {
 	Name   string `json:"name"`
 	Layout string `json:"layout"`
@@ -58,7 +61,6 @@ type Watcher struct {
 	// By event name. Devices that are no gamepad are kept as nil, so they are looked at once.
 	devices   map[string]*device
 	listening bool
-	useStick  bool
 	closed    bool
 }
 
@@ -100,13 +102,13 @@ func (w *Watcher) Pads() []Pad {
 	return pads
 }
 
-func (w *Watcher) Listen(on, useStick bool) {
+func (w *Watcher) Listen(on bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.closed || on == w.listening && useStick == w.useStick {
+	if w.closed || on == w.listening {
 		return
 	}
-	w.listening, w.useStick = on, useStick
+	w.listening = on
 	for _, d := range w.devices {
 		w.release(d)
 		w.open(d)
@@ -247,8 +249,8 @@ func (w *Watcher) open(d *device) {
 		return
 	}
 	d.file = file
-	axes := prepare(file, w.useStick)
-	go w.read(file, d.pad.Layout, newMapper(d.actions, axes, w.useStick))
+	axes := prepare(file)
+	go w.read(file, d.pad.Layout, newMapper(d.actions, axes))
 }
 
 func (w *Watcher) release(d *device) {
@@ -274,11 +276,17 @@ func (w *Watcher) read(file *os.File, layout string, m *mapper) {
 	defer file.Close()
 	buf := make([]byte, eventSize*64)
 	held := ""
+	var since time.Time
 	for {
 		n, err := file.Read(buf)
 		if errors.Is(err, os.ErrDeadlineExceeded) {
 			if !w.current(file) {
 				return
+			}
+			if time.Since(since) > stickLimit && m.dropStick() {
+				held = ""
+				_ = file.SetReadDeadline(time.Time{})
+				continue
 			}
 			w.onPress(Press{Action: held, Repeat: true, Layout: layout})
 			_ = file.SetReadDeadline(time.Now().Add(repeatInterval))
@@ -300,7 +308,7 @@ func (w *Watcher) read(file *os.File, layout string, m *mapper) {
 		if m.held == held {
 			continue
 		}
-		held = m.held
+		held, since = m.held, time.Now()
 		deadline := time.Time{}
 		if held != "" {
 			deadline = time.Now().Add(repeatDelay)

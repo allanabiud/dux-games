@@ -11,7 +11,6 @@ var DEFAULTS = {
     viewMode: "cover",
     startFullscreen: false,
     gamepad: true,
-    gamepadStick: true,
     titleBar: "auto",
     themeMode: "auto",
     colorSource: "auto",

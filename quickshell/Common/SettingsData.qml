@@ -53,7 +53,6 @@ Singleton {
     property alias viewMode: adapter.viewMode
     property alias startFullscreen: adapter.startFullscreen
     property alias gamepad: adapter.gamepad
-    property alias gamepadStick: adapter.gamepadStick
     property alias windowWidth: adapter.windowWidth
     property alias windowHeight: adapter.windowHeight
 
@@ -140,7 +139,6 @@ Singleton {
             property string viewMode: "cover"
             property bool startFullscreen: false
             property bool gamepad: true
-            property bool gamepadStick: true
             property int windowWidth: 1080
             property int windowHeight: 720
         }
