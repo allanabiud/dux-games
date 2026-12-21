@@ -14,6 +14,7 @@ Requires:       qt6-qtsvg
 Requires:       qt6-qtwayland
 Recommends:     qt6-qtimageformats
 Recommends:     xdg-desktop-portal
+Recommends:     xz
 
 %description
 A library for Linux native games with artwork, playtime and gamepad support.

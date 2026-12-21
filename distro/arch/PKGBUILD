@@ -8,7 +8,8 @@ url="https://github.com/allanabiud/dux-games"
 license=(MIT Apache-2.0 BSD-3-Clause OFL-1.1)
 depends=(dux-qt-runtime hicolor-icon-theme qt6-declarative qt6-svg)
 optdepends=('qt6-imageformats: WebP artwork'
-            'xdg-desktop-portal: pick files and folders')
+            'xdg-desktop-portal: pick files and folders'
+            'xz: Proton-CachyOS builds')
 makedepends=(git go make)
 options=(!debug)
 
