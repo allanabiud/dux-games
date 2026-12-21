@@ -70,6 +70,13 @@ Item {
             {
                 accent: "blue",
                 index: 2,
+                label: I18n.tr("Runners"),
+                hint: I18n.tr("Wine and Proton for Windows games"),
+                icon: "wine_bar"
+            },
+            {
+                accent: "blue",
+                index: 3,
                 label: I18n.tr("Appearance"),
                 hint: I18n.tr("Theme, title bar and motion"),
                 icon: "palette"
@@ -77,7 +84,7 @@ Item {
         ], [
             {
                 accent: "purple",
-                index: 3,
+                index: 4,
                 label: I18n.tr("About"),
                 hint: I18n.tr("Version, folders and credits"),
                 icon: "info"

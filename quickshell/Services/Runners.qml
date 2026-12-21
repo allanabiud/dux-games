@@ -6,21 +6,48 @@ import Quickshell
 import qs.Common
 import qs.Services
 
-// What can run Windows games. Looked up when something shows it, since Wine and Proton come and go outside the app.
+// What runs Windows games. Only subscribes when something shows it.
 Singleton {
     id: root
 
     property var runners: []
+    // What games without a runner of their own start with, and what that is when nothing was chosen.
     property string standard: ""
+    property string automatic: ""
+    property string chosen: ""
+    property bool vulkan: true
     property bool loaded: false
+    property var builds: []
+    property bool loadingBuilds: false
+    property string buildsFailure: ""
 
+    function take(state) {
+        runners = state.runners;
+        standard = state.default;
+        automatic = state.automatic;
+        chosen = state.chosen;
+        vulkan = state.vulkan;
+        loaded = true;
+    }
+
+    // Wine and Proton come and go outside the app too.
     function refresh() {
         Backend.call("runners.list", {}, result => {
-            if (result.error)
-                return;
-            root.runners = result.runners;
-            root.standard = result.default;
-            root.loaded = true;
+            if (!result.error)
+                root.take(result);
+        });
+    }
+
+    function loadBuilds() {
+        if (loadingBuilds)
+            return;
+        loadingBuilds = true;
+        buildsFailure = "";
+        Backend.call("runners.available", {}, result => {
+            root.loadingBuilds = false;
+            root.buildsFailure = result.error || "";
+            if (!result.error)
+                root.builds = result.builds;
         });
     }
 
@@ -35,4 +62,6 @@ Singleton {
         const id = game.runner || standard;
         return id ? label(id) : I18n.tr("Nothing installed");
     }
+
+    Component.onCompleted: Backend.subscribe("runners", state => root.take(state))
 }

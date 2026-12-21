@@ -58,6 +58,10 @@ Singleton {
         }, result => {
             if (!result.needsExecutable) {
                 focusUntil = Date.now() + 120000;
+                if (result.settingUp)
+                    ToastService.show(I18n.tr("Setting up Windows for %1. This takes longer the first time.").arg(game.name), {
+                        "duration": 6000
+                    });
                 return;
             }
             ToastService.show(I18n.tr("%1 is not marked as executable").arg(game.name), {

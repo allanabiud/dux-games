@@ -145,7 +145,7 @@ Item {
                 turn(dropdown, action === "left" ? -1 : 1);
                 return;
             }
-            if (find(focusItem, item => typeof item.stepBy === "function" || typeof item.focusSegment === "function")) {
+            if (find(focusItem, item => typeof item.stepBy === "function" || item instanceof DTabBar || typeof item.focusSegment === "function")) {
                 sender.item.press(key);
                 return;
             }

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Common
 import qs.DCommon.Widgets
+import qs.Services
 import qs.Widgets
 
 // The search and the buttons above the library.
@@ -17,6 +18,7 @@ Item {
     property string platform: ""
     property bool canChoosePlatform: false
     property alias searchText: search.text
+    readonly property var downloadsPopup: downloadsMenu.item
     // The space between the search and the buttons.
     readonly property real room: width - actions.width - search.width - Theme.spacingL * 2
     readonly property real middle: x + search.width + (width - actions.width - search.width) / 2
@@ -67,6 +69,27 @@ Item {
         spacing: Theme.spacingXS
 
         DActionButton {
+            id: downloadsButton
+
+            anchors.verticalCenter: parent.verticalCenter
+            visible: Downloads.names.length > 0
+            buttonSize: Theme.iconButtonSize
+            iconName: Downloads.working.length > 0 ? "download" : "pause"
+            iconSize: Theme.iconSizeSmall
+            tooltipText: I18n.tr("Downloads")
+            Accessible.name: tooltipText
+            onClicked: downloadsMenu.get().openAt(0, height)
+
+            DRingGauge {
+                anchors.fill: parent
+                anchors.margins: Theme.spacingXS
+                strokeWidth: Theme.spacingXXS
+                value: Downloads.progress
+                ringColor: Downloads.working.length > 0 ? Theme.primary : Theme.outline
+            }
+        }
+
+        DActionButton {
             anchors.verticalCenter: parent.verticalCenter
             visible: root.canShowHidden
             buttonSize: Theme.iconButtonSize
@@ -111,6 +134,14 @@ Item {
             text: I18n.tr("Add")
             iconName: "add"
             onClicked: addMenu.get().openAt(0, height)
+        }
+    }
+
+    OnDemand {
+        id: downloadsMenu
+
+        sourceComponent: DownloadsMenu {
+            parent: downloadsButton
         }
     }
 
