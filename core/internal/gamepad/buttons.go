@@ -42,6 +42,8 @@ const (
 	// How much further the other axis must go before a held stick changes direction.
 	stickTurn = 0.2
 
+	repeating = "play"
+
 	triggerPress   = 0.5
 	triggerRelease = 0.3
 )
@@ -142,8 +144,10 @@ type mapper struct {
 	hatX, hatY float64
 	dpad       map[uint16]bool
 	held       string
-	dropped    bool
-	pressed    []string
+	// The button that deletes on the on-screen keyboard, which repeats like a direction.
+	deleting bool
+	dropped  bool
+	pressed  []string
 }
 
 func newMapper(actions map[uint16]string, axes map[uint16]axis) *mapper {
@@ -187,6 +191,7 @@ func (m *mapper) reset() {
 	m.stickReady = false
 	m.hatX, m.hatY = 0, 0
 	m.held = ""
+	m.deleting = false
 	m.pressed = nil
 	clear(m.dpad)
 	for _, t := range m.triggers {
@@ -206,7 +211,11 @@ func (m *mapper) key(code uint16, value int32) {
 			return
 		}
 	}
-	if action := m.actions[code]; action != "" && value == 1 {
+	action := m.actions[code]
+	if action == repeating {
+		m.deleting = value != 0
+	}
+	if action != "" && value == 1 {
 		m.pressed = append(m.pressed, action)
 	}
 }
@@ -246,6 +255,9 @@ func (m *mapper) report() []string {
 	if next != m.held && next != "" {
 		out = append(out, next)
 	}
+	if next == "" && m.deleting {
+		next = repeating
+	}
 	m.held = next
 	return out
 }
@@ -271,9 +283,9 @@ func (m *mapper) dpadDirection() string {
 	return towards(x, y, 0.5, m.held)
 }
 
-// dropStick ignores the stick until it has been in the middle again. False when the D-pad is what is held.
+// dropStick ignores the stick until it has been in the middle again. False when something else is held.
 func (m *mapper) dropStick() bool {
-	if m.dpadDirection() != "" {
+	if m.dpadDirection() != "" || m.held == repeating {
 		return false
 	}
 	m.stickReady, m.held = false, ""

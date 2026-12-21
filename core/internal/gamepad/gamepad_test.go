@@ -82,6 +82,19 @@ func TestButtonsFollowTheirPlaceOnThePad(t *testing.T) {
 	assert.Equal(t, "back", nintendo[btnSouth])
 }
 
+func TestTheDeletingButtonRepeats(t *testing.T) {
+	m := stickMapper(0)
+	m.feed(evKey, btnNorth, 1)
+	assert.Equal(t, []string{"play"}, m.feed(evSyn, synReport, 0), "pressed once")
+	assert.Equal(t, "play", m.held)
+	assert.False(t, m.dropStick(), "holding it has no limit")
+	assert.Equal(t, []string{"left"}, at(m, absX, -30000))
+	assert.Empty(t, at(m, absX, 0))
+	m.feed(evKey, btnNorth, 0)
+	assert.Empty(t, m.feed(evSyn, synReport, 0))
+	assert.Empty(t, m.held)
+}
+
 func TestTriggers(t *testing.T) {
 	stick, pull := axis{-32768, 32767, 0}, axis{0, 255, 0}
 	press := func(m *mapper, code uint16, value int32) []string {
