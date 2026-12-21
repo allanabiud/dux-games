@@ -12,6 +12,8 @@ OverlayDialog {
     property string failure: ""
     readonly property bool isNew: !game.id
     readonly property bool windows: Games.isWindows(game)
+    // Another launcher starts this one, with its own settings.
+    readonly property string launcher: game.launcher || ""
     property bool useFixes: true
     // What Proton knows the game as, null until the answer is there.
     property var known: null
@@ -53,7 +55,7 @@ OverlayDialog {
 
     // Set while the game comes from an installer that just ran.
     property bool installed: false
-    readonly property bool complete: nameField.text.trim() !== "" && execField.text.trim() !== ""
+    readonly property bool complete: nameField.text.trim() !== "" && (launcher !== "" || execField.text.trim() !== "")
 
     property string tab: "game"
     readonly property var tabs: [
@@ -67,14 +69,16 @@ OverlayDialog {
                 "text": I18n.tr("Windows")
             }
         ] : []),
-        {
-            "key": "launch",
-            "text": I18n.tr("Launch")
-        },
-        {
-            "key": "environment",
-            "text": I18n.tr("Environment")
-        }
+        ...(launcher ? [] : [
+            {
+                "key": "launch",
+                "text": I18n.tr("Launch")
+            },
+            {
+                "key": "environment",
+                "text": I18n.tr("Environment")
+            }
+        ])
     ]
     readonly property int tabIndex: tabs.findIndex(entry => entry.key === tab)
 
@@ -268,6 +272,7 @@ OverlayDialog {
                 "hidden": game.hidden === true,
                 "env": variables.collect(),
                 "platform": game.platform || "",
+                "launcher": launcher,
                 "icon": game.icon || "",
                 "runner": runnerRow.runner,
                 "prefix": prefixField.text.trim(),
@@ -304,6 +309,7 @@ OverlayDialog {
     Row {
         width: parent.width
         spacing: Theme.spacingS
+        visible: root.tabs.length > 1
 
         PadButton {
             id: previousHint
@@ -379,6 +385,7 @@ OverlayDialog {
                     PathField {
                         id: execField
                         width: parent.width
+                        visible: root.launcher === ""
                         label: root.windows ? I18n.tr("Windows executable") : I18n.tr("Executable, AppImage or start script")
                         dialogTitle: I18n.tr("Choose the file that starts the game")
                         startDir: root.game.dir || (SettingsData.gamesFolders[0] ?? "")

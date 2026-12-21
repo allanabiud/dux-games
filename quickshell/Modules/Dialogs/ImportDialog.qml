@@ -15,7 +15,23 @@ OverlayDialog {
     property string failure: ""
     property var skipped: ({})
     property var chosenExec: ({})
-    readonly property var selected: found.filter(item => !skipped[item.dir + item.exec])
+    readonly property var selected: found.filter(item => !skipped[keyOf(item)])
+
+    function keyOf(item) {
+        return item.game?.launcher || item.dir + item.exec;
+    }
+
+    function addPlaytime(source) {
+        Games.call("import.playtime", {
+            "kind": source.kind,
+            "path": source.path
+        }, result => {
+            root.sources = root.sources.map(other => other.path === source.path ? Object.assign({}, other, {
+                "playtime": 0
+            }) : other);
+            ToastService.info(I18n.tr("Added %1 of playtime").arg(Games.duration(result.added)));
+        });
+    }
 
     function start() {
         found = [];
@@ -25,8 +41,7 @@ OverlayDialog {
         chosenExec = {};
         folderField.text = "";
         open();
-        if (SettingsData.gamesFolders.length > 0)
-            scan("");
+        scan("");
     }
 
     function addFolder() {
@@ -64,7 +79,7 @@ OverlayDialog {
     }
 
     function toggle(item) {
-        const key = item.dir + item.exec;
+        const key = keyOf(item);
         const next = Object.assign({}, skipped);
         next[key] = !next[key];
         skipped = next;
@@ -72,7 +87,11 @@ OverlayDialog {
 
     function add() {
         const games = selected.map(item => {
-            const exec = chosenExec[item.dir + item.exec] || item.exec;
+            if (item.game)
+                return Object.assign({
+                    "from": item.source
+                }, item.game);
+            const exec = chosenExec[keyOf(item)] || item.exec;
             return {
                 "name": item.name,
                 "exec": exec,
@@ -132,6 +151,8 @@ OverlayDialog {
 
                 width: parent.width
                 source: modelData
+                busy: root.scanning
+                onPlaytimeRequested: root.addPlaytime(modelData)
             }
         }
     }
@@ -156,7 +177,8 @@ OverlayDialog {
 
             required property var modelData
             required property int index
-            readonly property string key: modelData.dir + modelData.exec
+            readonly property string key: root.keyOf(modelData)
+            readonly property string launcher: Games.launcherName(modelData.game)
             readonly property bool picked: !root.skipped[key]
 
             function shorten(path) {
@@ -196,6 +218,7 @@ OverlayDialog {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.iconSizeMedium
                 horizontalAlignment: Text.AlignHCenter
+                visible: row.launcher === ""
                 game: row.modelData
                 color: Theme.surfaceVariantText
                 opacity: row.picked ? 1 : 0.6
@@ -203,12 +226,25 @@ OverlayDialog {
 
             StyledText {
                 anchors.left: logo.right
-                anchors.right: launcher.left
+                anchors.right: row.modelData.game ? origin.left : launcher.left
                 anchors.margins: Theme.spacingS
                 anchors.verticalCenter: parent.verticalCenter
                 text: row.modelData.name
                 opacity: row.picked ? 1 : 0.6
                 elide: Text.ElideRight
+                wrapMode: Text.NoWrap
+            }
+
+            StyledText {
+                id: origin
+
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.spacingL
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !!row.modelData.game
+                text: row.launcher ? I18n.tr("Starts through %1").arg(row.launcher) : Games.launcherNames[row.modelData.source] ?? ""
+                color: Theme.surfaceVariantText
+                font.pixelSize: Theme.fontSizeSmall
                 wrapMode: Text.NoWrap
             }
 
@@ -219,6 +255,7 @@ OverlayDialog {
                 anchors.rightMargin: Theme.spacingM
                 anchors.verticalCenter: parent.verticalCenter
                 dropdownWidth: Math.min(260, row.width * 0.45)
+                visible: !row.modelData.game
                 enabled: row.picked && row.modelData.alternatives.length > 1
                 options: row.modelData.alternatives.map(path => row.shorten(path))
                 currentValue: row.shorten(root.chosenExec[row.key] || row.modelData.exec)

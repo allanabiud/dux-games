@@ -118,6 +118,7 @@ DMenu {
     }
 
     Action {
+        visible: !root.game?.launcher
         iconName: "folder_open"
         text: I18n.tr("Open game folder")
         run: game => Qt.openUrlExternally(Paths.fileUrl(game.dir || game.exec.replace(/\/[^\/]*$/, "")))

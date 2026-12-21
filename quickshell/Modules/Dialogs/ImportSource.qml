@@ -1,17 +1,23 @@
 import QtQuick
 import qs.Common
 import qs.DCommon.Widgets
+import qs.Services
 
 // A place games are imported from, and what was found there.
 Item {
     id: root
 
     required property var source
+    property bool busy: false
+
+    signal playtimeRequested
+
     readonly property var icons: ({
-            "folder": "folder"
+            "folder": "folder",
+            "lutris": "sports_esports"
         })
 
-    implicitHeight: Math.max(icon.height, texts.height)
+    implicitHeight: Math.max(icon.height, texts.height, take.visible ? take.height : 0)
 
     DIcon {
         id: icon
@@ -27,12 +33,13 @@ Item {
 
         anchors.left: icon.right
         anchors.leftMargin: Theme.spacingM
-        anchors.right: parent.right
+        anchors.right: take.visible ? take.left : parent.right
+        anchors.rightMargin: take.visible ? Theme.spacingM : 0
         anchors.verticalCenter: parent.verticalCenter
 
         StyledText {
             width: parent.width
-            text: Paths.shortenHome(root.source.path)
+            text: Games.launcherNames[root.source.kind] ?? Paths.shortenHome(root.source.path)
             elide: Text.ElideMiddle
             wrapMode: Text.NoWrap
         }
@@ -52,5 +59,17 @@ Item {
             color: root.source.error ? Theme.error : Theme.surfaceVariantText
             wrapMode: Text.Wrap
         }
+    }
+
+    DButton {
+        id: take
+
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        visible: root.source.playtime > 0
+        enabled: !root.busy
+        variant: "tonal"
+        text: I18n.tr("Add %1 of playtime").arg(Games.duration(root.source.playtime))
+        onClicked: root.playtimeRequested()
     }
 }

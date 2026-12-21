@@ -28,11 +28,13 @@ FocusScope {
             "label": I18n.tr("Last played"),
             "value": Games.lastPlayed(game)
         },
-        {
-            "label": I18n.tr("Platform"),
-            "value": windows ? I18n.tr("Windows") : I18n.tr("Linux"),
-            "logo": true
-        },
+        ...(game.launcher ? [] : [
+            {
+                "label": I18n.tr("Platform"),
+                "value": windows ? I18n.tr("Windows") : I18n.tr("Linux"),
+                "logo": true
+            }
+        ]),
         ...(windows ? [
             {
                 "label": I18n.tr("Runs with"),
@@ -47,7 +49,7 @@ FocusScope {
         ] : []),
         {
             "label": I18n.tr("Starts"),
-            "value": Paths.shortenHome(game.exec) + (game.args ? " " + game.args : "")
+            "value": game.launcher ? I18n.tr("Through %1").arg(Games.launcherName(game)) : Paths.shortenHome(game.exec) + (game.args ? " " + game.args : "")
         }
     ] : []
 

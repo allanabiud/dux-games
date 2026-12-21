@@ -53,6 +53,20 @@ Singleton {
         return game?.platform === "windows";
     }
 
+    // The other launcher a game only starts through, or nothing.
+    function launcherName(game) {
+        return launcherNames[game?.launcher?.split(":")[0]] ?? "";
+    }
+
+    readonly property var launcherNames: ({
+            "lutris": "Lutris"
+        })
+
+    function duration(seconds) {
+        const minutes = Math.floor(seconds / 60);
+        return minutes < 60 ? I18n.tr("%1 min").arg(minutes) : I18n.tr("%1 h %2 min").arg(Math.floor(minutes / 60)).arg(minutes % 60);
+    }
+
     // Patches, Wine's settings and the like, which open windows of their own. Winetricks doesn't.
     readonly property bool toolOpen: Object.keys(running).some(id => id.startsWith("tool-") && !(Components.working && id === Components.toolId))
 
@@ -184,12 +198,9 @@ Singleton {
     }
 
     function playtime(game) {
-        const minutes = Math.floor((game.playtime || 0) / 60);
-        if (minutes < 1)
+        if ((game.playtime || 0) < 60)
             return game.lastPlayed ? I18n.tr("Under a minute") : I18n.tr("Not played yet");
-        if (minutes < 60)
-            return I18n.tr("%1 min").arg(minutes);
-        return I18n.tr("%1 h %2 min").arg(Math.floor(minutes / 60)).arg(minutes % 60);
+        return duration(game.playtime);
     }
 
     function lastPlayed(game) {
