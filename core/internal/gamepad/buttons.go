@@ -16,6 +16,8 @@ const (
 	btnWest   = 0x134
 	btnTL     = 0x136
 	btnTR     = 0x137
+	btnTL2    = 0x138
+	btnTR2    = 0x139
 	btnSelect = 0x13a
 	btnStart  = 0x13b
 	btnUp     = 0x220
@@ -24,6 +26,11 @@ const (
 	btnRight  = 0x223
 	absX      = 0x00
 	absY      = 0x01
+	absZ      = 0x02
+	absRX     = 0x03
+	absRZ     = 0x05
+	absGas    = 0x09
+	absBrake  = 0x0a
 	absHatX   = 0x10
 	absHatY   = 0x11
 	axisCount = 0x40
@@ -34,6 +41,9 @@ const (
 	stickCentred = 0.35
 	// How much further the other axis must go before a held stick changes direction.
 	stickTurn = 0.2
+
+	triggerPress   = 0.5
+	triggerRelease = 0.3
 )
 
 const (
@@ -88,10 +98,43 @@ func (a axis) scale(value int32) float64 {
 	return 2*float64(value-a.low)/float64(a.high-a.low) - 1
 }
 
+func (a axis) exists() bool { return a.high > a.low }
+
+// trigger is pressed by its axis, its button, or both, depending on the pad.
+type trigger struct {
+	action         string
+	axis, button   uint16
+	pulled, pushed bool
+}
+
+func (t *trigger) pull(at float64) {
+	threshold := triggerPress
+	if t.pulled {
+		threshold = triggerRelease
+	}
+	t.pulled = (at+1)/2 >= threshold
+}
+
+func (t *trigger) down() bool { return t.pulled || t.pushed }
+
+// triggersOf finds the axes of the triggers. Some pads have the right stick where others have these.
+func triggersOf(axes map[uint16]axis) []*trigger {
+	left := &trigger{action: "previousGroup", button: btnTL2}
+	right := &trigger{action: "nextGroup", button: btnTR2}
+	switch {
+	case axes[absBrake].exists() && axes[absGas].exists():
+		left.axis, right.axis = absBrake, absGas
+	case axes[absRX].exists() && axes[absZ].exists() && axes[absRZ].exists():
+		left.axis, right.axis = absZ, absRZ
+	}
+	return []*trigger{left, right}
+}
+
 // mapper turns raw input events into actions. The D-pad and the stick are both directions.
 type mapper struct {
-	actions map[uint16]string
-	axes    map[uint16]axis
+	actions  map[uint16]string
+	axes     map[uint16]axis
+	triggers []*trigger
 
 	stickX, stickY float64
 	// A stick counts once it has been seen in the middle: one that is stuck or leant on never starts.
@@ -104,7 +147,12 @@ type mapper struct {
 }
 
 func newMapper(actions map[uint16]string, axes map[uint16]axis) *mapper {
-	m := &mapper{actions: actions, axes: axes, dpad: map[uint16]bool{}}
+	m := &mapper{actions: actions, axes: axes, triggers: triggersOf(axes), dpad: map[uint16]bool{}}
+	for _, t := range m.triggers {
+		if t.axis != 0 {
+			t.pull(axes[t.axis].scale(axes[t.axis].start))
+		}
+	}
 	m.move(absX, axes[absX].start)
 	m.move(absY, axes[absY].start)
 	m.stickReady = m.centred()
@@ -141,6 +189,9 @@ func (m *mapper) reset() {
 	m.held = ""
 	m.pressed = nil
 	clear(m.dpad)
+	for _, t := range m.triggers {
+		t.pushed = false
+	}
 }
 
 func (m *mapper) key(code uint16, value int32) {
@@ -149,13 +200,33 @@ func (m *mapper) key(code uint16, value int32) {
 		m.dpad[code] = value != 0
 		return
 	}
+	for _, t := range m.triggers {
+		if code == t.button {
+			m.squeeze(t, func() { t.pushed = value != 0 })
+			return
+		}
+	}
 	if action := m.actions[code]; action != "" && value == 1 {
 		m.pressed = append(m.pressed, action)
 	}
 }
 
+func (m *mapper) squeeze(t *trigger, change func()) {
+	before := t.down()
+	change()
+	if t.down() && !before {
+		m.pressed = append(m.pressed, t.action)
+	}
+}
+
 func (m *mapper) move(code uint16, value int32) {
 	at := m.axes[code].scale(value)
+	for _, t := range m.triggers {
+		if t.axis != 0 && code == t.axis {
+			m.squeeze(t, func() { t.pull(at) })
+			return
+		}
+	}
 	switch code {
 	case absX:
 		m.stickX = at

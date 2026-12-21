@@ -82,6 +82,39 @@ func TestButtonsFollowTheirPlaceOnThePad(t *testing.T) {
 	assert.Equal(t, "back", nintendo[btnSouth])
 }
 
+func TestTriggers(t *testing.T) {
+	stick, pull := axis{-32768, 32767, 0}, axis{0, 255, 0}
+	press := func(m *mapper, code uint16, value int32) []string {
+		m.feed(evKey, code, value)
+		return m.feed(evSyn, synReport, 0)
+	}
+
+	xbox := newMapper(nil, map[uint16]axis{absRX: stick, absZ: pull, absRZ: pull})
+	assert.Empty(t, at(xbox, absRZ, 60), "resting a finger on it")
+	assert.Equal(t, []string{"nextGroup"}, at(xbox, absRZ, 200))
+	assert.Empty(t, at(xbox, absRZ, 110), "still held")
+	assert.Empty(t, at(xbox, absRZ, 0))
+	assert.Equal(t, []string{"previousGroup"}, at(xbox, absZ, 255))
+
+	sony := newMapper(nil, map[uint16]axis{absRX: stick, absZ: pull, absRZ: pull})
+	assert.Equal(t, []string{"previousGroup"}, press(sony, btnTL2, 1))
+	assert.Empty(t, at(sony, absZ, 255), "button and axis are one press")
+	assert.Empty(t, press(sony, btnTL2, 0))
+	at(sony, absZ, 0)
+	assert.Equal(t, []string{"previousGroup"}, press(sony, btnTL2, 1))
+
+	rightStick := axis{0, 65535, 32768}
+	generic := newMapper(nil, map[uint16]axis{absZ: rightStick, absRZ: rightStick, absGas: pull, absBrake: pull})
+	assert.Empty(t, at(generic, absZ, 65535), "the right stick")
+	assert.Equal(t, []string{"nextGroup"}, at(generic, absGas, 255))
+
+	nintendo := newMapper(nil, map[uint16]axis{absRX: stick})
+	assert.Equal(t, []string{"nextGroup"}, press(nintendo, btnTR2, 1))
+
+	held := newMapper(nil, map[uint16]axis{absRX: stick, absZ: {0, 255, 255}, absRZ: pull})
+	assert.Empty(t, at(held, absZ, 250), "pulled since before")
+}
+
 type fakeInput struct{ dev, sys string }
 
 func newFakeInput(t *testing.T) fakeInput {

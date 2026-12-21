@@ -21,8 +21,8 @@ type inputMask struct {
 	codes uint64
 }
 
-// prepare reads the range of each axis, and asks the kernel to wake us only for what is used. Triggers and the
-// right stick would otherwise keep reporting every tremble.
+// prepare reads the range of each axis, and asks the kernel to wake us only for what is used. The right stick
+// would otherwise keep reporting every tremble.
 func prepare(file *os.File) map[uint16]axis {
 	axes := map[uint16]axis{
 		absX: {-32768, 32767, 0}, absY: {-32768, 32767, 0},
@@ -33,14 +33,20 @@ func prepare(file *os.File) map[uint16]axis {
 		return axes
 	}
 	_ = conn.Control(func(fd uintptr) {
-		for code := range axes {
+		for _, code := range []uint16{absX, absY, absHatX, absHatY, absZ, absRX, absRZ, absGas, absBrake} {
 			var info absInfo
 			if _, _, errno := syscall.Syscall(syscall.SYS_IOCTL, fd, eviocgabs+uintptr(code), uintptr(unsafe.Pointer(&info))); errno == 0 {
 				axes[code] = axis{info.low, info.high, info.value}
 			}
 		}
-		setMask(fd, evAbs, []uint16{absX, absY, absHatX, absHatY}, axisCount/8)
-		setMask(fd, evKey, []uint16{btnSouth, btnEast, btnNorth, btnWest, btnTL, btnTR, btnSelect, btnStart, btnUp, btnDown, btnLeft, btnRight}, keyMaskSize)
+		used := []uint16{absX, absY, absHatX, absHatY}
+		for _, t := range triggersOf(axes) {
+			if t.axis != 0 {
+				used = append(used, t.axis)
+			}
+		}
+		setMask(fd, evAbs, used, axisCount/8)
+		setMask(fd, evKey, []uint16{btnSouth, btnEast, btnNorth, btnWest, btnTL, btnTR, btnTL2, btnTR2, btnSelect, btnStart, btnUp, btnDown, btnLeft, btnRight}, keyMaskSize)
 	})
 	return axes
 }
