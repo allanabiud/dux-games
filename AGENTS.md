@@ -14,7 +14,7 @@ Go backend and CLI. `dgames run` serves a unix socket and starts the UI as `dgam
 - internal/backend/ - socket handlers (`routes()` lists them all), artwork, file dialogs. State goes to the UI over topics, and `replayState` sends it to a UI that subscribes later.
 - internal/library/ - the stored games, `library.json`
 - internal/scan/ - finds games in a folder and what starts them
-- internal/runner/ - starts, follows and stops games
+- internal/runner/ - starts, follows and stops games. Each game is started by a small `dgames follow-game` process that outlives the app and records when the game ended.
 - internal/awake/ - keeps the screen awake while a game runs
 - internal/gamepad/ - reads evdev devices
 - internal/sgdb/ - SteamGridDB client

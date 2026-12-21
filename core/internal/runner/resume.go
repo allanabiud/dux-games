@@ -2,6 +2,7 @@ package runner
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -21,7 +22,7 @@ type record struct {
 	Counted time.Duration `json:"counted"`
 }
 
-// Resume picks up the games an earlier run of the app left behind, with the time played since.
+// Resume picks up the games an earlier run of the app left behind, and counts what was played since.
 func (r *Runner) Resume() {
 	data, err := os.ReadFile(r.stateFile)
 	if err != nil {
@@ -32,33 +33,58 @@ func (r *Runner) Resume() {
 		log.Warnf("cannot read the running games: %v", err)
 		return
 	}
-	boot := bootID()
+	missed := map[string]int64{}
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	for id, rec := range records {
-		if rec.Boot != boot || !rec.alive() {
+		if watch, ok := rec.open(); ok {
+			r.sessions[id] = &session{
+				pid:     rec.PID,
+				ticks:   rec.Ticks,
+				started: time.Unix(rec.Started, 0),
+				credit:  time.Now().Add(rec.Counted - awakeTime()),
+			}
+			go func() {
+				waitGone(watch)
+				r.ended(id)
+			}()
 			continue
 		}
-		s := &session{
-			pid:     rec.PID,
-			ticks:   rec.Ticks,
-			started: time.Unix(rec.Started, 0),
-			credit:  time.Now().Add(rec.Counted - awakeTime()),
-			stop:    make(chan struct{}),
+		if end, ok := readEnd(r.endFile(id), rec.Boot); ok {
+			missed[id] = int64((end - rec.Counted).Seconds())
 		}
-		r.sessions[id] = s
-		go r.follow(id, s, nil)
+		_ = os.Remove(r.endFile(id))
 	}
 	r.save()
+	r.mu.Unlock()
+	for id, seconds := range missed {
+		r.played(id, seconds, true)
+	}
 }
 
-// alive rules out another process that got the same number. A launcher may be gone while its game still runs.
-func (rec record) alive() bool {
-	if rec.PID <= 1 || !groupAlive(rec.PID) {
-		return false
+// open returns a handle that stays with this very process. The start time rules out another one with the same number.
+func (rec record) open() (int, bool) {
+	if rec.PID <= 1 || rec.Boot != bootID() {
+		return 0, false
 	}
-	ticks := startTicks(rec.PID)
-	return ticks == "" || ticks == rec.Ticks
+	fd, err := unix.PidfdOpen(rec.PID, 0)
+	if err != nil {
+		return 0, false
+	}
+	if startTicks(rec.PID) != rec.Ticks {
+		_ = unix.Close(fd)
+		return 0, false
+	}
+	return fd, true
+}
+
+func waitGone(fd int) {
+	defer unix.Close(fd)
+	for {
+		_, err := unix.Poll([]unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}}, -1)
+		if !errors.Is(err, unix.EINTR) {
+			return
+		}
+	}
 }
 
 // save expects the lock to be held.
@@ -97,8 +123,7 @@ func startTicks(pid int) string {
 	if err != nil {
 		return ""
 	}
-	stat := string(data)
-	fields := strings.Fields(stat[strings.LastIndexByte(stat, ')')+1:])
+	fields := statFields(string(data))
 	if len(fields) < 20 {
 		return ""
 	}

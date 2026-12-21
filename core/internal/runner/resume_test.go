@@ -2,6 +2,7 @@ package runner
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"testing"
 	"time"
@@ -80,4 +81,24 @@ func TestResumeAfterTheGameEnded(t *testing.T) {
 	r := New(g.Dir, func(string, int64, bool) { t.Error("nothing should be reported") })
 	r.Resume()
 	assert.Empty(t, r.Running())
+}
+
+func TestResumeCountsAGameThatEndedMeanwhile(t *testing.T) {
+	first, g, ended := setup(t, "#!/bin/sh\nexec sleep 60\n", 0o755)
+	require.NoError(t, first.Launch(g))
+	data, err := os.ReadFile(first.stateFile)
+	require.NoError(t, err)
+	records := map[string]record{}
+	require.NoError(t, json.Unmarshal(data, &records))
+	require.NoError(t, first.Stop("g", false))
+	waitEnd(t, ended)
+
+	// What a crashed app leaves behind, read after a reboot.
+	require.NoError(t, os.WriteFile(first.stateFile, data, 0o600))
+	at := records["g"].Counted + 45*time.Second
+	require.NoError(t, os.WriteFile(first.endFile("g"), fmt.Appendf(nil, "%s %d", records["g"].Boot, at), 0o600))
+	r, reports := restarted(t, g.Dir, func(rec *record) { rec.PID = 1 << 30 })
+	assert.Equal(t, report{45, true}, <-reports)
+	assert.Empty(t, r.Running())
+	assert.NoFileExists(t, r.endFile("g"))
 }

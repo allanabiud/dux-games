@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/allanabiud/dux-games/core/internal/runner"
 	"github.com/allanabiud/dux-games/core/internal/sgdb"
 	"github.com/duxlabs-dev/dux-go/ipc"
 	"github.com/stretchr/testify/assert"
@@ -16,6 +17,11 @@ import (
 )
 
 const pngBytes = "\x89PNG\r\n\x1a\n0000"
+
+func TestMain(m *testing.M) {
+	runner.MaybeFollowAndExit()
+	os.Exit(m.Run())
+}
 
 func startBackend(t *testing.T) *Backend {
 	t.Helper()

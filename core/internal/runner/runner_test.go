@@ -3,7 +3,6 @@ package runner
 import (
 	"os"
 	"path/filepath"
-	"syscall"
 	"testing"
 	"time"
 
@@ -11,6 +10,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestMain(m *testing.M) {
+	MaybeFollowAndExit()
+	os.Exit(m.Run())
+}
 
 func setup(t *testing.T, body string, mode os.FileMode) (*Runner, library.Game, chan string) {
 	t.Helper()
@@ -66,16 +70,32 @@ func TestScriptWithoutShebangAndFileWithoutExecBit(t *testing.T) {
 	assert.ErrorIs(t, r.Launch(g), ErrNotExecutable)
 }
 
-func TestParseStat(t *testing.T) {
-	state, group, ok := parseStat("4242 (a (odd) name) Z 1 777 777 0 -1")
-	require.True(t, ok)
-	require.Equal(t, "Z", state)
-	require.Equal(t, 777, group)
-
-	_, _, ok = parseStat("")
-	require.False(t, ok)
+func TestFollowsAGameThatDetaches(t *testing.T) {
+	r, g, ended := setup(t, "#!/bin/sh\nsetsid -f sleep 60\n", 0o755)
+	require.NoError(t, r.Launch(g))
+	time.Sleep(300 * time.Millisecond)
+	assert.Contains(t, r.Running(), "g")
+	require.NoError(t, r.Stop("g", false))
+	waitEnd(t, ended)
 }
 
-func TestLiveGroupIsNotTakenForZombies(t *testing.T) {
-	require.False(t, onlyZombies(syscall.Getpgrp()))
+func TestForceStopsAGameThatRefuses(t *testing.T) {
+	r, g, ended := setup(t, "#!/bin/sh\ntrap '' TERM\nwhile :; do sleep 0.1; done\n", 0o755)
+	require.NoError(t, r.Launch(g))
+	time.Sleep(200 * time.Millisecond)
+	require.NoError(t, r.Stop("g", false))
+	time.Sleep(300 * time.Millisecond)
+	assert.Contains(t, r.Running(), "g")
+	require.NoError(t, r.Stop("g", true))
+	waitEnd(t, ended)
+}
+
+func TestLaunchReportsWhyAGameCannotStart(t *testing.T) {
+	r, g, _ := setup(t, "#!/no/such/interpreter\n", 0o755)
+	assert.ErrorContains(t, r.Launch(g), "cannot start g")
+	assert.Empty(t, r.Running())
+}
+
+func TestStatFieldsSkipTheName(t *testing.T) {
+	assert.Equal(t, []string{"Z", "1", "777"}, statFields("4242 (a (odd) name) Z 1 777"))
 }

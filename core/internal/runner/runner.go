@@ -1,20 +1,19 @@
-// Package runner starts games in their own session and follows them until every process in it is gone.
+// Package runner starts games and follows them until every process they started is gone.
 package runner
 
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
 
 	"github.com/allanabiud/dux-games/core/internal/library"
-	"github.com/duxlabs-dev/dux-go/log"
 )
 
 var (
@@ -23,24 +22,17 @@ var (
 	ErrNotExecutable = errors.New("the file is not marked as executable")
 )
 
-// Launch scripts can leave a game behind for hours, so it is checked rarely until someone asks it to stop.
-const (
-	quietPoll = 2 * time.Second
-	stopPoll  = 250 * time.Millisecond
-)
-
 type session struct {
 	pid     int
 	ticks   string
 	started time.Time
 	credit  time.Time
-	stop    chan struct{}
-	asked   bool
 }
 
 type Runner struct {
 	logDir    string
 	stateFile string
+	endDir    string
 	// played gets the seconds since the last report; ended is true when the game is gone.
 	played func(id string, seconds int64, ended bool)
 
@@ -52,6 +44,7 @@ func New(stateDir string, played func(id string, seconds int64, ended bool)) *Ru
 	return &Runner{
 		logDir:    filepath.Join(stateDir, "logs"),
 		stateFile: filepath.Join(stateDir, "running.json"),
+		endDir:    filepath.Join(stateDir, "ended"),
 		played:    played,
 		sessions:  map[string]*session{},
 	}
@@ -75,40 +68,60 @@ func (r *Runner) Launch(g library.Game) error {
 	if r.sessions[g.ID] != nil {
 		return ErrRunning
 	}
-	if err := os.MkdirAll(r.logDir, 0o700); err != nil {
-		return err
+	for _, dir := range []string{r.logDir, r.endDir} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return err
+		}
 	}
-	out, err := os.Create(filepath.Join(r.logDir, g.ID+".log"))
-	if err != nil {
-		return err
-	}
-	defer out.Close()
-
-	cmd := command(g, args, out)
-	err = cmd.Start()
-	if errors.Is(err, syscall.ENOEXEC) {
-		g.Exec, args = "/bin/sh", append([]string{g.Exec}, args...)
-		cmd = command(g, args, out)
-		err = cmd.Start()
-	}
+	_ = os.Remove(r.endFile(g.ID))
+	pid, err := r.start(g, args)
 	if err != nil {
 		return fmt.Errorf("cannot start %s: %w", g.Name, err)
 	}
 	now := time.Now()
-	s := &session{pid: cmd.Process.Pid, ticks: startTicks(cmd.Process.Pid), started: now, credit: now, stop: make(chan struct{})}
+	s := &session{pid: pid, ticks: startTicks(pid), started: now, credit: now}
 	r.sessions[g.ID] = s
 	r.save()
-	go r.follow(g.ID, s, cmd)
 	return nil
 }
 
-func command(g library.Game, args []string, out *os.File) *exec.Cmd {
-	cmd := exec.Command(g.Exec, args...)
+func (r *Runner) endFile(id string) string { return filepath.Join(r.endDir, id) }
+
+// start returns the process that follows the game, once the game itself is running.
+func (r *Runner) start(g library.Game, args []string) (int, error) {
+	out, err := os.Create(filepath.Join(r.logDir, g.ID+".log"))
+	if err != nil {
+		return 0, err
+	}
+	defer out.Close()
+	status, childStatus, err := os.Pipe()
+	if err != nil {
+		return 0, err
+	}
+	defer status.Close()
+
+	// This path keeps working when an update replaces the binary.
+	cmd := exec.Command("/proc/self/exe", append([]string{followCommand, r.endFile(g.ID), g.Exec}, args...)...)
+	cmd.Args[0] = "dgames"
 	cmd.Dir = g.Dir
 	cmd.Env = environment(g.Env)
 	cmd.Stdout, cmd.Stderr = out, out
+	cmd.ExtraFiles = []*os.File{childStatus}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	return cmd
+	err = cmd.Start()
+	_ = childStatus.Close()
+	if err != nil {
+		return 0, err
+	}
+	if failure, _ := io.ReadAll(status); len(failure) > 0 {
+		_ = cmd.Wait()
+		return 0, errors.New(string(failure))
+	}
+	go func() {
+		_ = cmd.Wait()
+		r.ended(g.ID)
+	}()
+	return cmd.Process.Pid, nil
 }
 
 func environment(extra map[string]string) []string {
@@ -124,25 +137,13 @@ func environment(extra map[string]string) []string {
 	return env
 }
 
-// follow outlives the process it started, which is nil for a resumed game: launch scripts often leave the game behind in the same group.
-func (r *Runner) follow(id string, s *session, cmd *exec.Cmd) {
-	if cmd != nil {
-		if err := cmd.Wait(); err != nil {
-			log.Infof("game %s: %v", id, err)
-		}
-	}
-	poll, stop := quietPoll, s.stop
-	for groupAlive(s.pid) {
-		select {
-		case <-stop:
-			poll, stop = stopPoll, nil
-		case <-time.After(poll):
-		}
-	}
+func (r *Runner) ended(id string) {
 	r.mu.Lock()
+	s := r.sessions[id]
 	delete(r.sessions, id)
 	seconds := s.take()
 	r.save()
+	_ = os.Remove(r.endFile(id))
 	r.mu.Unlock()
 	r.played(id, seconds, true)
 }
@@ -161,15 +162,11 @@ func (r *Runner) Stop(id string, force bool) error {
 	if s == nil {
 		return ErrNotRunning
 	}
-	if !s.asked {
-		s.asked = true
-		close(s.stop)
-	}
 	signal := syscall.SIGTERM
 	if force {
-		signal = syscall.SIGKILL
+		signal = syscall.SIGUSR1
 	}
-	if err := syscall.Kill(-s.pid, signal); err != nil && !errors.Is(err, syscall.ESRCH) {
+	if err := syscall.Kill(s.pid, signal); err != nil && !errors.Is(err, syscall.ESRCH) {
 		return err
 	}
 	return nil
@@ -200,43 +197,4 @@ func (r *Runner) Flush() {
 	for id, seconds := range pending {
 		r.played(id, seconds, false)
 	}
-}
-
-func groupAlive(pgid int) bool {
-	err := syscall.Kill(-pgid, 0)
-	if err != nil && !errors.Is(err, syscall.EPERM) {
-		return false
-	}
-	return !onlyZombies(pgid)
-}
-
-// onlyZombies tells a group of exited processes nobody collected, which still takes signals, from a live one.
-func onlyZombies(pgid int) bool {
-	stats, _ := filepath.Glob("/proc/[0-9]*/stat")
-	found := false
-	for _, path := range stats {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			continue
-		}
-		state, group, ok := parseStat(string(data))
-		if !ok || group != pgid {
-			continue
-		}
-		if state != "Z" && state != "X" {
-			return false
-		}
-		found = true
-	}
-	return found
-}
-
-// parseStat skips the process name, which may itself hold spaces and parentheses.
-func parseStat(stat string) (state string, group int, ok bool) {
-	fields := strings.Fields(stat[strings.LastIndexByte(stat, ')')+1:])
-	if len(fields) < 3 {
-		return "", 0, false
-	}
-	group, err := strconv.Atoi(fields[2])
-	return fields[0], group, err == nil
 }
