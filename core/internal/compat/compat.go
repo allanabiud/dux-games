@@ -157,10 +157,7 @@ func (f *Finder) automatic(runners []Runner) string {
 
 // Prepare makes the prefix if it is new. The runner itself fills it when the game starts.
 func (f *Finder) Prepare(g library.Game) (Launch, error) {
-	id := g.Runner
-	if id == "" {
-		id = f.Default(f.List())
-	}
+	id := f.runnerOf(g)
 	if id == "" {
 		return Launch{}, ErrNoRunner
 	}

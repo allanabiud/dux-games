@@ -31,10 +31,7 @@ type knownGame struct{ title, store, codename, id string }
 
 // Fixes goes by GOG's number for the game, or by a title that only one game has.
 func (f *Finder) Fixes(g library.Game) (fixes Fixes, proton bool) {
-	runner := g.Runner
-	if runner == "" {
-		runner = f.Default(f.List())
-	}
+	runner := f.runnerOf(g)
 	if runner == Wine || !isProton(runner) {
 		return Fixes{}, false
 	}
