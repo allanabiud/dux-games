@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/allanabiud/dux-games/core/internal/library"
 )
 
 const (
@@ -29,6 +31,9 @@ type Found struct {
 	// Args and WorkDir belong to Exec, not to the alternatives.
 	Args    string `json:"args,omitempty"`
 	WorkDir string `json:"workDir,omitempty"`
+	// Source is the launcher it was found in, and Game everything that one knows about it.
+	Source string        `json:"source,omitempty"`
+	Game   *library.Game `json:"game,omitempty"`
 }
 
 type candidate struct {

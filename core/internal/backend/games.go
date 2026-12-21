@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/allanabiud/dux-games/core/internal/install"
+	"github.com/allanabiud/dux-games/core/internal/launchers"
 	"github.com/allanabiud/dux-games/core/internal/library"
 	"github.com/allanabiud/dux-games/core/internal/runner"
 	"github.com/allanabiud/dux-games/core/internal/scan"
@@ -100,7 +102,11 @@ func (b *Backend) saveArt(game library.Game, isNew bool, picked map[string]strin
 }
 
 func (b *Backend) handleImport(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
-	var games []library.Game
+	var games []struct {
+		library.Game
+		// From is the launcher that counted the playtime.
+		From string `json:"from"`
+	}
 	if err := decode(req.Params, "games", &games); err != nil {
 		respond(w, req, nil, err)
 		return
@@ -109,7 +115,10 @@ func (b *Backend) handleImport(_ context.Context, w *ipc.ConnWriter, req ipc.Req
 	failed := []string{}
 	for _, game := range games {
 		game.ID = ""
-		saved, err := b.library.Save(game)
+		saved, err := b.library.Save(game.Game)
+		if err == nil && game.From != "" {
+			err = b.library.AddPlaytime(saved.ID, game.From, game.Playtime, game.LastPlayed)
+		}
 		if err != nil {
 			failed = append(failed, game.Name+": "+err.Error())
 			continue
@@ -209,6 +218,13 @@ func (b *Backend) launch(id string) (settingUp bool, err error) {
 	if _, is := b.runner.Running()[toolKey(id)]; is {
 		return false, errToolRunning
 	}
+	if game.Launcher != "" {
+		start, err := launchers.Through(game.Launcher)
+		if err != nil {
+			return false, fmt.Errorf("cannot start %s: %w", game.Name, err)
+		}
+		return false, b.started(id, b.runner.RunThrough(game, start.Command, start.Process))
+	}
 	if game.Platform == library.Windows {
 		b.compat.UseFixes(&game)
 		through, err := b.compat.Prepare(b.ctx, game)
@@ -225,13 +241,17 @@ func (b *Backend) launch(id string) (settingUp bool, err error) {
 	if len(command) == 0 && len(wrap) > 0 && !isExecutable(game.Exec) {
 		return false, runner.ErrNotExecutable
 	}
-	if err := b.runner.Launch(game, append(wrap, command...)...); err != nil {
-		return false, err
+	return settingUp, b.started(id, b.runner.Launch(game, append(wrap, command...)...))
+}
+
+func (b *Backend) started(id string, err error) error {
+	if err != nil {
+		return err
 	}
 	go b.keepAwake()
 	_ = b.library.Update(id, func(g *library.Game) { g.LastPlayed = time.Now().Unix() })
 	b.publishGames()
-	return settingUp, nil
+	return nil
 }
 
 func isExecutable(path string) bool {
@@ -267,52 +287,6 @@ func (b *Backend) handleStop(_ context.Context, w *ipc.ConnWriter, req ipc.Reque
 	b.additionStopped(id)
 	err := b.runner.Stop(id, params.BoolOpt(req.Params, "force", false))
 	respond(w, req, nil, err)
-}
-
-// importSource is a place games were looked for in, and how many it had.
-type importSource struct {
-	Kind  string `json:"kind"`
-	Path  string `json:"path"`
-	Error string `json:"error"`
-	New   int    `json:"new"`
-	Known int    `json:"known"`
-}
-
-// handleScan looks through every folder it can read, so that an unplugged drive doesn't keep the others from being scanned.
-func (b *Backend) handleScan(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
-	inLibrary := map[string]bool{}
-	for _, game := range b.library.List() {
-		inLibrary[game.Exec] = true
-	}
-	sources := []importSource{}
-	found := []scan.Found{}
-	seen := map[string]bool{}
-	for _, path := range params.StringSlice(req.Params, "folders") {
-		dir, games, err := scanFolder(path)
-		if slices.ContainsFunc(sources, func(s importSource) bool { return s.Path == dir }) {
-			continue
-		}
-		source := importSource{Kind: "folder", Path: dir}
-		if err != nil {
-			source.Error = err.Error()
-		}
-		for _, game := range games {
-			// Folders can lie inside each other.
-			if seen[game.Exec] {
-				continue
-			}
-			seen[game.Exec] = true
-			// A game counts as known whichever of its launchers it was added with.
-			if slices.ContainsFunc(game.Alternatives, func(path string) bool { return inLibrary[path] }) {
-				source.Known++
-				continue
-			}
-			source.New++
-			found = append(found, game)
-		}
-		sources = append(sources, source)
-	}
-	respond(w, req, map[string]any{"sources": sources, "found": found}, nil)
 }
 
 func scanFolder(path string) (string, []scan.Found, error) {

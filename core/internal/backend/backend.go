@@ -224,6 +224,7 @@ func (b *Backend) routes() *ipc.Mux {
 	mux.Handle("runners.setDefault", b.handleRunnerDefault)
 	mux.Handle("runners.remove", b.handleRunnerRemove)
 	mux.Handle("import.scan", b.handleScan)
+	mux.Handle("import.playtime", b.handlePlaytime)
 	mux.Handle("dialog.open", b.handleDialog)
 	mux.Handle("art.setKey", b.handleArtKey)
 	mux.Handle("art.search", b.handleArtSearch)
