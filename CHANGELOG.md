@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.2.0 (2026-12-22)
 
 ### New Features
 
@@ -10,8 +10,8 @@
 - Import from Heroic. GOG games and the ones added by hand start directly, with Heroic's prefix and settings; Epic and Amazon games through Heroic.
 - DXVK for games on Wine where Vulkan works. It is downloaded the first time a game needs it or from the runner settings, and can be turned off for each game.
 - A Steam runtime switch for Linux games that don't open, in Edit > Launch. It is off by default.
-- A note in the controls settings when games cannot open a connected controller, with the package that allows it.
-- A warning when 32-bit graphics drivers are missing, in the runner settings and when a 32-bit game starts.
+- A note in the system settings when games cannot open a connected controller, with the package that allows it.
+- A warning when 32-bit graphics drivers are missing, in the system settings and when a 32-bit game starts.
 - Games that are not installed any more say so, and offer to remove them.
 - Wine and Proton builds of Lutris and Heroic can be chosen as runners.
 - Steam gets a game's new name and artwork the next time it is closed, or through Update in Steam.
