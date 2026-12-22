@@ -2,7 +2,7 @@
 pkgname=dux-games
 pkgver=${VERSION:-0.0.0}
 pkgrel=1
-pkgdesc="Launcher for Linux native games"
+pkgdesc="Launcher for Linux and Windows games"
 arch=(x86_64 aarch64)
 url="https://github.com/allanabiud/dux-games"
 license=(MIT Apache-2.0 BSD-3-Clause OFL-1.1)

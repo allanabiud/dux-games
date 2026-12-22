@@ -2,7 +2,7 @@
 Type=Application
 Name=Dux Games
 GenericName=Game Launcher
-Comment=Launcher for Linux native games
+Comment=Launcher for Linux and Windows games
 Exec=dgames
 Icon=dev.duxlabs.games
 Terminal=false

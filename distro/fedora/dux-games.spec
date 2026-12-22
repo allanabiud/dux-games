@@ -5,7 +5,7 @@
 Name:           dux-games
 Version:        %{app_version}
 Release:        1%{?dist}
-Summary:        Launcher for Linux native games
+Summary:        Launcher for Linux and Windows games
 License:        MIT AND Apache-2.0 AND BSD-3-Clause AND LGPL-3.0-only AND OFL-1.1
 URL:            https://github.com/allanabiud/dux-games
 Requires:       hicolor-icon-theme
@@ -17,7 +17,7 @@ Recommends:     xdg-desktop-portal
 Recommends:     xz
 
 %description
-A library for Linux native games with artwork, playtime and gamepad support.
+A library for Linux and Windows games with artwork, playtime and gamepad support.
 
 %install
 %{checkout}/distro/stage.sh %{buildroot} %{version} usr/share/licenses/%{name} bundle
