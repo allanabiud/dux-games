@@ -1,6 +1,6 @@
 ## What is this?
 
-Dux Games is an MIT-licensed launcher for Linux native games. It is a Go backend with a quickshell UI, built like the Dux Labs apps and sharing their look, but it is its own project and must work without Dux Shell.
+Dux Games is an MIT-licensed game launcher for Linux, for native and Windows games and those of other launchers. It is a Go backend with a quickshell UI, built like the Dux Labs apps and sharing their look, but it is its own project and must work without Dux Shell.
 
 ## Repo Structure
 

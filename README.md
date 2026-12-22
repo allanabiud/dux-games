@@ -3,7 +3,7 @@
 <div align="center">
   <img src="assets/dev.duxlabs.games.svg" alt="Dux Games" width="160">
 
-### A launcher for Linux native games
+### A game launcher for Linux
 
 Built with [dux-qt-runtime](https://github.com/duxlabs-dev/dux-qt-runtime) and [Go](https://go.dev/)
 
@@ -11,12 +11,12 @@ Built with [dux-qt-runtime](https://github.com/duxlabs-dev/dux-qt-runtime) and [
 
 </div>
 
-Dux Games is a standalone game launcher for Linux. It looks and feels like the rest of the dux desktop and picks up Dux Shell's colors when DMS is running, but it works fine on its own. Not affiliated with [Dux Labs](https://duxlabs.dev).
+Your Linux and Windows games in one place, with those from Steam, Lutris and Heroic. Uses Dux Shell's colors when it runs, and works without it. Not affiliated with [Dux Labs](https://duxlabs.dev).
 
 ## Features
 
 **Game library**
-Import from your games folders, Lutris, Steam and Heroic, or add games one by one. Search, sort and hide games, put them in collections, and see your playtime.
+Import from your games folders, Steam, Lutris and Heroic, or add games one by one. Search, sort and hide games, put them in collections, and see your playtime.
 
 **Views**
 Covers, banners, icons and a carousel, with a page for each game.
@@ -24,8 +24,14 @@ Covers, banners, icons and a carousel, with a page for each game.
 **Artwork**
 Covers, banners, logos and icons from [SteamGridDB](https://www.steamgriddb.com). Needs a free API key.
 
+**Windows games**
+Played through Wine or Proton, with each game in its own prefix. Get and update GE-Proton and Proton-CachyOS from the settings.
+
+**Game installers**
+Runs Windows and Linux installers and adds the game they leave behind.
+
 **Steam**
-Add any game to Steam, with its artwork. Steam starts it through Dux Games, so its settings and playtime stay here.
+Add any game to Steam, with its artwork.
 
 **Gamepad support**
 Browse and play with Xbox, PlayStation and Nintendo controllers.
@@ -33,14 +39,8 @@ Browse and play with Xbox, PlayStation and Nintendo controllers.
 **System tray**
 Close to the tray while you play, and stop or start games from there.
 
-**Windows games**
-Played through Wine or Proton, with each game in its own prefix. GE-Proton and Proton-CachyOS builds are downloaded and updated from the settings and started by [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher), which needs Python. Games on Wine get [DXVK](https://github.com/doitsujin/dxvk) where Vulkan works. A Linux game that doesn't open can be started in the Steam runtime instead, through umu as well.
-
-**Game installers**
-Runs Windows and Linux installers and adds the game they leave behind. Windows games can get patches, DLL overrides and Wine's own settings later.
-
 **Launch options**
-Arguments, working folder and environment variables for each game, and MangoHud, GameMode or gamescope.
+Arguments and environment variables for each game, with MangoHud, GameMode, gamescope or the Steam runtime.
 
 ## Screenshots
 
@@ -78,6 +78,8 @@ This installs to `/usr/local`. Use `make install PREFIX=~/.local` to install for
 Without the package, `make QTRUNTIME=1` builds and embeds dux-qt-runtime. See its [build dependencies](https://github.com/duxlabs-dev/dux-qt-runtime/blob/master/BUILD.md#dependencies).
 
 On Debian and Ubuntu, gamepads also need `qml6-module-qttest`.
+
+Proton needs Python, for [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher).
 
 ## Usage
 
