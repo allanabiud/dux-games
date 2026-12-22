@@ -50,7 +50,7 @@ Arguments and environment variables for each game, with MangoHud, GameMode, game
 
 | Game page | Settings |
 | --- | --- |
-| <img src="assets/screenshots/game.webp" alt="The page of a game"> | <img src="assets/screenshots/settings.webp" alt="The appearance settings"> |
+| <img src="assets/screenshots/game.webp" alt="The page of a game"> | <img src="assets/screenshots/settings.webp" alt="The runner settings"> |
 
 ## Installation
 
