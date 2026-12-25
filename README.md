@@ -19,7 +19,7 @@ Your Linux and Windows games in one place, with those from Steam, Lutris and Her
 Import from your games folders, Steam, Lutris and Heroic, or add games one by one. Search, sort and hide games, put them in collections, and see your playtime.
 
 **Views**
-Covers, banners, icons and a carousel, with a page for each game and a sidebar for your collections.
+Covers, banners, icons, a list and a carousel, with a page for each game and tabs for your collections.
 
 **Artwork**
 Covers, banners, logos and icons from [SteamGridDB](https://www.steamgriddb.com). Needs a free API key.
@@ -101,9 +101,10 @@ dgames ipc games.stop id=<id>   # Stop it
 | --- | --- |
 | Arrow keys, `Enter` | Move around and open a game |
 | `Menu` or `Shift+F10` | Options for the selected game |
-| `Ctrl+F` | Search |
-| `Ctrl+1` to `Ctrl+4` | Covers, banners, icons, carousel |
-| `Esc` | Clear the search, or go back |
+| `Ctrl+F`, or just type | Search |
+| `Ctrl+1` to `Ctrl+5` | Covers, banners, icons, list, carousel |
+| `Ctrl` with `+` and `−` or the wheel, `Ctrl+0` | Artwork size, and back to the usual |
+| `Esc`, the mouse's back button | Close the menu, clear the search, or go back |
 | `F11` | Fullscreen |
 | `Ctrl+Q` | Close the window |
 
@@ -117,10 +118,10 @@ dgames ipc games.stop id=<id>   # Stop it
 | X | □ | Y | Play |
 | Y | △ | X | Game options |
 | LB, RB | L1, R1 | L, R | Previous and next tab |
-| LT, RT | L2, R2 | ZL, ZR | Previous and next collection |
+| LT, RT | L2, R2 | ZL, ZR | Previous and next view |
 | Right stick click | R3 | Right stick click | Search |
 | Start | Options | + | Settings |
-| Back | Create | − | Menu: hidden games, fullscreen, close |
+| Back | Create | − | Menu: library, settings, fullscreen, close |
 
 A on a text field opens an on-screen keyboard. Picking files needs a keyboard or mouse.
 
@@ -164,6 +165,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and [CHANGELOG.md](CHANGELOG.md
 
 - [dux-app-starter](https://github.com/duxlabs-dev/dux-app-starter) and [dux-files](https://github.com/duxlabs-dev/dux-files) by [duxlabs-dev](https://github.com/duxlabs-dev) (MIT), which this is built from
 - [Dux Music](https://github.com/Conava/dux-music) by [Conava](https://github.com/Conava) (MIT), which the tray icon is based on
+- [Input Prompts](https://kenney.nl/assets/input-prompts) by [Kenney](https://kenney.nl) (CC0), the gamepad buttons
 - Game Hub in [dankapps](https://github.com/JDKamalakar/dankapps) by [JDKamalakar](https://github.com/JDKamalakar), for the idea
 
 ## License

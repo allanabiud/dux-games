@@ -4,7 +4,18 @@
 
 ### New Features
 
-- A sidebar with every game, the favorites and the collections, shown with the button next to the search. The carousel keeps the chips.
+- A list view with each game's icon, where it comes from, playtime and when it was last played. Its headings sort the library.
+- A menu that slides in on any page, with Back on a gamepad or the button next to the search: Library, Settings, Fullscreen and Close Dux Games.
+- The library's collections, favorites and hidden games are tabs, which LB and RB go through.
+- One View and sort button in place of the view, sort, hidden games and settings buttons.
+- The gamepad's button hints are in a bar along the bottom, with pictures of the controller's own buttons.
+- A game's options open beside its artwork, never over it.
+- The cover under the pointer rises, gets a ring and shows its name in the accent colour.
+- Drop a game, an installer or a folder of games on the window to add it.
+- Typing in the library searches it.
+- Ctrl with the mouse wheel, or with + and −, makes the covers bigger or smaller a column at a time. Ctrl+0 puts them back.
+- Covers, buttons and rows show when the pointer is over them. The window used to keep that from them.
+- The mouse's back button goes back from a game's page or settings.
 - Back up the library, collections, artwork and settings in one file, and restore it, from the library settings. The SteamGridDB key stays out.
 - The runner settings have a tab for each Proton project with its installed and downloadable builds, and an Installed only switch. Other runners have a tab of their own.
 
