@@ -38,10 +38,12 @@ type uiSettings struct {
 	BackupsKept     int    `json:"backupsKept"`
 	// Empty for ~/Backups/Dux Games.
 	BackupFolder string `json:"backupFolder"`
+	// RunnerUpdates downloads new builds for the latest runners in use.
+	RunnerUpdates bool `json:"runnerUpdates"`
 }
 
 func readSettings(path string) uiSettings {
-	stored := uiSettings{TrayIcon: trayPlaying, BackUpSaves: true, SavesKept: 5, AutoBackupParts: "everything", BackupFrequency: "weekly", BackupsKept: 5}
+	stored := uiSettings{TrayIcon: trayPlaying, BackUpSaves: true, SavesKept: 5, AutoBackupParts: "everything", BackupFrequency: "weekly", BackupsKept: 5, RunnerUpdates: true}
 	if data, err := os.ReadFile(path); err == nil {
 		_ = json.Unmarshal(data, &stored)
 	}

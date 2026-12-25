@@ -209,6 +209,30 @@ func (m *Manager) TakeOver(old, new string) error {
 	return m.SetDefault(new)
 }
 
+// UpdateLatest starts the download of the newest build of a project, unless it is installed, and names it. It also
+// returns the build the project's latest stood for until then, when it was downloaded here.
+func (m *Manager) UpdateLatest(ctx context.Context, project string) (name, previous string, err error) {
+	builds, err := m.Available(ctx)
+	if err != nil {
+		return "", "", err
+	}
+	i := slices.IndexFunc(builds, func(b Build) bool { return b.Newest && b.Project == project })
+	if i < 0 {
+		return "", "", errors.New("cannot find the newest " + project)
+	}
+	runners := m.List()
+	if slices.ContainsFunc(runners, func(r Runner) bool { return r.Name == builds[i].Name }) {
+		return "", "", nil
+	}
+	if old := Resolve(Latest(project), runners); old != "" && m.isOwn(old) {
+		previous = old
+	}
+	return builds[i].Name, previous, m.Install(ctx, builds[i].Name, "")
+}
+
+// Chosen is the default runner as it was chosen, which may be the latest build of a project.
+func (m *Manager) Chosen() string { return m.chosenRunner() }
+
 // Newest is the build that updates a build downloaded here.
 func (m *Manager) Newest(ctx context.Context, id string) (Build, error) {
 	project := ProjectOf(filepath.Base(id))

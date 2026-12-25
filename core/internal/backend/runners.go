@@ -3,12 +3,18 @@ package backend
 import (
 	"context"
 	"errors"
-	"github.com/duxlabs-dev/dux-go/log"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
+	"time"
 
+	"github.com/allanabiud/dux-games/core/internal/compat"
 	"github.com/allanabiud/dux-games/core/internal/library"
+	"github.com/duxlabs-dev/dux-go/atomicfile"
 	"github.com/duxlabs-dev/dux-go/ipc"
 	"github.com/duxlabs-dev/dux-go/ipc/params"
+	"github.com/duxlabs-dev/dux-go/log"
 )
 
 func (b *Backend) publishRunners() {
@@ -26,6 +32,13 @@ func (b *Backend) publishDownloads(finished string) {
 // downloadsChanged runs for every step of a download, of which the tray only shows the start and the end.
 func (b *Backend) downloadsChanged(finished string) {
 	b.publishDownloads(finished)
+	b.mu.Lock()
+	old := b.retiring[finished]
+	delete(b.retiring, finished)
+	b.mu.Unlock()
+	if old != "" {
+		b.retire(old)
+	}
 	installing := b.compat.Installing()
 	b.mu.Lock()
 	changed := installing != b.installing
@@ -70,6 +83,77 @@ func (b *Backend) handleRunnerUpdate(ctx context.Context, w *ipc.ConnWriter, req
 		}
 	}
 	respond(w, req, nil, b.compat.Install(b.ctx, newest.Name, id))
+}
+
+// runnerChecks is how often the latest runners in use are checked for a newer build.
+const runnerChecks = 7 * 24 * time.Hour
+
+func (b *Backend) handleRunnerUpdateLatest(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	respond(w, req, nil, b.updateLatest(params.StringOpt(req.Params, "project", "")))
+}
+
+// updateLatest downloads the newest build of a project. Once it is ready, the build the latest runner used until then
+// is removed, unless something still needs it.
+func (b *Backend) updateLatest(project string) error {
+	name, previous, err := b.compat.UpdateLatest(b.ctx, project)
+	if err != nil || name == "" || previous == "" {
+		return err
+	}
+	b.mu.Lock()
+	b.retiring[name] = previous
+	b.mu.Unlock()
+	return nil
+}
+
+// retire removes a build the latest runner no longer uses, unless a game was set to it, it is the default or a game
+// is running with it.
+func (b *Backend) retire(id string) {
+	pinned := slices.ContainsFunc(b.library.List(), func(g library.Game) bool { return g.Runner == id })
+	if pinned || b.compat.Chosen() == id || b.runnerInUse(id) {
+		return
+	}
+	if err := b.compat.Remove(id); err != nil {
+		log.Warnf("cannot remove %s: %v", id, err)
+	}
+}
+
+// autoUpdateRunners looks for newer builds of the latest runners in use at most once a week, when the app starts or a
+// game ends. A look that failed is tried again the next time.
+func (b *Backend) autoUpdateRunners() {
+	projects := b.latestInUse()
+	if !readSettings(b.settingsPath).RunnerUpdates || len(projects) == 0 || b.ctx.Err() != nil {
+		return
+	}
+	checked := filepath.Join(b.stateDir, "runner-check")
+	if info, err := os.Stat(checked); err == nil && time.Since(info.ModTime()) < runnerChecks {
+		return
+	}
+	for _, project := range projects {
+		if err := b.updateLatest(project); err != nil {
+			log.Warnf("cannot update the latest %s: %v", project, err)
+			return
+		}
+	}
+	if err := atomicfile.WriteFileMkdir(checked, []byte(time.Now().Format(time.RFC3339)+"\n"), 0o600, 0o700); err != nil {
+		log.Warnf("cannot note the runner check: %v", err)
+	}
+}
+
+// latestInUse has the projects whose latest build the default or a game runs with.
+func (b *Backend) latestInUse() []string {
+	projects := []string{}
+	add := func(id string) {
+		if project := compat.LatestProject(id); project != "" && !slices.Contains(projects, project) {
+			projects = append(projects, project)
+		}
+	}
+	add(b.compat.Chosen())
+	for _, game := range b.library.List() {
+		if game.Platform == library.Windows && game.Launcher == "" {
+			add(game.Runner)
+		}
+	}
+	return projects
 }
 
 // replaceRunner moves the games and the default from an old build to its update, and removes the old one unless a game
