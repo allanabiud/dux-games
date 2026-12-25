@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"maps"
 	"net/http"
 	"os"
@@ -58,6 +60,8 @@ type Report struct {
 	// Covered is whether the entry has paths for this kind of game, Linux or Windows.
 	Covered bool     `json:"covered"`
 	Folders []Folder `json:"folders"`
+	// Where are the folders looked in, with what each holds.
+	Where []Place `json:"where"`
 	// Start is where to look for a folder to add.
 	Start string `json:"start"`
 }
@@ -108,10 +112,40 @@ func (m *Manager) Find(ctx context.Context, g library.Game) (Report, error) {
 	if !supported(g) {
 		return Report{}, ErrNotSupported
 	}
-	match, err := m.match(ctx, g)
+	matches, err := m.matchAll(ctx, []library.Game{g})
 	if err != nil {
 		return Report{}, err
 	}
+	return m.report(g, matches[g.ID])
+}
+
+// BackUpAll backs up the saves of every game that has some, and reports how many backups it made.
+func (m *Manager) BackUpAll(ctx context.Context, games []library.Game, keep int) (int, error) {
+	games = slices.DeleteFunc(slices.Clone(games), func(g library.Game) bool { return !supported(g) })
+	matches, err := m.matchAll(ctx, games)
+	if err != nil {
+		return 0, err
+	}
+	made := 0
+	var errs []error
+	for _, g := range games {
+		report, err := m.report(g, matches[g.ID])
+		if err == nil {
+			var saved bool
+			_, saved, err = m.Save(g.ID, g.Name, report.Entry, report.Files, keep, time.Now())
+			if saved {
+				made++
+			}
+		}
+		if err != nil && !errors.Is(err, ErrNoSaves) {
+			errs = append(errs, fmt.Errorf("%s: %w", g.Name, err))
+		}
+	}
+	return made, errors.Join(errs...)
+}
+
+func (m *Manager) report(g library.Game, match Match) (Report, error) {
+	var err error
 	report := Report{Entry: match.Name, By: match.By, Registry: len(match.Entry.Registry) > 0, Folders: []Folder{}}
 	game := GameOf(g)
 	places := game.Places(m.home, m.user)
@@ -139,6 +173,7 @@ func (m *Manager) Find(ctx context.Context, g library.Game) (Report, error) {
 		report.Folders = append(report.Folders, Folder{Logical: logical, Path: shown})
 	}
 	report.Files = game.Files(entry, places)
+	report.Where = game.Where(entry, places, report.Files)
 	for _, f := range report.Files {
 		report.Bytes += f.Size
 	}
@@ -308,48 +343,77 @@ func (m *Manager) version() (string, error) {
 	return info.ModTime().UTC().Format(time.RFC3339Nano), nil
 }
 
-// match finds the game in the manifest, once for each copy of the manifest unless the game moves.
-func (m *Manager) match(ctx context.Context, g library.Game) (Match, error) {
+// matchAll finds the games in the manifest, once for each copy of the manifest unless a game moves, and all in one
+// reading of it.
+func (m *Manager) matchAll(ctx context.Context, games []library.Game) (map[string]Match, error) {
 	if err := m.fetch(ctx); err != nil {
-		return Match{}, err
+		return nil, err
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	version, err := m.version()
 	if err != nil {
-		return Match{}, err
+		return nil, err
 	}
 	idx := m.readIndex()
 	if idx.Manifest != version {
 		idx = index{Manifest: version, Games: map[string]found{}}
 	}
-	if known, ok := idx.Games[g.ID]; ok && known.Exec == g.Exec {
-		return known.Match, nil
+	matches := map[string]Match{}
+	var unknown []library.Game
+	for _, g := range games {
+		if known, ok := idx.Games[g.ID]; ok && known.Exec == g.Exec {
+			matches[g.ID] = known.Match
+			continue
+		}
+		unknown = append(unknown, g)
 	}
-	match, err := m.lookUp(g)
+	if len(unknown) == 0 {
+		return matches, nil
+	}
+	looked, err := m.lookUp(unknown)
 	if err != nil {
-		return Match{}, err
+		return nil, err
 	}
-	idx.Games[g.ID] = found{Match: match, Exec: g.Exec}
-	return match, m.writeIndex(idx)
+	for _, g := range unknown {
+		matches[g.ID] = looked[g.ID]
+		idx.Games[g.ID] = found{Match: looked[g.ID], Exec: g.Exec}
+	}
+	return matches, m.writeIndex(idx)
 }
 
-func (m *Manager) lookUp(g library.Game) (Match, error) {
+func (m *Manager) lookUp(games []library.Game) (map[string]Match, error) {
 	f, err := os.Open(m.manifest)
 	if err != nil {
-		return Match{}, err
+		return nil, err
 	}
 	defer f.Close()
-	switch chosen := m.readChoices()[g.ID]; chosen {
-	case choseNone:
-		return Match{}, nil
-	case "":
-	default:
-		entry, err := Named(f, chosen)
-		return Match{Name: chosen, By: "choice", Entry: entry}, err
+	choices := m.readChoices()
+	found := map[string]Match{}
+	var wants []Want
+	for _, g := range games {
+		switch chosen := choices[g.ID]; chosen {
+		case choseNone:
+		case "":
+			wants = append(wants, GameOf(g).Want(g.ID, g.Name))
+		default:
+			if _, err := f.Seek(0, io.SeekStart); err != nil {
+				return nil, err
+			}
+			// A name gone from the manifest leaves the game without paths, not the others without backups.
+			entry, _ := Named(f, chosen)
+			found[g.ID] = Match{Name: chosen, By: "choice", Entry: entry}
+		}
 	}
-	matches, err := Find(f, []Want{GameOf(g).Want(g.ID, g.Name)})
-	return matches[g.ID], err
+	if len(wants) == 0 {
+		return found, nil
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return nil, err
+	}
+	matches, err := Find(f, wants)
+	maps.Copy(found, matches)
+	return found, err
 }
 
 func (m *Manager) readIndex() index {

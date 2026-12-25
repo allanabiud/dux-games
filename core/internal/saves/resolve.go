@@ -234,6 +234,72 @@ func (g Game) Files(entry Entry, places map[string]string) []File {
 	return files
 }
 
+// Place is a folder looked in for saves, and what it holds.
+type Place struct {
+	Path   string `json:"path"`
+	Files  int    `json:"files"`
+	Bytes  int64  `json:"bytes"`
+	Exists bool   `json:"exists"`
+}
+
+// Where lists the folders the entry's paths are in, each once, with the files found in it.
+func (g Game) Where(entry Entry, places map[string]string, files []File) []Place {
+	seen := map[string]bool{}
+	where := []Place{}
+	for pattern, rule := range entry.Files {
+		if !g.Applies(rule) {
+			continue
+		}
+		start, ok := leading(pattern)
+		if !ok || places[start] == "" {
+			continue
+		}
+		resolved, ok := substitute(pattern, places)
+		if !ok {
+			continue
+		}
+		dir := folderOf(resolved)
+		if seen[dir] {
+			continue
+		}
+		seen[dir] = true
+		place := Place{Path: dir, Exists: exists(dir)}
+		for _, f := range files {
+			if rel, err := filepath.Rel(dir, f.Path); err == nil && filepath.IsLocal(rel) {
+				place.Files++
+				place.Bytes += f.Size
+			}
+		}
+		where = append(where, place)
+	}
+	slices.SortFunc(where, func(a, b Place) int { return strings.Compare(a.Path, b.Path) })
+	return where
+}
+
+// folderOf is the folder a pattern is in: the part before any wildcard, or the folder of a single file.
+func folderOf(pattern string) string {
+	var plain strings.Builder
+	for i := 0; i < len(pattern); i++ {
+		switch c := pattern[i]; c {
+		case '\\':
+			if i+1 < len(pattern) {
+				i++
+				plain.WriteByte(pattern[i])
+			}
+			continue
+		case '*', '?', '[':
+			return filepath.Dir(plain.String() + "x")
+		default:
+			plain.WriteByte(c)
+		}
+	}
+	dir := plain.String()
+	if info, err := os.Stat(dir); err == nil && info.IsDir() {
+		return dir
+	}
+	return filepath.Dir(dir)
+}
+
 // leading is the placeholder a path starts from, which its files are kept relative to.
 func leading(pattern string) (string, bool) {
 	start := placeholder.FindStringIndex(pattern)
