@@ -93,14 +93,16 @@ func (b *Backend) handleSavesBackupAll(ctx context.Context, w *ipc.ConnWriter, r
 	respond(w, req, map[string]any{"made": made, "failed": failed}, err)
 }
 
-// handleSavesRestoreLatest puts back the newest backup of each game, after a restore brought them from elsewhere.
-func (b *Backend) handleSavesRestoreLatest(ctx context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
-	ids, _ := req.Params["ids"].([]any)
+// handleSavesPutBack puts back the backups of games' saves that a restore brought from elsewhere.
+func (b *Backend) handleSavesPutBack(ctx context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	backups, _ := req.Params["backups"].([]any)
 	running := b.runner.Running()
 	restored := 0
 	var errs []error
-	for _, raw := range ids {
-		id, _ := raw.(string)
+	for _, raw := range backups {
+		brought, _ := raw.(map[string]any)
+		id, _ := brought["id"].(string)
+		file, _ := brought["file"].(string)
 		game, err := b.library.Get(id)
 		if err != nil {
 			continue
@@ -109,11 +111,7 @@ func (b *Backend) handleSavesRestoreLatest(ctx context.Context, w *ipc.ConnWrite
 			errs = append(errs, fmt.Errorf("%s: %w", game.Name, errRestoreWhilePlaying))
 			continue
 		}
-		backups, err := b.saves.List(id)
-		if err != nil || len(backups) == 0 {
-			continue
-		}
-		if _, err := b.saves.Restore(ctx, game, backups[0].File, b.savesKept()); err != nil {
+		if _, err := b.saves.Restore(ctx, game, file, b.savesKept()); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", game.Name, err))
 			continue
 		}
