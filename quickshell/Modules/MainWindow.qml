@@ -25,7 +25,8 @@ FloatingWindow {
     readonly property int artworkSettings: 1
     readonly property int runnersSettings: 3
     readonly property int systemSettings: 5
-    readonly property var dialogs: [artwork.item, editor.item, discarding.item, installer.item, importer.item, components.item, collection.item, ungrouping.item, removal.item, steamClosing.item, savesDialog.item, savesDialog.item?.confirmItem, library.toolbar.downloadsPopup, settings.item?.page?.dialog].filter(dialog => !!dialog)
+    // The gamepad moves in the first one open, so one that opens over another comes before it.
+    readonly property var dialogs: [artwork.item, editor.item, discarding.item, installer.item, importer.item, components.item, collection.item, ungrouping.item, removal.item, steamClosing.item, savesDialog.item?.confirmItem, savesDialog.item, library.toolbar.downloadsPopup, settings.item?.page?.dialog].filter(dialog => !!dialog)
     readonly property var game: gameId ? Games.find(gameId) : null
     readonly property bool onLibrary: !settingsOpen && !game
     // The game page stays until it has shrunk back into the library.
