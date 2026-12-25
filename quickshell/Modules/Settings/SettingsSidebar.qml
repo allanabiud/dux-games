@@ -66,18 +66,25 @@ Item {
                 label: I18n.tr("Artwork"),
                 hint: I18n.tr("Covers and banners from SteamGridDB"),
                 icon: "image"
+            },
+            {
+                accent: "blue",
+                index: 2,
+                label: I18n.tr("Backups"),
+                hint: I18n.tr("Your library and game saves"),
+                icon: "backup"
             }
         ], [
             {
                 accent: "blue",
-                index: 2,
+                index: 3,
                 label: I18n.tr("Runners"),
                 hint: I18n.tr("Wine and Proton for Windows games"),
                 icon: "wine_bar"
             },
             {
                 accent: "blue",
-                index: 3,
+                index: 4,
                 label: I18n.tr("Controls"),
                 hint: I18n.tr("Gamepad and keyboard shortcuts"),
                 icon: "stadia_controller"
@@ -85,21 +92,21 @@ Item {
         ], [
             {
                 accent: "blue",
-                index: 4,
+                index: 5,
                 label: I18n.tr("System"),
                 hint: I18n.tr("Dependencies, window and logs"),
                 icon: "memory"
             },
             {
                 accent: "blue",
-                index: 5,
+                index: 6,
                 label: I18n.tr("Appearance"),
                 hint: I18n.tr("Theme, title bar and motion"),
                 icon: "palette"
             },
             {
                 accent: "purple",
-                index: 6,
+                index: 7,
                 label: I18n.tr("About"),
                 hint: I18n.tr("Version, folders and credits"),
                 icon: "info"
