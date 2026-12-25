@@ -1,4 +1,5 @@
-// Package backup keeps the library, its artwork and the app's settings in one zip file, and puts them back.
+// Package backup keeps the library, the app's settings and the backups of game saves in one zip file, and puts them
+// back. Artwork stays out, since it can be fetched again; older backups that have it still bring it back.
 package backup
 
 import (
@@ -11,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -30,10 +32,6 @@ const (
 // The SteamGridDB key stays out, since a backup may be passed on.
 var configFiles = []string{"ui-settings.json", "default-runner"}
 
-// dataDirs are the folders of the data that come along: the artwork, which a restore replaces, and the backups of
-// saves, which it only adds to, as newer ones may have been made since.
-var dataDirs = []string{"art", savesDir}
-
 const savesDir = "saves"
 
 var ErrNotBackup = errors.New("this is not a Dux Games backup")
@@ -50,10 +48,35 @@ type manifest struct {
 	Created time.Time `json:"created"`
 	// Data is the folder the artwork was in, which the library names.
 	Data string `json:"data"`
+	// Parts is what the backup holds. Older ones hold everything.
+	Parts *Parts `json:"parts,omitempty"`
+}
+
+// Parts are what a backup holds: the app's library and settings, and the backups of game saves.
+type Parts struct {
+	App   bool `json:"app"`
+	Saves bool `json:"saves"`
+}
+
+var Everything = Parts{App: true, Saves: true}
+
+// Result is what a restore brought back.
+type Result struct {
+	Parts Parts
+	// Games is how many games the restored library has.
+	Games int
+	// Saved are the games the backup has saves of.
+	Saved []string
 }
 
 // Create writes the backup to path, replacing it only once the whole file is written.
-func Create(dest string, d Dirs, now time.Time) (err error) {
+func Create(dest string, d Dirs, parts Parts, now time.Time) (err error) {
+	if !parts.App && !parts.Saves {
+		return errors.New("nothing to back up")
+	}
+	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+		return err
+	}
 	tmp, err := os.CreateTemp(filepath.Dir(dest), ".dgames-backup-*")
 	if err != nil {
 		return err
@@ -64,7 +87,7 @@ func Create(dest string, d Dirs, now time.Time) (err error) {
 		}
 	}()
 	zw := zip.NewWriter(tmp)
-	if err := write(zw, d, now); err != nil {
+	if err := write(zw, d, parts, now); err != nil {
 		_ = tmp.Close()
 		return err
 	}
@@ -78,24 +101,27 @@ func Create(dest string, d Dirs, now time.Time) (err error) {
 	return os.Rename(tmp.Name(), dest)
 }
 
-func write(zw *zip.Writer, d Dirs, now time.Time) error {
-	data, err := json.Marshal(manifest{App: appName, Version: formatVersion, Created: now.UTC(), Data: d.Data})
+func write(zw *zip.Writer, d Dirs, parts Parts, now time.Time) error {
+	data, err := json.Marshal(manifest{App: appName, Version: formatVersion, Created: now.UTC(), Data: d.Data, Parts: &parts})
 	if err != nil {
 		return err
 	}
 	if err := addBytes(zw, manifestName, data); err != nil {
 		return err
 	}
+	if parts.Saves {
+		if err := addDir(zw, d.Data, savesDir); err != nil {
+			return err
+		}
+	}
+	if !parts.App {
+		return nil
+	}
 	if err := addFile(zw, "data/library.json", filepath.Join(d.Data, "library.json")); err != nil {
 		return err
 	}
 	for _, name := range configFiles {
 		if err := addFile(zw, "config/"+name, filepath.Join(d.Config, name)); err != nil {
-			return err
-		}
-	}
-	for _, name := range dataDirs {
-		if err := addDir(zw, d.Data, name); err != nil {
 			return err
 		}
 	}
@@ -153,44 +179,128 @@ func addFile(zw *zip.Writer, name, src string) error {
 	return err
 }
 
-// Restore replaces the library, its artwork and the settings with the backup's, and returns how many games it has.
-func Restore(src string, d Dirs) (int, error) {
+// Inspect tells what a backup holds, without unpacking it.
+func Inspect(src string) (Parts, time.Time, error) {
 	zr, err := zip.OpenReader(src)
 	if err != nil {
-		return 0, ErrNotBackup
+		return Parts{}, time.Time{}, ErrNotBackup
 	}
 	defer zr.Close()
 	m, err := readManifest(&zr.Reader)
 	if err != nil {
-		return 0, err
+		return Parts{}, time.Time{}, err
 	}
+	return m.parts(), m.Created, nil
+}
+
+// Restore puts back what the backup holds. The library and the settings are replaced with the backup's, and its backups
+// of saves are added to the ones here, as newer ones may have been made since. The artwork here is kept for the games
+// the library has, unless the backup has its own.
+func Restore(src string, d Dirs) (Result, error) {
+	zr, err := zip.OpenReader(src)
+	if err != nil {
+		return Result{}, ErrNotBackup
+	}
+	defer zr.Close()
+	m, err := readManifest(&zr.Reader)
+	if err != nil {
+		return Result{}, err
+	}
+	result := Result{Parts: m.parts()}
+	withArt := slices.ContainsFunc(zr.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, "data/art/") })
 	if err := os.MkdirAll(d.Data, 0o700); err != nil {
-		return 0, err
+		return Result{}, err
 	}
 	stage, err := os.MkdirTemp(d.Data, ".restore-")
 	if err != nil {
-		return 0, err
+		return Result{}, err
 	}
 	defer func() { _ = os.RemoveAll(stage) }()
-	if err := unpack(&zr.Reader, stage); err != nil {
-		return 0, err
+	if err := unpack(&zr.Reader, stage, result.Parts); err != nil {
+		return Result{}, err
 	}
-	if _, err := os.Stat(filepath.Join(stage, "data", "library.json")); err != nil {
-		return 0, ErrNotBackup
+	if result.Parts.Saves {
+		result.Saved = savedGames(filepath.Join(stage, "data", savesDir))
 	}
-	restored, err := library.Open(filepath.Join(stage, "data"))
-	if err != nil {
-		return 0, fmt.Errorf("the backup's library cannot be read: %w", err)
+	if result.Parts.App {
+		if _, err := os.Stat(filepath.Join(stage, "data", "library.json")); err != nil {
+			return Result{}, ErrNotBackup
+		}
+		restored, err := library.Open(filepath.Join(stage, "data"))
+		if err != nil {
+			return Result{}, fmt.Errorf("the backup's library cannot be read: %w", err)
+		}
+		if m.Data != "" && m.Data != d.Data {
+			if err := restored.MoveArt(m.Data, d.Data); err != nil {
+				return Result{}, err
+			}
+		}
+		if !withArt {
+			if err := restored.DropMissingArt(filepath.Join(d.Data, "art")); err != nil {
+				return Result{}, err
+			}
+		}
+		result.Games = len(restored.List())
+		if err := swap(stage, d, result.Parts, withArt); err != nil {
+			return Result{}, err
+		}
+		if !withArt {
+			return result, dropUnused(filepath.Join(d.Data, "art"), restored.List())
+		}
+		return result, nil
 	}
-	if m.Data != "" && m.Data != d.Data {
-		if err := restored.MoveArt(m.Data, d.Data); err != nil {
-			return 0, err
+	return result, swap(stage, d, result.Parts, false)
+}
+
+// dropUnused removes the artwork no game of the restored library has, and the folders left empty.
+func dropUnused(dir string, games []library.Game) error {
+	used := map[string]bool{}
+	for _, g := range games {
+		for _, path := range g.Art {
+			used[filepath.Clean(path)] = true
 		}
 	}
-	if err := swap(stage, d); err != nil {
-		return 0, err
+	var folders []string
+	err := filepath.WalkDir(dir, func(p string, entry fs.DirEntry, err error) error {
+		switch {
+		case errors.Is(err, fs.ErrNotExist) && p == dir:
+			return fs.SkipAll
+		case err != nil:
+			return err
+		case entry.IsDir():
+			folders = append(folders, p)
+		case !used[p]:
+			return os.Remove(p)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
 	}
-	return len(restored.List()), nil
+	slices.Reverse(folders)
+	for _, folder := range folders[:max(0, len(folders)-1)] {
+		_ = os.Remove(folder)
+	}
+	return nil
+}
+
+func (m manifest) parts() Parts {
+	if m.Parts == nil {
+		return Everything
+	}
+	return *m.Parts
+}
+
+// savedGames are the games a backup has saves of, each a folder of its own.
+func savedGames(dir string) []string {
+	entries, _ := os.ReadDir(dir)
+	var ids []string
+	for _, entry := range entries {
+		if entry.IsDir() {
+			ids = append(ids, entry.Name())
+		}
+	}
+	return ids
 }
 
 func readManifest(zr *zip.Reader) (manifest, error) {
@@ -210,7 +320,7 @@ func readManifest(zr *zip.Reader) (manifest, error) {
 }
 
 // unpack takes only what a backup holds, each file inside dir.
-func unpack(zr *zip.Reader, dir string) error {
+func unpack(zr *zip.Reader, dir string, parts Parts) error {
 	var left int64 = maxUnpacked
 	for _, f := range zr.File {
 		name := f.Name
@@ -219,7 +329,7 @@ func unpack(zr *zip.Reader, dir string) error {
 			continue
 		case !filepath.IsLocal(filepath.FromSlash(name)):
 			return fmt.Errorf("%s: %w", name, ErrNotBackup)
-		case !wanted(name):
+		case !wanted(name, parts):
 			continue
 		case !f.Mode().IsRegular():
 			return fmt.Errorf("%s: %w", name, ErrNotBackup)
@@ -233,11 +343,13 @@ func unpack(zr *zip.Reader, dir string) error {
 	return nil
 }
 
-func wanted(name string) bool {
+func wanted(name string, parts Parts) bool {
 	switch {
-	case name == "data/library.json":
-		return true
-	case strings.HasPrefix(name, "data/art/"), strings.HasPrefix(name, "data/saves/"):
+	case strings.HasPrefix(name, "data/saves/"):
+		return parts.Saves
+	case !parts.App:
+		return false
+	case name == "data/library.json", strings.HasPrefix(name, "data/art/"):
 		return true
 	case strings.HasPrefix(name, "config/"):
 		for _, kept := range configFiles {
@@ -273,12 +385,19 @@ func unpackFile(f *zip.File, dest string, left int64) (int64, error) {
 }
 
 // swap puts the unpacked files in place: the folders first, so the library never names pictures that are not there yet.
-func swap(stage string, d Dirs) error {
-	if err := swapDir(stage, d.Data, "art"); err != nil {
-		return err
+func swap(stage string, d Dirs, parts Parts, withArt bool) error {
+	if parts.Saves {
+		if err := mergeDir(filepath.Join(stage, "data", savesDir), filepath.Join(d.Data, savesDir)); err != nil {
+			return err
+		}
 	}
-	if err := mergeDir(filepath.Join(stage, "data", savesDir), filepath.Join(d.Data, savesDir)); err != nil {
-		return err
+	if !parts.App {
+		return nil
+	}
+	if withArt {
+		if err := swapDir(stage, d.Data, "art"); err != nil {
+			return err
+		}
 	}
 	if err := os.Rename(filepath.Join(stage, "data", "library.json"), filepath.Join(d.Data, "library.json")); err != nil {
 		return err
