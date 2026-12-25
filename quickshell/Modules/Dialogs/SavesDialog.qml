@@ -76,6 +76,34 @@ OverlayDialog {
         });
     }
 
+    function addFolder() {
+        Games.call("dialog.open", {
+            "title": I18n.tr("Choose the folder of its saves"),
+            "dir": report?.start ?? "",
+            "folder": true
+        }, result => {
+            if (!result.path)
+                return;
+            Backend.call("saves.addFolder", {
+                "id": root.game.id,
+                "path": result.path
+            }, added => {
+                root.failure = added.error || "";
+                root.load();
+            });
+        });
+    }
+
+    function removeFolder(folder) {
+        Backend.call("saves.removeFolder", {
+            "id": game.id,
+            "folder": folder.logical
+        }, result => {
+            root.failure = result.error || "";
+            root.load();
+        });
+    }
+
     function search(text) {
         Backend.call("saves.search", {
             "query": text
@@ -118,13 +146,15 @@ OverlayDialog {
             return I18n.tr("Looking for saves…");
         if (!report)
             return "";
-        if (report.entry === "")
-            return I18n.tr("Where this game saves is not known.");
         if (report.waiting)
             return I18n.tr("Its prefix is made when it first starts, and its saves are found then.");
+        const added = report.folders.length > 0;
+        if (!report.covered && !added)
+            return report.entry === "" ? I18n.tr("Where this game saves is not known. Add the folder of its saves.") : Games.isWindows(game) ? I18n.tr("Known as %1, but not where it saves on Windows. Add the folder of its saves.").arg(report.entry) : I18n.tr("Known as %1, but not where it saves on Linux. Add the folder of its saves.").arg(report.entry);
         if (report.files.length === 0)
-            return I18n.tr("Known as %1, with no saves on this computer yet.").arg(report.entry);
-        return I18n.tr("Known as %1: %2 files, %3.").arg(report.entry).arg(report.files.length).arg(size(report.bytes));
+            return I18n.tr("No saves on this computer yet.");
+        const found = I18n.tr("%1 files, %2").arg(report.files.length).arg(size(report.bytes));
+        return report.covered ? I18n.tr("Known as %1: %2.").arg(report.entry).arg(found) : found + ".";
     }
 
     title: I18n.tr("Saves")
@@ -154,6 +184,68 @@ OverlayDialog {
         text: root.failure || root.notice
         color: root.failure ? Theme.error : Theme.primary
         wrapMode: Text.Wrap
+    }
+
+    Column {
+        width: parent.width
+        visible: !root.choosing && root.report !== null && !root.report.waiting
+        spacing: Theme.groupedListGap
+
+        Repeater {
+            model: root.choosing ? [] : root.report?.folders ?? []
+
+            Rectangle {
+                id: folderRow
+
+                required property var modelData
+
+                width: parent.width
+                height: Theme.listItemHeight
+                radius: Theme.groupedListInnerRadius
+                color: Theme.floatingWindowNestedSurface
+                Accessible.role: Accessible.ListItem
+                Accessible.name: modelData.path
+
+                DIcon {
+                    id: folderIcon
+
+                    anchors.left: parent.left
+                    anchors.leftMargin: Theme.spacingM
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "folder"
+                    size: Theme.iconSizeMedium
+                    color: Theme.surfaceVariantText
+                }
+
+                StyledText {
+                    anchors.left: folderIcon.right
+                    anchors.leftMargin: Theme.spacingM
+                    anchors.right: removeFolder.left
+                    anchors.rightMargin: Theme.spacingS
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Paths.shortenHome(folderRow.modelData.path || folderRow.modelData.logical)
+                    elide: Text.ElideMiddle
+                    wrapMode: Text.NoWrap
+                }
+
+                DActionButton {
+                    id: removeFolder
+
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.spacingS
+                    anchors.verticalCenter: parent.verticalCenter
+                    activeFocusOnTab: true
+                    iconName: "close"
+                    tooltipText: I18n.tr("Stop backing up this folder")
+                    onClicked: root.removeFolder(folderRow.modelData)
+                }
+            }
+        }
+
+        TextButton {
+            text: I18n.tr("Add a folder")
+            onClicked: root.addFolder()
+        }
     }
 
     StyledText {
