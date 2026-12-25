@@ -28,10 +28,12 @@ type uiSettings struct {
 	// Empty for the app's own folders.
 	PrefixesDir string `json:"prefixesDir"`
 	RunnersDir  string `json:"runnersDir"`
+	BackUpSaves bool   `json:"backUpSaves"`
+	SavesKept   int    `json:"savesKept"`
 }
 
 func readSettings(path string) uiSettings {
-	stored := uiSettings{TrayIcon: trayPlaying}
+	stored := uiSettings{TrayIcon: trayPlaying, BackUpSaves: true, SavesKept: 5}
 	if data, err := os.ReadFile(path); err == nil {
 		_ = json.Unmarshal(data, &stored)
 	}

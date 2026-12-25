@@ -182,9 +182,16 @@ func (b *Backend) handleRemove(_ context.Context, w *ipc.ConnWriter, req ipc.Req
 		respond(w, req, nil, errors.New("the prefix was not made for this game alone, so it is not deleted"))
 		return
 	}
+	if deletePrefix {
+		if err := b.backUpBeforeRemoving(game); err != nil {
+			respond(w, req, nil, err)
+			return
+		}
+	}
 	_, listed := launchers.InSteam()[id]
 	leftInSteam := listed && launchers.RemoveFromSteam(id) != nil
 	err = b.library.Remove(id)
+	b.saves.Forget(id)
 	if err == nil {
 		err = b.runner.RemoveLogs(id)
 	}

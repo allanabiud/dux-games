@@ -1,0 +1,136 @@
+package backend
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/allanabiud/dux-games/core/internal/library"
+)
+
+const locations = `---
+Saver:
+  files:
+    "<xdgData>/Saver":
+      tags:
+        - save
+      when:
+        - os: linux
+Prefixed:
+  files:
+    "<winAppData>/Prefixed":
+      tags:
+        - save
+Saver Deluxe:
+  files:
+    "<xdgData>/Deluxe":
+      tags:
+        - save
+`
+
+// saveLocations serves a small manifest, so that no test reaches the internet.
+func saveLocations(t *testing.T) (string, *http.Client) {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(locations))
+	}))
+	t.Cleanup(server.Close)
+	return server.URL, server.Client()
+}
+
+func addSaver(t *testing.T, b *Backend, script string) (string, string) {
+	t.Helper()
+	exe := filepath.Join(t.TempDir(), "saver", "start.sh")
+	require.NoError(t, os.MkdirAll(filepath.Dir(exe), 0o755))
+	require.NoError(t, os.WriteFile(exe, []byte(script), 0o755))
+	id := call(t, b, "games.save", map[string]any{"game": map[string]any{"name": "Saver", "exec": exe}})["id"].(string)
+	save := filepath.Join(os.Getenv("XDG_DATA_HOME"), "Saver", "slot.sav")
+	require.NoError(t, os.MkdirAll(filepath.Dir(save), 0o755))
+	require.NoError(t, os.WriteFile(save, []byte("level 1"), 0o644))
+	return id, save
+}
+
+func TestSavesBackUpAndRestore(t *testing.T) {
+	b := startBackend(t)
+	id, save := addSaver(t, b, "#!/bin/sh\n")
+
+	found := call(t, b, "saves.find", map[string]any{"id": id})
+	assert.Equal(t, "Saver", found["entry"])
+	assert.Len(t, found["files"], 1)
+	assert.Empty(t, found["backups"])
+
+	assert.Equal(t, true, call(t, b, "saves.backup", map[string]any{"id": id})["made"])
+	assert.Equal(t, false, call(t, b, "saves.backup", map[string]any{"id": id})["made"])
+	backups := call(t, b, "saves.find", map[string]any{"id": id})["backups"].([]any)
+	require.Len(t, backups, 1)
+
+	require.NoError(t, os.WriteFile(save, []byte("level 0"), 0o644))
+	file := backups[0].(map[string]any)["file"]
+	assert.EqualValues(t, 1, call(t, b, "saves.restore", map[string]any{"id": id, "file": file})["files"])
+	data, err := os.ReadFile(save)
+	require.NoError(t, err)
+	assert.Equal(t, "level 1", string(data))
+	assert.Len(t, call(t, b, "saves.find", map[string]any{"id": id})["backups"], 2)
+
+	assert.Equal(t, []any{"Saver", "Saver Deluxe"}, call(t, b, "saves.search", map[string]any{"query": "saver"})["names"])
+	call(t, b, "saves.choose", map[string]any{"id": id, "entry": "Saver Deluxe"})
+	found = call(t, b, "saves.find", map[string]any{"id": id})
+	assert.Equal(t, "Saver Deluxe", found["entry"])
+	assert.Empty(t, found["files"])
+}
+
+func TestSavesBackedUpWhenTheGameEnds(t *testing.T) {
+	b := startBackend(t)
+	id, _ := addSaver(t, b, "#!/bin/sh\nexit 0\n")
+	call(t, b, "games.launch", map[string]any{"id": id})
+	require.Eventually(t, func() bool {
+		backups, err := b.saves.List(id)
+		return err == nil && len(backups) == 1
+	}, 10*time.Second, 50*time.Millisecond)
+}
+
+func TestNoSavesBackupWhenTurnedOff(t *testing.T) {
+	b := startBackend(t)
+	require.NoError(t, os.MkdirAll(filepath.Dir(b.settingsPath), 0o755))
+	require.NoError(t, os.WriteFile(b.settingsPath, []byte(`{"backUpSaves": false}`), 0o644))
+	id, _ := addSaver(t, b, "#!/bin/sh\nexit 0\n")
+	call(t, b, "games.launch", map[string]any{"id": id})
+	require.Eventually(t, func() bool { return len(b.runner.Running()) == 0 }, 5*time.Second, 20*time.Millisecond)
+	time.Sleep(300 * time.Millisecond)
+	backups, err := b.saves.List(id)
+	require.NoError(t, err)
+	assert.Empty(t, backups)
+}
+
+func TestSavesOfLauncherGamesAreNotLookedFor(t *testing.T) {
+	b := startBackend(t)
+	game, err := b.library.Add("l1", library.Game{Name: "Elsewhere", Launcher: "lutris:1"})
+	require.NoError(t, err)
+	_, failure := request(t, b, "saves.find", map[string]any{"id": game.ID})
+	assert.NotEmpty(t, failure)
+}
+
+func TestSavesKeptBeforeThePrefixIsDeleted(t *testing.T) {
+	b := startBackend(t)
+	exe := filepath.Join(t.TempDir(), "Prefixed.exe")
+	require.NoError(t, os.WriteFile(exe, []byte("MZ"), 0o644))
+	id := call(t, b, "games.save", map[string]any{"game": map[string]any{"name": "Prefixed", "exec": exe, "platform": "windows"}})["id"].(string)
+	game, err := b.library.Get(id)
+	require.NoError(t, err)
+	save := filepath.Join(game.Prefix, "drive_c", "users", "steamuser", "AppData", "Roaming", "Prefixed", "save.dat")
+	require.NoError(t, os.MkdirAll(filepath.Dir(save), 0o755))
+	require.NoError(t, os.WriteFile(save, []byte("hours of play"), 0o644))
+
+	call(t, b, "games.remove", map[string]any{"id": id, "deletePrefix": true})
+	assert.NoDirExists(t, game.Prefix)
+	backups, err := b.saves.List(id)
+	require.NoError(t, err)
+	require.Len(t, backups, 1)
+	assert.Equal(t, 1, backups[0].Files)
+}
