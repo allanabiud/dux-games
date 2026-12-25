@@ -19,7 +19,7 @@ Your Linux and Windows games in one place, with those from Steam, Lutris and Her
 Import from your games folders, Steam, Lutris and Heroic, or add games one by one. Search, sort and hide games, put them in collections, and see your playtime.
 
 **Views**
-Covers, banners, icons and a carousel, with a page for each game.
+Covers, banners, icons and a carousel, with a page for each game and a sidebar for your collections.
 
 **Artwork**
 Covers, banners, logos and icons from [SteamGridDB](https://www.steamgriddb.com). Needs a free API key.
@@ -41,6 +41,9 @@ Close to the tray while you play, and stop or start games from there.
 
 **Launch options**
 Arguments and environment variables for each game, with MangoHud, GameMode, gamescope or the Steam runtime.
+
+**Backup**
+Keep your library, collections, artwork and settings in one file, and restore them.
 
 ## Screenshots
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### New Features
+
+- A sidebar with every game, the favorites and the collections, shown with the button next to the search. The carousel keeps the chips.
+- Back up the library, collections, artwork and settings in one file, and restore it, from the library settings. The SteamGridDB key stays out.
+- The runner settings have a tab for each Proton project with its installed and downloadable builds, and an Installed only switch. Other runners have a tab of their own.
+
 ## v0.2.0 (2026-12-22)
 
 ### New Features

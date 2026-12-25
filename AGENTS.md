@@ -18,6 +18,7 @@ Go backend and CLI. `dgames run` serves a unix socket and starts the UI as `dgam
 - internal/install/ - recognises installers and finds the game one left behind, by GOG's info file, shortcuts and new programs. `folder.go` finds Windows games to import the same way. GOG's Linux installers are unpacked by `gog.go`, other Linux ones run in a terminal. `backend/install.go` runs it; there is one installation at a time, kept in `install.json` until it is added or discarded.
 - internal/launchers/ - reads the games of other launchers. What they start themselves has a `launcher` such as `lutris:12` or `heroic:legendary:ID` instead of an `exec`, and `runner/await.go` follows it by its process name. `shortcuts.go` adds our games to Steam's list, which Steam only takes while it is closed; Steam then starts them with `dgames play ID`.
 - internal/runner/ - starts, follows and stops games. Each game is started by a small `dgames follow-game` process that outlives the app and records when the game ended.
+- internal/backup/ - the library, its artwork and the settings in one zip file, and putting them back. The SteamGridDB key stays out.
 - internal/awake/ - keeps the screen awake while a game runs
 - internal/osrelease/ - which distribution this is, to name the packages to install
 - internal/gamepad/ - reads evdev devices
