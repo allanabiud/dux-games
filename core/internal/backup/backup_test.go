@@ -223,7 +223,8 @@ func TestRestoreAddsSaveBackupsAndKeepsNewerOnes(t *testing.T) {
 	d := dirs(t)
 	libraryWith(t, d, "Celeste")
 	put(t, filepath.Join(d.Data, "saves", "g1", "20261201-100000.zip"), "old saves")
-	put(t, filepath.Join(d.Data, "saves", "choices.json"), `{"g1":"Celeste"}`)
+	put(t, filepath.Join(d.Data, "saves", "choices.json"), `{"g1":"Celeste","g2":"Hollow Knight"}`)
+	put(t, filepath.Join(d.Data, "saves", "folders.json"), `{"g2":["<home>/saves"]}`)
 	file := filepath.Join(t.TempDir(), "backup.zip")
 	require.NoError(t, Create(file, d, Everything, time.Now()))
 
@@ -231,11 +232,44 @@ func TestRestoreAddsSaveBackupsAndKeepsNewerOnes(t *testing.T) {
 	put(t, filepath.Join(d.Data, "saves", "g1", "20261224-100000.zip"), "newer saves")
 	put(t, filepath.Join(d.Data, "saves", "choices.json"), `{"g1":"-"}`)
 
-	_, err := Restore(file, d)
+	result, err := Restore(file, d)
 	require.NoError(t, err)
 	assert.Equal(t, "old saves", read(t, filepath.Join(d.Data, "saves", "g1", "20261201-100000.zip")))
 	assert.Equal(t, "newer saves", read(t, filepath.Join(d.Data, "saves", "g1", "20261224-100000.zip")))
-	assert.Equal(t, `{"g1":"-"}`, read(t, filepath.Join(d.Data, "saves", "choices.json")), "what is there stays")
+	assert.Equal(t, map[string]string{"g1": "20261201-100000.zip"}, result.Saved, "the newest the backup brought")
+	assert.JSONEq(t, `{"g1":"-","g2":"Hollow Knight"}`, read(t, filepath.Join(d.Data, "saves", "choices.json")), "what is set here stays, and the other games come in")
+	assert.JSONEq(t, `{"g2":["<home>/saves"]}`, read(t, filepath.Join(d.Data, "saves", "folders.json")))
+}
+
+func TestRestoreRenamesADifferentBackupOfTheSameName(t *testing.T) {
+	d := dirs(t)
+	libraryWith(t, d, "Celeste")
+	put(t, filepath.Join(d.Data, "saves", "g1", "20261201-100000.zip"), "from the backup")
+	file := filepath.Join(t.TempDir(), "backup.zip")
+	require.NoError(t, Create(file, d, Parts{Saves: true}, time.Now()))
+	put(t, filepath.Join(d.Data, "saves", "g1", "20261201-100000.zip"), "made here")
+
+	result, err := Restore(file, d)
+	require.NoError(t, err)
+	assert.Equal(t, "made here", read(t, filepath.Join(d.Data, "saves", "g1", "20261201-100000.zip")))
+	assert.Equal(t, "from the backup", read(t, filepath.Join(d.Data, "saves", "g1", "20261201-100000-2.zip")))
+	assert.Equal(t, map[string]string{"g1": "20261201-100000-2.zip"}, result.Saved)
+
+	_, err = Restore(file, d)
+	require.NoError(t, err)
+	entries, err := os.ReadDir(filepath.Join(d.Data, "saves", "g1"))
+	require.NoError(t, err)
+	assert.Len(t, entries, 2, "the same file again is no new one")
+}
+
+func TestSavesTooLargeToRestoreAreRefused(t *testing.T) {
+	d := dirs(t)
+	libraryWith(t, d, "Celeste")
+	big := filepath.Join(d.Data, "saves", "g1", "20261201-100000.zip")
+	put(t, big, "")
+	require.NoError(t, os.Truncate(big, maxUnpacked))
+	assert.ErrorIs(t, Create(filepath.Join(t.TempDir(), "backup.zip"), d, Everything, time.Now()), ErrTooLarge)
+	require.NoError(t, Create(filepath.Join(t.TempDir(), "app.zip"), d, Parts{App: true}, time.Now()))
 }
 
 func TestSavesOnlyAndAppOnly(t *testing.T) {
@@ -261,7 +295,7 @@ func TestSavesOnlyAndAppOnly(t *testing.T) {
 	require.NoError(t, os.RemoveAll(filepath.Join(d.Data, "saves")))
 	result, err := Restore(savesFile, d)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"g1"}, result.Saved)
+	assert.Equal(t, map[string]string{"g1": "a.zip"}, result.Saved)
 	assert.Zero(t, result.Games)
 	assert.Equal(t, "saves of g1", read(t, filepath.Join(d.Data, "saves", "g1", "a.zip")))
 	assert.Equal(t, before, read(t, filepath.Join(d.Data, "library.json")), "the library is left alone")

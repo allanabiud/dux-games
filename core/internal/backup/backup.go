@@ -4,11 +4,13 @@ package backup
 
 import (
 	"archive/zip"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -35,6 +37,9 @@ var configFiles = []string{"ui-settings.json", "default-runner"}
 const savesDir = "saves"
 
 var ErrNotBackup = errors.New("this is not a Dux Games backup")
+
+// ErrTooLarge is a backup of saves past what restoring unpacks.
+var ErrTooLarge = errors.New("the game saves are more than 4 GB, more than a backup can hold")
 
 // Dirs are the app's own folders.
 type Dirs struct {
@@ -65,8 +70,8 @@ type Result struct {
 	Parts Parts
 	// Games is how many games the restored library has.
 	Games int
-	// Saved are the games the backup has saves of.
-	Saved []string
+	// Saved are the games the backup has saves of, each with the newest backup of them it brought.
+	Saved map[string]string
 }
 
 // Create writes the backup to path, replacing it only once the whole file is written.
@@ -110,6 +115,10 @@ func write(zw *zip.Writer, d Dirs, parts Parts, now time.Time) error {
 		return err
 	}
 	if parts.Saves {
+		// A backup that could not be restored is no backup, so it fails now rather than then.
+		if size, err := dirSize(filepath.Join(d.Data, savesDir)); err != nil || size > maxUnpacked-1<<20 {
+			return errors.Join(err, ErrTooLarge)
+		}
 		if err := addDir(zw, d.Data, savesDir); err != nil {
 			return err
 		}
@@ -145,6 +154,26 @@ func addDir(zw *zip.Writer, data, name string) error {
 		}
 		return addFile(zw, "data/"+filepath.ToSlash(rel), p)
 	})
+}
+
+func dirSize(root string) (int64, error) {
+	var size int64
+	err := filepath.WalkDir(root, func(p string, entry fs.DirEntry, err error) error {
+		switch {
+		case errors.Is(err, fs.ErrNotExist) && p == root:
+			return fs.SkipAll
+		case err != nil:
+			return err
+		case !entry.Type().IsRegular():
+			return nil
+		}
+		info, err := entry.Info()
+		if err == nil {
+			size += info.Size()
+		}
+		return err
+	})
+	return size, err
 }
 
 func addBytes(zw *zip.Writer, name string, data []byte) error {
@@ -222,6 +251,14 @@ func Restore(src string, d Dirs) (Result, error) {
 	if result.Parts.Saves {
 		result.Saved = savedGames(filepath.Join(stage, "data", savesDir))
 	}
+	renamed := map[string]string{}
+	defer func() {
+		for id, file := range result.Saved {
+			if to, ok := renamed[filepath.Join(id, file)]; ok {
+				result.Saved[id] = filepath.Base(to)
+			}
+		}
+	}()
 	if result.Parts.App {
 		if _, err := os.Stat(filepath.Join(stage, "data", "library.json")); err != nil {
 			return Result{}, ErrNotBackup
@@ -241,7 +278,7 @@ func Restore(src string, d Dirs) (Result, error) {
 			}
 		}
 		result.Games = len(restored.List())
-		if err := swap(stage, d, result.Parts, withArt); err != nil {
+		if renamed, err = swap(stage, d, result.Parts, withArt); err != nil {
 			return Result{}, err
 		}
 		if !withArt {
@@ -249,7 +286,8 @@ func Restore(src string, d Dirs) (Result, error) {
 		}
 		return result, nil
 	}
-	return result, swap(stage, d, result.Parts, false)
+	renamed, err = swap(stage, d, result.Parts, false)
+	return result, err
 }
 
 // dropUnused removes the artwork no game of the restored library has, and the folders left empty.
@@ -291,16 +329,24 @@ func (m manifest) parts() Parts {
 	return *m.Parts
 }
 
-// savedGames are the games a backup has saves of, each a folder of its own.
-func savedGames(dir string) []string {
+// savedGames are the games a backup has saves of, each a folder of its own, with the newest backup in it. Backups of
+// saves are named by when they were made.
+func savedGames(dir string) map[string]string {
 	entries, _ := os.ReadDir(dir)
-	var ids []string
+	saved := map[string]string{}
 	for _, entry := range entries {
-		if entry.IsDir() {
-			ids = append(ids, entry.Name())
+		if !entry.IsDir() {
+			continue
+		}
+		files, _ := os.ReadDir(filepath.Join(dir, entry.Name()))
+		for _, f := range files {
+			name := f.Name()
+			if f.Type().IsRegular() && strings.HasSuffix(name, ".zip") && !strings.HasPrefix(name, ".") && name > saved[entry.Name()] {
+				saved[entry.Name()] = name
+			}
 		}
 	}
-	return ids
+	return saved
 }
 
 func readManifest(zr *zip.Reader) (manifest, error) {
@@ -385,29 +431,32 @@ func unpackFile(f *zip.File, dest string, left int64) (int64, error) {
 }
 
 // swap puts the unpacked files in place: the folders first, so the library never names pictures that are not there yet.
-func swap(stage string, d Dirs, parts Parts, withArt bool) error {
+// It reports the backups of saves that came in under another name.
+func swap(stage string, d Dirs, parts Parts, withArt bool) (map[string]string, error) {
+	renamed := map[string]string{}
 	if parts.Saves {
-		if err := mergeDir(filepath.Join(stage, "data", savesDir), filepath.Join(d.Data, savesDir)); err != nil {
-			return err
+		var err error
+		if renamed, err = mergeDir(filepath.Join(stage, "data", savesDir), filepath.Join(d.Data, savesDir)); err != nil {
+			return nil, err
 		}
 	}
 	if !parts.App {
-		return nil
+		return renamed, nil
 	}
 	if withArt {
 		if err := swapDir(stage, d.Data, "art"); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if err := os.Rename(filepath.Join(stage, "data", "library.json"), filepath.Join(d.Data, "library.json")); err != nil {
-		return err
+		return nil, err
 	}
 	for _, name := range configFiles {
 		if err := restoreConfig(filepath.Join(stage, "config", name), filepath.Join(d.Config, name)); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	return renamed, nil
 }
 
 func swapDir(stage, data, name string) error {
@@ -425,9 +474,12 @@ func swapDir(stage, data, name string) error {
 	return nil
 }
 
-// mergeDir moves in the files that are not there yet, and leaves the ones that are.
-func mergeDir(staged, live string) error {
-	return filepath.WalkDir(staged, func(p string, entry fs.DirEntry, err error) error {
+// mergeDir moves in the files that are not there yet. A different file of the same name comes in under a free name, and
+// the lists at the top, of the games' chosen entries and added folders, gain the backup's games they lack.
+// It reports the files renamed, from where they were in the backup.
+func mergeDir(staged, live string) (map[string]string, error) {
+	renamed := map[string]string{}
+	err := filepath.WalkDir(staged, func(p string, entry fs.DirEntry, err error) error {
 		switch {
 		case errors.Is(err, fs.ErrNotExist) && p == staged:
 			return fs.SkipAll
@@ -441,7 +493,17 @@ func mergeDir(staged, live string) error {
 			return err
 		}
 		dest := filepath.Join(live, rel)
-		if _, err := os.Lstat(dest); err == nil {
+		if filepath.Dir(rel) == "." && filepath.Ext(rel) == ".json" {
+			return mergeJSON(p, dest)
+		}
+		dest, there, err := placeFor(p, dest)
+		switch {
+		case err != nil:
+			return err
+		case dest != filepath.Join(live, rel):
+			renamed[rel] = strings.TrimPrefix(dest, live+string(filepath.Separator))
+		}
+		if there {
 			return nil
 		}
 		if err := os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
@@ -449,6 +511,94 @@ func mergeDir(staged, live string) error {
 		}
 		return os.Rename(p, dest)
 	})
+	return renamed, err
+}
+
+// sameFile tells whether b is there with the same bytes as a.
+func sameFile(a, b string) (bool, error) {
+	ib, err := os.Stat(b)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	ia, err := os.Stat(a)
+	if err != nil || ia.Size() != ib.Size() {
+		return false, err
+	}
+	fa, err := os.Open(a)
+	if err != nil {
+		return false, err
+	}
+	defer fa.Close()
+	fb, err := os.Open(b)
+	if err != nil {
+		return false, err
+	}
+	defer fb.Close()
+	ba, bb := make([]byte, 64<<10), make([]byte, 64<<10)
+	for {
+		na, errA := io.ReadFull(fa, ba)
+		nb, errB := io.ReadFull(fb, bb)
+		if !bytes.Equal(ba[:na], bb[:nb]) {
+			return false, nil
+		}
+		done := func(err error) bool { return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) }
+		switch {
+		case done(errA) && done(errB):
+			return true, nil
+		case errA != nil && !done(errA):
+			return false, errA
+		case errB != nil && !done(errB):
+			return false, errB
+		}
+	}
+}
+
+// placeFor is where src goes: dest, or dest with a number before its extension, the first that is free or already
+// holds the same file, which there tells.
+func placeFor(src, dest string) (string, bool, error) {
+	ext := filepath.Ext(dest)
+	base := strings.TrimSuffix(dest, ext)
+	for n := 1; ; n++ {
+		at := dest
+		if n > 1 {
+			at = fmt.Sprintf("%s-%d%s", base, n, ext)
+		}
+		same, err := sameFile(src, at)
+		switch {
+		case err != nil:
+			return "", false, err
+		case same:
+			return at, true, nil
+		}
+		if _, err := os.Lstat(at); errors.Is(err, fs.ErrNotExist) {
+			return at, false, nil
+		}
+	}
+}
+
+// mergeJSON adds to a JSON object of games the staged one's games it lacks. What was set here since stays.
+func mergeJSON(staged, live string) error {
+	data, err := os.ReadFile(staged)
+	if err != nil {
+		return err
+	}
+	incoming := map[string]json.RawMessage{}
+	if json.Unmarshal(data, &incoming) != nil {
+		return nil
+	}
+	if old, err := os.ReadFile(live); err == nil {
+		here := map[string]json.RawMessage{}
+		_ = json.Unmarshal(old, &here)
+		maps.Copy(incoming, here)
+	}
+	data, err = json.Marshal(incoming)
+	if err != nil {
+		return err
+	}
+	return atomicfile.WriteFileMkdir(live, data, 0o600, 0o700)
 }
 
 // restoreConfig removes a setting the backup has no file for, so it is back to its default.
