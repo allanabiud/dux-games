@@ -113,21 +113,44 @@ Item {
             visible: status === Image.Ready && art.hasArt
         }
 
+        // The platform, and when the game was last played while it is the one hovered or chosen.
         Rectangle {
+            readonly property bool told: !root.small && (root.hovered || root.current) && !root.running
+
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.margins: root.small ? Theme.spacingXS : Theme.spacingS
-            width: logo.size + Theme.spacingS
-            height: width
+            width: Math.min(badge.implicitWidth + Theme.spacingS, parent.width - star.size - Theme.spacingL * 2)
+            height: logo.size + Theme.spacingS
             radius: height / 2
+            clip: true
             color: Theme.withAlpha(Theme.hostSurface, 0.75)
-            visible: Games.isWindows(root.game)
+            visible: Games.isWindows(root.game) || told
 
-            PlatformLogo {
-                id: logo
-                game: root.game
-                anchors.centerIn: parent
-                size: root.small ? 10 : 14
+            Row {
+                id: badge
+
+                anchors.verticalCenter: parent.verticalCenter
+                x: Theme.spacingS / 2
+                spacing: Theme.spacingXS
+
+                PlatformLogo {
+                    id: logo
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: Games.isWindows(root.game)
+                    game: root.game
+                    size: root.small ? 10 : 14
+                }
+
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: parent.parent.told
+                    rightPadding: Theme.spacingXS
+                    leftPadding: logo.visible ? 0 : Theme.spacingXS
+                    text: root.game.lastPlayed ? I18n.tr("Last played %1").arg(Games.lastPlayed(root.game)) : I18n.tr("Not played yet")
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.surfaceText
+                }
             }
         }
 
