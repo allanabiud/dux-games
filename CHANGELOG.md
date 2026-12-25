@@ -5,6 +5,8 @@
 ### New Features
 
 - Each Proton project in Settings › Runners has a Latest row that downloads its newest build and updates it. While a Latest runner is used, new builds are downloaded by themselves, checked weekly when the app starts or a game ends, and the old build goes unless a game was set to it.
+- Date formats such as DD/MM/YYYY, MM/DD/YYYY, YYYY-MM-DD and D MMM YYYY, and time formats with or without seconds, each shown with today as an example. They are used for every date in the app.
+- Covers and banners show when the hovered or chosen game was last played, next to its platform.
 
 ### Fixes
 
