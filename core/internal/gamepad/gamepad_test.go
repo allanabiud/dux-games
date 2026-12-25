@@ -143,10 +143,15 @@ func newFakeInput(t *testing.T) fakeInput {
 // add puts a device in place that is already open for writing: a pipe without a writer reads as a pad that is gone.
 func (f fakeInput) add(t *testing.T, event, name, keys string) *os.File {
 	t.Helper()
+	return f.addMade(t, event, name, keys, vendorMicrosoft, "028e")
+}
+
+func (f fakeInput) addMade(t *testing.T, event, name, keys, vendor, product string) *os.File {
+	t.Helper()
 	dir := filepath.Join(f.sys, event, "device")
 	require.NoError(t, os.MkdirAll(filepath.Join(dir, "capabilities"), 0o755))
 	require.NoError(t, os.MkdirAll(filepath.Join(dir, "id"), 0o755))
-	for file, text := range map[string]string{"name": name, "capabilities/key": keys, "id/vendor": vendorMicrosoft} {
+	for file, text := range map[string]string{"name": name, "capabilities/key": keys, "id/vendor": vendor, "id/product": product} {
 		require.NoError(t, os.WriteFile(filepath.Join(dir, file), []byte(text+"\n"), 0o600))
 	}
 	path := filepath.Join(dir, "pipe")
@@ -274,4 +279,32 @@ func TestRulesPackage(t *testing.T) {
 	require.NoError(t, os.WriteFile(path, []byte("ID=cachyos\nID_LIKE=arch\n"), 0o644))
 	assert.Equal(t, "steam-devices", RulesPackage(path))
 	assert.Empty(t, RulesPackage(filepath.Join(t.TempDir(), "missing")))
+}
+
+func TestSteamCopyOfAPadIsIgnored(t *testing.T) {
+	const padKeys = "7cdb000000000000 0 0 0 0"
+	input := newFakeInput(t)
+	presses, changes := make(chan Press, 64), make(chan struct{}, 64)
+	w, err := New(func(p Press) { presses <- p }, func() { changes <- struct{}{} })
+	require.NoError(t, err)
+	t.Cleanup(w.Close)
+	w.Listen(true)
+
+	pad := input.add(t, "event1", "Pad", padKeys)
+	<-changes
+	copied := input.addMade(t, "event2", "Steam Virtual Gamepad", padKeys, vendorValve, productSteamVirtual)
+	<-changes
+	assert.Equal(t, []Pad{{Name: "Pad", Layout: LayoutXbox}}, w.Pads())
+
+	send(t, copied, evKey, btnSouth, 1)
+	send(t, pad, evKey, btnEast, 1)
+	assert.Equal(t, "back", next(t, presses).Action)
+	time.Sleep(50 * time.Millisecond)
+	assert.Empty(t, presses, "the copy's press is not counted again")
+
+	require.NoError(t, os.Remove(filepath.Join(input.dev, "event1")))
+	<-changes
+	assert.Equal(t, []Pad{{Name: "Steam Virtual Gamepad", Layout: LayoutXbox}}, w.Pads())
+	send(t, copied, evKey, btnSouth, 1)
+	assert.Equal(t, "accept", next(t, presses).Action, "alone, Steam's pad is used")
 }
