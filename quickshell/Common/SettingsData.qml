@@ -70,6 +70,7 @@ Singleton {
     property alias backUpSaves: adapter.backUpSaves
     property alias savesKept: adapter.savesKept
     property alias autoBackup: adapter.autoBackup
+    property alias autoBackupParts: adapter.autoBackupParts
     property alias backupFrequency: adapter.backupFrequency
     property alias backupsKept: adapter.backupsKept
     property alias backupFolder: adapter.backupFolder
@@ -240,7 +241,8 @@ Singleton {
             property bool runnersInstalledOnly: false
             property bool backUpSaves: true
             property int savesKept: 5
-            property bool autoBackup: true
+            property bool autoBackup: false
+            property string autoBackupParts: "everything"
             property string backupFrequency: "weekly"
             property int backupsKept: 5
             property string backupFolder: ""
