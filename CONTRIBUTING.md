@@ -38,6 +38,10 @@ make lint
 
 `quickshell/DCommon/` belongs to dux-qml-common and is used by all the Dux Labs apps. Send changes to it there, then bump the submodule here with `make update-common`. `make update-qtruntime` does the same for the runtime.
 
+## Translations
+
+Each language is a file in `quickshell/translations`, named by its code: `de.json`, or `pt_BR.json` for a region. Copy `template.json` and fill in the texts you know; an empty one stays in English. After changing text in the UI, run `scripts/translations.py` to update the template and add new texts to every language. `DGAMES_LANGUAGE=de dgames` tries a language without changing the system's.
+
 ## Changelog
 
 Add a line under Unreleased in [CHANGELOG.md](CHANGELOG.md) for anything a user would notice.
