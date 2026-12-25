@@ -427,6 +427,23 @@ FocusScope {
         onCurrentIndexChanged: {
             if (used && currentIndex >= 0)
                 root.selected = currentIndex;
+            Qt.callLater(keepClear);
+        }
+
+        // The view runs on under the hint bar, so the current game is kept above it with room for its ring.
+        function keepClear() {
+            const item = currentItem;
+            if (!item)
+                return;
+            const top = item.y - Theme.currentRingRoom;
+            const bottom = item.y + item.height + Theme.currentRingRoom;
+            const shown = height - Gamepad.hintsHeight;
+            let y = contentY;
+            if (bottom > y + shown)
+                y = bottom - shown;
+            if (top < y + revealInsetTop)
+                y = top - revealInsetTop;
+            contentY = Math.max(originY, Math.min(originY + contentHeight + bottomMargin - height, y));
         }
         onVisibleChanged: {
             if (!visible)

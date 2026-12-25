@@ -206,11 +206,11 @@ FocusScope {
 
                 Rectangle {
                     anchors.fill: parent
-                    anchors.margins: -4
-                    radius: cover.radius + 4
+                    anchors.margins: -Theme.currentRingRoom
+                    radius: cover.radius + Theme.currentRingRoom
                     color: "transparent"
-                    border.width: 2
-                    border.color: Theme.primary
+                    border.width: Theme.currentRingWidth
+                    border.color: Theme.focusRingColor
                     visible: slot.current && list.activeFocus
                 }
             }
