@@ -18,6 +18,8 @@ var DEFAULTS = {
     reopenAfterGame: true,
     saveLogs: false,
     runnersInstalledOnly: false,
+    backUpSaves: true,
+    savesKept: 5,
     gamepad: true,
     titleBar: "auto",
     themeMode: "auto",

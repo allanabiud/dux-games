@@ -64,6 +64,7 @@ FocusScope {
     signal removeRequested
     signal settingsRequested
     signal collectionRequested
+    signal savesRequested
 
     OnDemand {
         id: collections
@@ -155,11 +156,21 @@ FocusScope {
 
                 RoundButton {
                     id: collect
-                    KeyNavigation.right: hide
+                    KeyNavigation.right: saves.visible ? saves : hide
                     KeyNavigation.up: back
                     iconName: "collections_bookmark"
                     tooltipText: I18n.tr("Collections")
                     onClicked: collections.get().openAt(0, height)
+                }
+
+                RoundButton {
+                    id: saves
+                    visible: !root.game?.launcher
+                    KeyNavigation.right: hide
+                    KeyNavigation.up: back
+                    iconName: "save"
+                    tooltipText: I18n.tr("Saves")
+                    onClicked: root.savesRequested()
                 }
 
                 RoundButton {

@@ -149,7 +149,7 @@ SettingsPage {
             showChevron: true
             iconName: "backup"
             title: I18n.tr("Back up")
-            subtitle: I18n.tr("Games, collections, artwork and settings, in one file")
+            subtitle: I18n.tr("Games, collections, artwork, settings and backups of saves, in one file")
             keywords: "backup save export library"
             onClicked: root.backUp()
         }
@@ -162,6 +162,26 @@ SettingsPage {
             subtitle: I18n.tr("Game files, prefixes and Proton builds are not in it")
             keywords: "backup restore import library"
             onClicked: root.pickBackup()
+        }
+    }
+
+    SettingsCard {
+        title: I18n.tr("Game saves")
+
+        ToggleRow {
+            text: I18n.tr("Back up saves when a game ends")
+            description: I18n.tr("For games Dux Games starts itself, from PCGamingWiki's save locations")
+            keywords: "saves backup automatic ludusavi"
+            settingKey: "backUpSaves"
+        }
+
+        SliderRow {
+            text: I18n.tr("Backups kept for each game")
+            keywords: "saves backup keep"
+            settingKey: "savesKept"
+            minimum: 1
+            maximum: 20
+            unit: ""
         }
     }
 
