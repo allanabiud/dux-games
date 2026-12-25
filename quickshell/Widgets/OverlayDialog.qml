@@ -42,6 +42,12 @@ Popup {
         onClicked: root.cancelAction()
     }
 
+    // Room between the buttons for the focus ring of one of them.
+    Component.onCompleted: {
+        const row = dialog.actions[0]?.parent;
+        if (row)
+            row.spacing = Theme.spacingM;
+    }
     onHeightChanged: Qt.callLater(dialog.revealFocus)
     onAboutToShow: dialog.opened = true
     onAboutToHide: dialog.opened = false
