@@ -94,14 +94,14 @@ FocusScope {
         id: page
 
         anchors.fill: parent
-        contentHeight: Math.max(height, body.height + root.topInset + back.height + Theme.spacingXL * 3)
+        contentHeight: Math.max(height, body.height + root.topInset + back.height + Theme.spacingXL * 3 + Gamepad.hintsHeight)
         clip: true
 
         Column {
             id: body
 
             x: root.sideInset
-            y: page.contentHeight - height - Theme.spacingXL * 1.5 + (1 - root.textArrival) * Theme.spacingXL * 2
+            y: page.contentHeight - height - Theme.spacingXL * 1.5 - Gamepad.hintsHeight + (1 - root.textArrival) * Theme.spacingXL * 2
             opacity: root.textArrival
             width: parent.width - root.sideInset * 2
             spacing: Theme.spacingXL

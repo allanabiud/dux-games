@@ -77,11 +77,11 @@ Item {
         visible: Gamepad.hinting && root.wide && root.tabs.length > 1
 
         PadButton {
-            text: Gamepad.labels.previous
+            button: "previous"
         }
 
         PadButton {
-            text: Gamepad.labels.next
+            button: "next"
         }
     }
 

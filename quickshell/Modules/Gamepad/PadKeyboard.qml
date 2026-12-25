@@ -318,9 +318,8 @@ Popup {
                                 PadButton {
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: !!key.entry.button && key.width > 76
-                                    text: Gamepad.labels[key.entry.button] ?? ""
-                                    textColor: key.contentColor
-                                    color: Theme.withAlpha(key.contentColor, 0.14)
+                                    button: key.entry.button ?? ""
+                                    tint: key.contentColor
                                 }
                             }
                         }

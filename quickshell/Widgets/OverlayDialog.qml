@@ -28,7 +28,7 @@ Popup {
 
     parent: Overlay.overlay
     width: parent?.width ?? 0
-    height: (parent?.height ?? 0) - Gamepad.keyboardHeight
+    height: (parent?.height ?? 0) - Gamepad.bottomInset
     padding: 0
     modal: true
     dim: false

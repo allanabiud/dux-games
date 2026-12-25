@@ -21,6 +21,10 @@ Singleton {
     property bool inUse: false
     // What the on-screen keyboard covers at the bottom of the window.
     property real keyboardHeight: 0
+    // What the bar of button hints covers at the bottom of the window.
+    property real hintsHeight: 0
+    // Room pages leave at the bottom. The keyboard and the hints are never shown together.
+    readonly property real bottomInset: keyboardHeight + hintsHeight
     // The keyboard has buttons of its own, so what the page does with them is not shown then.
     readonly property bool hinting: inUse && keyboardHeight === 0
     readonly property var labels: ({
