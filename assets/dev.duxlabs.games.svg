@@ -1,7 +1,8 @@
-<!-- controller glyph from Material Symbols Rounded, Apache License 2.0, https://github.com/google/material-design-icons -->
-<!-- Dux Games: lavender body with a 3px mid-tone rim just inside the outline, as on the other Dux apps. -->
-<!-- Dux Icons only gives artwork the theme's colors when the icon is called dev.duxlabs.*, hence the name. -->
+<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- controller glyph from Material Symbols Rounded, Apache License 2.0, https://github.com/google/material-design-icons -->
+  <!-- Dux Games: lavender body with a 3px mid-tone rim just inside the outline, as on the other Dux apps. -->
+  <!-- Dux Icons only gives artwork the theme's colors when the icon is called dev.duxlabs.*, hence the name. -->
   <defs>
     <linearGradient id="body" x1="80" y1="-800" x2="880" y2="-160" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#F5F0FF"/>
