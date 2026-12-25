@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- The packages require Qt's image formats, so WebP covers and banners from SteamGridDB always show. Arch left them out before.
+
 ## v0.3.3 (2026-12-26)
 
 ### New Features
