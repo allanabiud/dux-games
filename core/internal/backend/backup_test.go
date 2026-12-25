@@ -101,6 +101,21 @@ func TestAutomaticBackupsWhenDue(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, files, 1, "the second was not due yet")
 	assert.Contains(t, files[0].Name(), "-auto-everything")
+	listed := call(t, b, "backup.list", nil)
+	last := listed["last"].(map[string]any)
+	assert.Equal(t, filepath.Join(folder, files[0].Name()), last["file"])
+	assert.Nil(t, last["error"])
+
+	// A folder that cannot be made is told on the page.
+	blocker := filepath.Join(t.TempDir(), "a-file")
+	require.NoError(t, os.WriteFile(blocker, nil, 0o644))
+	require.NoError(t, os.WriteFile(b.settingsPath, []byte(`{"backupFolder": "`+filepath.Join(blocker, "Backups")+`"}`), 0o644))
+	b.autoBackup()
+	listed = call(t, b, "backup.list", nil)
+	assert.NotEmpty(t, listed["last"].(map[string]any)["error"])
+	assert.NotEmpty(t, listed["folderError"])
+	assert.Empty(t, listed["backups"])
+	require.NoError(t, os.WriteFile(b.settingsPath, []byte(`{"backupFolder": "`+folder+`", "backupsKept": 2}`), 0o644))
 
 	require.NoError(t, os.WriteFile(b.settingsPath, []byte(`{"backupFolder": "`+folder+`", "autoBackup": false}`), 0o644))
 	require.NoError(t, os.Remove(filepath.Join(folder, files[0].Name())))
