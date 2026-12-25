@@ -38,6 +38,7 @@ func startBackend(t *testing.T) *Backend {
 	require.NoError(t, err)
 	// With Vulkan, Wine games would download DXVK.
 	b.compat.SetVulkan(false)
+	b.saves.URL, b.saves.Client = saveLocations(t)
 	t.Cleanup(b.Close)
 	// A game's follower writes its end into the test's folders, which may only go once it is done.
 	t.Cleanup(func() {
