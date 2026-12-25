@@ -26,6 +26,10 @@
 - Deleting a game's prefix backs up its saves first.
 - The runner settings have a tab for each Proton project with its installed and downloadable builds, and an Installed only switch. Other runners have a tab of their own.
 
+### Fixes
+
+- What a gamepad press asked for, like a game's saves, could wait for the next press or window switch to show.
+
 ## v0.2.0 (2026-12-22)
 
 ### New Features

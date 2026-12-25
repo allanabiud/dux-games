@@ -63,7 +63,7 @@ Packages for Arch, Fedora, Debian and Ubuntu. `stage.sh` puts together what they
 
 ## Input and focus
 
-- The backend reads gamepads only while the window is active, so games get them to themselves. The UI turns presses into key events (`KeySender.qml`), and `PadNavigator.qml` decides where they go.
+- The backend reads gamepads only while the window is active, so games get them to themselves. The UI turns presses into key events (`KeySender.qml`), and `PadNavigator.qml` decides where they go. `Gamepad.qml` hands presses on after the socket's handler returns, since sending keys runs the event loop and a reply coming in meanwhile would wait in the socket.
 - A control the gamepad should reach needs `activeFocusOnTab` or a focusable D* widget, and has to act on Return.
 - `PadKeyboard.qml` types into the focused field, which keeps the focus. Pages and dialogs leave `Gamepad.bottomInset` free at the bottom, which the keyboard or the bar of button hints covers. Hints go in that bar (`PadHints.qml`, set in MainWindow), shown only while `Gamepad.hinting`, with buttons drawn by `PadButton`.
 - Use `MenuAction` for menu rows, not `DMenuItem`. A `DMenuItem` keeps the focus after a click, so Return runs it again the next time the menu opens.
