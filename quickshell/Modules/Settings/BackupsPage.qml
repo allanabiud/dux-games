@@ -214,15 +214,6 @@ SettingsPage {
             unit: ""
         }
 
-        LocationRow {
-            title: I18n.tr("Backup folder")
-            iconName: "folder"
-            keywords: "backup folder location"
-            settingKey: "backupFolder"
-            usual: Paths.strip(Paths.home) + "/Backups/Dux Games"
-            onSubtitleChanged: Qt.callLater(root.load)
-        }
-
         StyledText {
             width: parent.width
             visible: SettingsData.autoBackup
@@ -246,6 +237,15 @@ SettingsPage {
 
     SettingsCard {
         title: I18n.tr("Backups")
+
+        LocationRow {
+            title: I18n.tr("Backup folder")
+            iconName: "folder"
+            keywords: "backup folder location"
+            settingKey: "backupFolder"
+            usual: Paths.strip(Paths.home) + "/Backups/Dux Games"
+            onSubtitleChanged: Qt.callLater(root.load)
+        }
 
         StyledText {
             width: parent.width
