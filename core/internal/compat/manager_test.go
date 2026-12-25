@@ -483,3 +483,29 @@ func TestUpdateReplacesTheOldBuild(t *testing.T) {
 	require.NoError(t, m.TakeOver(old, updated))
 	assert.Equal(t, updated, m.chosenRunner())
 }
+
+func TestUpdateLatestGetsTheNewestAndNamesWhatItReplaces(t *testing.T) {
+	m, _ := setupManager(t, pack(t, true, protonEntries(noise(64))...))
+	name, previous, err := m.UpdateLatest(t.Context(), "GE-Proton")
+	require.NoError(t, err)
+	assert.Equal(t, "GE-Proton9-1", name)
+	assert.Empty(t, previous, "nothing was installed")
+	assert.Empty(t, waitDone(t, m).Error)
+
+	name, _, err = m.UpdateLatest(t.Context(), "GE-Proton")
+	require.NoError(t, err)
+	assert.Empty(t, name, "the newest is there")
+
+	require.NoError(t, m.Remove(filepath.Join(m.runnersDir, "GE-Proton9-1")))
+	require.NoError(t, m.Install(t.Context(), "GE-Proton9-0", ""))
+	assert.Empty(t, waitDone(t, m).Error)
+	name, previous, err = m.UpdateLatest(t.Context(), "GE-Proton")
+	require.NoError(t, err)
+	assert.Equal(t, "GE-Proton9-1", name)
+	assert.Equal(t, filepath.Join(m.runnersDir, "GE-Proton9-0"), previous)
+	assert.Empty(t, waitDone(t, m).Error)
+	assert.Equal(t, filepath.Join(m.runnersDir, "GE-Proton9-1"), Resolve(Latest("GE-Proton"), m.List()))
+
+	_, _, err = m.UpdateLatest(t.Context(), "Nothing")
+	assert.Error(t, err)
+}

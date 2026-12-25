@@ -170,6 +170,14 @@ func Latest(project string) string { return latestOf + project }
 
 func IsLatest(id string) bool { return strings.HasPrefix(id, latestOf) }
 
+// LatestProject is the project a choice of the newest is for, or empty for any other runner.
+func LatestProject(id string) string {
+	if !IsLatest(id) {
+		return ""
+	}
+	return strings.TrimPrefix(id, latestOf)
+}
+
 // Resolve is the installed build a choice stands for, or empty when there is none. A build that is gone gives way
 // to the newest of its project, so a game keeps starting when another launcher replaced it.
 func Resolve(id string, runners []Runner) string {

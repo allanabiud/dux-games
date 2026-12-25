@@ -87,6 +87,8 @@ type Backend struct {
 	quit     func()
 	// installing is the Proton build the tray knows about.
 	installing string
+	// retiring has the build each latest runner's download takes the place of, by the name of the download.
+	retiring map[string]string
 }
 
 func Start(ctx context.Context, appID, version string) (*Backend, error) {
@@ -114,15 +116,16 @@ func Start(ctx context.Context, appID, version string) (*Backend, error) {
 
 	settings := filepath.Join(configDir, "ui-settings.json")
 	b := &Backend{
-		version: version,
-		bus:     ipc.NewEventBus(),
-		done:    make(chan error, 1),
-		playing: make(chan struct{}, 1),
-		ctx:     ctx,
-		library: lib,
-		awake:   awake.New(appName),
-		window:  window{open: make(chan string, 1), trayMode: readSettings(settings).TrayIcon},
-		quit:    func() { _ = syscall.Kill(os.Getpid(), syscall.SIGTERM) },
+		version:  version,
+		bus:      ipc.NewEventBus(),
+		done:     make(chan error, 1),
+		playing:  make(chan struct{}, 1),
+		ctx:      ctx,
+		library:  lib,
+		awake:    awake.New(appName),
+		retiring: map[string]string{},
+		window:   window{open: make(chan string, 1), trayMode: readSettings(settings).TrayIcon},
+		quit:     func() { _ = syscall.Kill(os.Getpid(), syscall.SIGTERM) },
 	}
 	b.compat = compat.NewManager(dataDir, cacheDir, configDir, b.publishRunners, b.downloadsChanged)
 	b.compat.Folder = func() string { return readSettings(settings).RunnersDir }
@@ -166,7 +169,10 @@ func Start(ctx context.Context, appID, version string) (*Backend, error) {
 	go pruneCache(filepath.Join(cacheDir, "imagecache"), time.Now())
 	go b.updateSteam()
 	// A minute in, so the window opens first.
-	time.AfterFunc(time.Minute, b.autoBackup)
+	time.AfterFunc(time.Minute, func() {
+		b.autoBackup()
+		b.autoUpdateRunners()
+	})
 	return b, nil
 }
 
@@ -254,6 +260,7 @@ func (b *Backend) routes() *ipc.Mux {
 	mux.Handle("runners.setDefault", b.handleRunnerDefault)
 	mux.Handle("runners.remove", b.handleRunnerRemove)
 	mux.Handle("runners.update", b.handleRunnerUpdate)
+	mux.Handle("runners.updateLatest", b.handleRunnerUpdateLatest)
 	mux.Handle("runners.getDXVK", b.handleGetDXVK)
 	mux.Handle("runners.removeDXVK", b.handleRemoveDXVK)
 	mux.Handle("import.scan", b.handleScan)
@@ -370,6 +377,7 @@ func (b *Backend) played(id string, seconds int64, ended bool) {
 		go func() {
 			b.backUpAfterPlay(id)
 			b.autoBackup()
+			b.autoUpdateRunners()
 		}()
 		go b.keepAwake()
 		b.idle(id)
