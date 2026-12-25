@@ -255,6 +255,7 @@ func (b *Backend) routes() *ipc.Mux {
 	mux.Handle("files.dropped", b.handleDropped)
 	mux.Handle("backup.create", b.handleBackupCreate)
 	mux.Handle("backup.restore", b.handleBackupRestore)
+	mux.Handle("saves.status", b.handleSavesStatus)
 	mux.Handle("saves.find", b.handleSavesFind)
 	mux.Handle("saves.backup", b.handleSavesBackup)
 	mux.Handle("saves.restore", b.handleSavesRestore)

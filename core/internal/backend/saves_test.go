@@ -59,8 +59,10 @@ func addSaver(t *testing.T, b *Backend, script string) (string, string) {
 func TestSavesBackUpAndRestore(t *testing.T) {
 	b := startBackend(t)
 	id, save := addSaver(t, b, "#!/bin/sh\n")
+	assert.Equal(t, false, call(t, b, "saves.status", nil)["ready"])
 
 	found := call(t, b, "saves.find", map[string]any{"id": id})
+	assert.Equal(t, true, call(t, b, "saves.status", nil)["ready"])
 	assert.Equal(t, "Saver", found["entry"])
 	assert.Len(t, found["files"], 1)
 	assert.Empty(t, found["backups"])
