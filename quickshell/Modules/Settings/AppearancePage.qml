@@ -293,5 +293,13 @@ SettingsPage {
             decimals: 1
             unit: "px"
         }
+
+        OptionDropdownRow {
+            text: I18n.tr("Color")
+            enabled: SettingsData.focusRingEnabled
+            keywords: "focus ring color colour outline"
+            settingKey: "focusRingColor"
+            choices: [["tertiary", I18n.tr("Accent")], ["primary", I18n.tr("Primary")], ["secondary", I18n.tr("Secondary")], ["surfaceText", I18n.tr("Text color")], ["outline", I18n.tr("Outline")]]
+        }
     }
 }
