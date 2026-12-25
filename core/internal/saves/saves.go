@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"os"
 	"os/user"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -18,7 +21,11 @@ import (
 // Chose none marks a game the user said the manifest has wrong, so it is not looked for again.
 const choseNone = "-"
 
-var ErrNotSupported = errors.New("saves are only found for games that Dux Games starts itself")
+var (
+	ErrNotSupported = errors.New("saves are only found for games that Dux Games starts itself")
+	ErrOutside      = errors.New("choose a folder in your home folder, the game's folder or its prefix")
+	ErrWholeHome    = errors.New("choose the game's own folder, not the whole home folder")
+)
 
 // Manager finds and backs up the saves of the library's games.
 type Manager struct {
@@ -26,6 +33,7 @@ type Manager struct {
 	manifest string
 	index    string
 	choices  string
+	folders  string
 	URL      string
 	Client   *http.Client
 	home     string
@@ -45,6 +53,17 @@ type Report struct {
 	Backups  []Backup `json:"backups"`
 	// Waiting is set for a Windows game whose prefix is not made yet.
 	Waiting bool `json:"waiting"`
+	// Covered is whether the entry has paths for this kind of game, Linux or Windows.
+	Covered bool     `json:"covered"`
+	Folders []Folder `json:"folders"`
+	// Start is where to look for a folder to add.
+	Start string `json:"start"`
+}
+
+// Folder is one the user added to a game's saves.
+type Folder struct {
+	Logical string `json:"logical"`
+	Path    string `json:"path"`
 }
 
 type found struct {
@@ -69,6 +88,7 @@ func New(dataDir, cacheDir string) *Manager {
 		manifest: ManifestPath(cacheDir),
 		index:    filepath.Join(cacheDir, "save-matches.json"),
 		choices:  filepath.Join(dataDir, "saves", "choices.json"),
+		folders:  filepath.Join(dataDir, "saves", "folders.json"),
 		URL:      ManifestURL,
 		Client:   &http.Client{Timeout: 2 * time.Minute},
 		home:     home,
@@ -89,11 +109,33 @@ func (m *Manager) Find(ctx context.Context, g library.Game) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
-	report := Report{Entry: match.Name, By: match.By, Registry: len(match.Entry.Registry) > 0}
+	report := Report{Entry: match.Name, By: match.By, Registry: len(match.Entry.Registry) > 0, Folders: []Folder{}}
 	game := GameOf(g)
 	places := game.Places(m.home, m.user)
 	report.Waiting = game.Windows && places["<home>"] == ""
-	report.Files = game.Files(match.Entry, places)
+	report.Covered = game.Covered(match.Entry)
+	report.Start = places["<xdgData>"]
+	if game.Windows {
+		report.Start = places["<home>"]
+	}
+	entry := Entry{Files: maps.Clone(match.Entry.Files)}
+	if entry.Files == nil {
+		entry.Files = map[string]Rule{}
+	}
+	for _, logical := range m.readFolders()[g.ID] {
+		start, ok := leading(logical)
+		if !ok {
+			continue
+		}
+		rest := strings.TrimPrefix(logical, start)
+		entry.Files[start+escape(rest)] = Rule{Tags: []string{tagSave}}
+		shown := ""
+		if root := places[start]; root != "" {
+			shown = filepath.Join(root, filepath.FromSlash(rest))
+		}
+		report.Folders = append(report.Folders, Folder{Logical: logical, Path: shown})
+	}
+	report.Files = game.Files(entry, places)
 	for _, f := range report.Files {
 		report.Bytes += f.Size
 	}
@@ -164,7 +206,38 @@ func (m *Manager) Choose(id, name string) error {
 	return atomicfile.WriteFileMkdir(m.choices, data, 0o600, 0o700)
 }
 
-// Forget drops what was found for a game, when it changed or is gone. Its backups stay.
+// AddFolder adds a folder to a game's saves, for one the manifest does not know.
+func (m *Manager) AddFolder(g library.Game, folder string) error {
+	if !supported(g) {
+		return ErrNotSupported
+	}
+	logical, err := Logical(folder, GameOf(g).Places(m.home, m.user))
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	folders := m.readFolders()
+	if slices.Contains(folders[g.ID], logical) {
+		return nil
+	}
+	folders[g.ID] = append(folders[g.ID], logical)
+	return m.writeFolders(folders)
+}
+
+// RemoveFolder takes a folder the user added out of a game's saves. What was backed up from it stays.
+func (m *Manager) RemoveFolder(id, logical string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	folders := m.readFolders()
+	folders[id] = slices.DeleteFunc(folders[id], func(f string) bool { return f == logical })
+	if len(folders[id]) == 0 {
+		delete(folders, id)
+	}
+	return m.writeFolders(folders)
+}
+
+// Forget drops what was found for a game that is gone, and the folders added to it. Its backups stay.
 func (m *Manager) Forget(id string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -173,6 +246,26 @@ func (m *Manager) Forget(id string) {
 		delete(idx.Games, id)
 		_ = m.writeIndex(idx)
 	}
+	if folders := m.readFolders(); folders[id] != nil {
+		delete(folders, id)
+		_ = m.writeFolders(folders)
+	}
+}
+
+func (m *Manager) readFolders() map[string][]string {
+	folders := map[string][]string{}
+	if data, err := os.ReadFile(m.folders); err == nil {
+		_ = json.Unmarshal(data, &folders)
+	}
+	return folders
+}
+
+func (m *Manager) writeFolders(folders map[string][]string) error {
+	data, err := json.Marshal(folders)
+	if err != nil {
+		return err
+	}
+	return atomicfile.WriteFileMkdir(m.folders, data, 0o600, 0o700)
 }
 
 func (m *Manager) fetch(ctx context.Context) error {
