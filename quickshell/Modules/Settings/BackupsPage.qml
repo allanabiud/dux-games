@@ -1,0 +1,280 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import qs.Common
+import qs.DCommon.Settings
+import qs.DCommon.Widgets
+import qs.Services
+import qs.Widgets
+
+// Backups of the app and of game saves, made by hand or by themselves, and putting them back.
+SettingsPage {
+    id: root
+
+    property bool working: false
+    property string folder: ""
+    property var backups: []
+    // For the gamepad, which follows open dialogs.
+    readonly property var dialog: confirming.item
+
+    function load() {
+        Backend.call("backup.list", {}, result => {
+            root.folder = result.folder || "";
+            root.backups = result.backups || [];
+        });
+    }
+
+    function create(app, saves) {
+        working = true;
+        Games.call("backup.create", {
+            "app": app,
+            "saves": saves
+        }, result => {
+            ToastService.info(I18n.tr("Saved to %1").arg(Paths.shortenHome(result.path)));
+            root.load();
+        }, () => root.working = false);
+    }
+
+    function backUpAllSaves() {
+        working = true;
+        Games.call("saves.backupAll", {}, result => ToastService.info(result.made === 0 ? I18n.tr("No saves changed since their last backup") : result.made === 1 ? I18n.tr("Backed up the saves of 1 game") : I18n.tr("Backed up the saves of %1 games").arg(result.made)), () => root.working = false);
+    }
+
+    function pickFile() {
+        Games.call("dialog.open", {
+            "title": I18n.tr("Choose a backup"),
+            "dir": folder
+        }, result => {
+            if (result.path)
+                root.askRestore({
+                    "path": result.path,
+                    "app": true,
+                    "saves": true
+                });
+        });
+    }
+
+    function contents(entry) {
+        return entry.app && entry.saves ? I18n.tr("Everything") : entry.app ? I18n.tr("Games and settings") : I18n.tr("Game saves");
+    }
+
+    function size(bytes) {
+        return bytes >= 1e6 ? Downloads.size(bytes) : I18n.tr("%1 KB").arg(Math.max(1, Math.round(bytes / 1e3)));
+    }
+
+    function when(created) {
+        return Qt.formatDateTime(new Date(created), Qt.locale().dateTimeFormat(Locale.ShortFormat));
+    }
+
+    function askRestore(entry) {
+        confirming.get().ask(I18n.tr("Restore this backup?"), entry.app ? I18n.tr("Your games, collections and settings are replaced with the backup's. Its backups of saves are added to yours. Missing artwork can be fetched again in the artwork settings.") : I18n.tr("Its backups of saves are added to yours. The games' own saves stay as they are."), I18n.tr("Restore"), false, () => root.restore(entry.path));
+    }
+
+    function restore(path) {
+        working = true;
+        Games.call("backup.restore", {
+            "path": path
+        }, result => {
+            if (result.app)
+                ToastService.info(result.games === 1 ? I18n.tr("Restored 1 game") : I18n.tr("Restored %1 games").arg(result.games));
+            const saved = result.saved || [];
+            if (saved.length > 0)
+                Qt.callLater(() => root.offerSaves(saved));
+        }, () => root.working = false);
+    }
+
+    function offerSaves(ids) {
+        confirming.get().ask(ids.length === 1 ? I18n.tr("Put back the newest saves of 1 game?") : I18n.tr("Put back the newest saves of %1 games?").arg(ids.length), I18n.tr("Their saves are copied into the games' save folders. The saves there now are backed up first."), I18n.tr("Put back"), false, () => {
+            Games.call("saves.restoreLatest", {
+                "ids": ids
+            }, result => ToastService.info(result.restored === 1 ? I18n.tr("Put back the saves of 1 game") : I18n.tr("Put back the saves of %1 games").arg(result.restored)));
+        });
+    }
+
+    function askDelete(entry) {
+        confirming.get().ask(I18n.tr("Delete this backup?"), entry.name, I18n.tr("Delete"), true, () => Games.call("backup.delete", {
+                "name": entry.name
+            }, () => root.load()));
+    }
+
+    Component.onCompleted: load()
+
+    SettingsCard {
+        title: I18n.tr("Back up now")
+
+        SettingsRow {
+            clickable: !root.working
+            showChevron: true
+            iconName: "backup"
+            title: I18n.tr("Everything")
+            subtitle: I18n.tr("Games, collections, settings and game saves")
+            keywords: "backup save export library everything"
+            onClicked: root.create(true, true)
+        }
+
+        SettingsRow {
+            clickable: !root.working
+            showChevron: true
+            iconName: "grid_view"
+            title: I18n.tr("Games and settings")
+            subtitle: I18n.tr("Games, collections and settings")
+            keywords: "backup export library app"
+            onClicked: root.create(true, false)
+        }
+
+        SettingsRow {
+            clickable: !root.working
+            showChevron: true
+            iconName: "save"
+            title: I18n.tr("Game saves")
+            subtitle: I18n.tr("The saves of every game, as they are now")
+            keywords: "backup saves"
+            onClicked: root.create(false, true)
+        }
+    }
+
+    SettingsCard {
+        title: I18n.tr("Automatic backups")
+
+        ToggleRow {
+            text: I18n.tr("Back up everything by itself")
+            description: I18n.tr("When the app starts or a game ends, once it is due")
+            keywords: "automatic backup schedule"
+            settingKey: "autoBackup"
+        }
+
+        OptionDropdownRow {
+            visible: SettingsData.autoBackup
+            text: I18n.tr("How often")
+            keywords: "frequency backup daily weekly monthly"
+            settingKey: "backupFrequency"
+            choices: [["daily", I18n.tr("Every day")], ["weekly", I18n.tr("Every week")], ["monthly", I18n.tr("Every month")]]
+        }
+
+        SliderRow {
+            visible: SettingsData.autoBackup
+            text: I18n.tr("Automatic backups kept")
+            description: I18n.tr("The ones made by hand stay")
+            keywords: "backup keep"
+            settingKey: "backupsKept"
+            minimum: 1
+            maximum: 20
+            unit: ""
+        }
+
+        LocationRow {
+            title: I18n.tr("Backup folder")
+            iconName: "folder"
+            keywords: "backup folder location"
+            settingKey: "backupFolder"
+            usual: Paths.strip(Paths.home) + "/Backups/Dux Games"
+            onSubtitleChanged: Qt.callLater(root.load)
+        }
+    }
+
+    SettingsCard {
+        title: I18n.tr("Backups")
+
+        StyledText {
+            width: parent.width
+            visible: root.backups.length === 0
+            leftPadding: Theme.spacingM
+            text: I18n.tr("None in the backup folder yet")
+            color: Theme.surfaceVariantText
+        }
+
+        Repeater {
+            model: root.backups
+
+            SettingsRow {
+                id: row
+
+                required property var modelData
+
+                iconName: modelData.auto ? "schedule" : modelData.app && modelData.saves ? "inventory_2" : modelData.app ? "grid_view" : "save"
+                title: root.when(modelData.created)
+                subtitle: root.contents(modelData) + " · " + root.size(modelData.size) + (modelData.auto ? " · " + I18n.tr("Automatic") : "")
+                keywords: "backup restore"
+
+                Row {
+                    spacing: Theme.spacingXS
+
+                    DButton {
+                        variant: "tonal"
+                        text: I18n.tr("Restore")
+                        enabled: !root.working
+                        onClicked: root.askRestore(row.modelData)
+                    }
+
+                    DActionButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        iconName: "delete"
+                        iconColor: Theme.error
+                        tooltipText: I18n.tr("Delete")
+                        Accessible.name: tooltipText
+                        onClicked: root.askDelete(row.modelData)
+                    }
+                }
+            }
+        }
+
+        SettingsRow {
+            clickable: !root.working
+            showChevron: true
+            iconName: "settings_backup_restore"
+            title: I18n.tr("Restore another file")
+            subtitle: I18n.tr("Game files, prefixes, Proton builds and artwork are never in a backup")
+            keywords: "backup restore import library"
+            onClicked: root.pickFile()
+        }
+    }
+
+    SettingsCard {
+        title: I18n.tr("Game saves")
+
+        ToggleRow {
+            text: I18n.tr("Back up saves when a game ends")
+            description: I18n.tr("For games Dux Games starts itself, from PCGamingWiki's save locations")
+            keywords: "saves backup automatic ludusavi"
+            settingKey: "backUpSaves"
+        }
+
+        SliderRow {
+            text: I18n.tr("Backups kept for each game")
+            keywords: "saves backup keep"
+            settingKey: "savesKept"
+            minimum: 1
+            maximum: 20
+            unit: ""
+        }
+
+        SettingsRow {
+            clickable: !root.working
+            showChevron: true
+            iconName: "save"
+            title: I18n.tr("Back up all saves now")
+            subtitle: I18n.tr("Each game's saves, kept with the game")
+            keywords: "saves backup all"
+            onClicked: root.backUpAllSaves()
+        }
+    }
+
+    OnDemand {
+        id: confirming
+
+        sourceComponent: ConfirmDialog {
+            property var action: null
+
+            function ask(heading, text, button, risky, then) {
+                title = heading;
+                message = text;
+                confirmText = button;
+                danger = risky;
+                action = then;
+                open();
+            }
+
+            onConfirmed: action?.()
+        }
+    }
+}

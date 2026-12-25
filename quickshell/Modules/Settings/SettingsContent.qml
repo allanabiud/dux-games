@@ -21,8 +21,8 @@ Item {
             return resultsPage;
         return pages.count > currentIndex ? pages.itemAt(currentIndex).item : null;
     }
-    readonly property var pageComponents: [gamesPage, artworkPage, runnersPage, controlsPage, systemPage, appearancePage, aboutPage]
-    readonly property var pageLabels: [I18n.tr("Library"), I18n.tr("Artwork"), I18n.tr("Runners"), I18n.tr("Controls"), I18n.tr("System"), I18n.tr("Appearance"), I18n.tr("About")]
+    readonly property var pageComponents: [gamesPage, artworkPage, backupsPage, runnersPage, controlsPage, systemPage, appearancePage, aboutPage]
+    readonly property var pageLabels: [I18n.tr("Library"), I18n.tr("Artwork"), I18n.tr("Backups"), I18n.tr("Runners"), I18n.tr("Controls"), I18n.tr("System"), I18n.tr("Appearance"), I18n.tr("About")]
 
     signal resultPicked(int page, var row)
     signal backRequested
@@ -276,6 +276,11 @@ Item {
     Component {
         id: gamesPage
         GamesPage {}
+    }
+
+    Component {
+        id: backupsPage
+        BackupsPage {}
     }
 
     Component {

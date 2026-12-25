@@ -67,6 +67,10 @@ Singleton {
     property alias runnersInstalledOnly: adapter.runnersInstalledOnly
     property alias backUpSaves: adapter.backUpSaves
     property alias savesKept: adapter.savesKept
+    property alias autoBackup: adapter.autoBackup
+    property alias backupFrequency: adapter.backupFrequency
+    property alias backupsKept: adapter.backupsKept
+    property alias backupFolder: adapter.backupFolder
     property alias gamepad: adapter.gamepad
     property alias windowWidth: adapter.windowWidth
     property alias windowHeight: adapter.windowHeight
@@ -230,6 +234,10 @@ Singleton {
             property bool runnersInstalledOnly: false
             property bool backUpSaves: true
             property int savesKept: 5
+            property bool autoBackup: true
+            property string backupFrequency: "weekly"
+            property int backupsKept: 5
+            property string backupFolder: ""
             property bool gamepad: true
             property int windowWidth: 1080
             property int windowHeight: 720
