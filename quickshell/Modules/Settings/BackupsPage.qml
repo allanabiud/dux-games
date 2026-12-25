@@ -181,10 +181,18 @@ SettingsPage {
         title: I18n.tr("Automatic backups")
 
         ToggleRow {
-            text: I18n.tr("Back up everything by itself")
+            text: I18n.tr("Back up by itself")
             description: I18n.tr("When the app starts or a game ends, once it is due")
             keywords: "automatic backup schedule"
             settingKey: "autoBackup"
+        }
+
+        OptionDropdownRow {
+            visible: SettingsData.autoBackup
+            text: I18n.tr("What")
+            keywords: "automatic backup contents saves games settings"
+            settingKey: "autoBackupParts"
+            choices: [["everything", I18n.tr("Everything")], ["app", I18n.tr("Games and settings")], ["saves", I18n.tr("Game saves")]]
         }
 
         OptionDropdownRow {
