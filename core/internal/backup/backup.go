@@ -30,6 +30,12 @@ const (
 // The SteamGridDB key stays out, since a backup may be passed on.
 var configFiles = []string{"ui-settings.json", "default-runner"}
 
+// dataDirs are the folders of the data that come along: the artwork, which a restore replaces, and the backups of
+// saves, which it only adds to, as newer ones may have been made since.
+var dataDirs = []string{"art", savesDir}
+
+const savesDir = "saves"
+
 var ErrNotBackup = errors.New("this is not a Dux Games backup")
 
 // Dirs are the app's own folders.
@@ -88,23 +94,31 @@ func write(zw *zip.Writer, d Dirs, now time.Time) error {
 			return err
 		}
 	}
-	art := filepath.Join(d.Data, "art")
-	err = filepath.WalkDir(art, func(p string, entry fs.DirEntry, err error) error {
+	for _, name := range dataDirs {
+		if err := addDir(zw, d.Data, name); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func addDir(zw *zip.Writer, data, name string) error {
+	root := filepath.Join(data, name)
+	return filepath.WalkDir(root, func(p string, entry fs.DirEntry, err error) error {
 		switch {
-		case errors.Is(err, fs.ErrNotExist) && p == art:
+		case errors.Is(err, fs.ErrNotExist) && p == root:
 			return fs.SkipAll
 		case err != nil:
 			return err
-		case !entry.Type().IsRegular():
+		case !entry.Type().IsRegular() || strings.HasPrefix(entry.Name(), "."):
 			return nil
 		}
-		rel, err := filepath.Rel(d.Data, p)
+		rel, err := filepath.Rel(data, p)
 		if err != nil {
 			return err
 		}
 		return addFile(zw, "data/"+filepath.ToSlash(rel), p)
 	})
-	return err
 }
 
 func addBytes(zw *zip.Writer, name string, data []byte) error {
@@ -223,7 +237,7 @@ func wanted(name string) bool {
 	switch {
 	case name == "data/library.json":
 		return true
-	case strings.HasPrefix(name, "data/art/"):
+	case strings.HasPrefix(name, "data/art/"), strings.HasPrefix(name, "data/saves/"):
 		return true
 	case strings.HasPrefix(name, "config/"):
 		for _, kept := range configFiles {
@@ -258,17 +272,12 @@ func unpackFile(f *zip.File, dest string, left int64) (int64, error) {
 	return n, err
 }
 
-// swap puts the unpacked files in place: the artwork first, so the library never names pictures that are not there yet.
+// swap puts the unpacked files in place: the folders first, so the library never names pictures that are not there yet.
 func swap(stage string, d Dirs) error {
-	art, staged, old := filepath.Join(d.Data, "art"), filepath.Join(stage, "data", "art"), filepath.Join(stage, "old-art")
-	if err := os.MkdirAll(staged, 0o755); err != nil {
+	if err := swapDir(stage, d.Data, "art"); err != nil {
 		return err
 	}
-	if err := os.Rename(art, old); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	if err := os.Rename(staged, art); err != nil {
-		_ = os.Rename(old, art)
+	if err := mergeDir(filepath.Join(stage, "data", savesDir), filepath.Join(d.Data, savesDir)); err != nil {
 		return err
 	}
 	if err := os.Rename(filepath.Join(stage, "data", "library.json"), filepath.Join(d.Data, "library.json")); err != nil {
@@ -280,6 +289,47 @@ func swap(stage string, d Dirs) error {
 		}
 	}
 	return nil
+}
+
+func swapDir(stage, data, name string) error {
+	live, staged, old := filepath.Join(data, name), filepath.Join(stage, "data", name), filepath.Join(stage, "old-"+name)
+	if err := os.MkdirAll(staged, 0o755); err != nil {
+		return err
+	}
+	if err := os.Rename(live, old); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err := os.Rename(staged, live); err != nil {
+		_ = os.Rename(old, live)
+		return err
+	}
+	return nil
+}
+
+// mergeDir moves in the files that are not there yet, and leaves the ones that are.
+func mergeDir(staged, live string) error {
+	return filepath.WalkDir(staged, func(p string, entry fs.DirEntry, err error) error {
+		switch {
+		case errors.Is(err, fs.ErrNotExist) && p == staged:
+			return fs.SkipAll
+		case err != nil:
+			return err
+		case !entry.Type().IsRegular():
+			return nil
+		}
+		rel, err := filepath.Rel(staged, p)
+		if err != nil {
+			return err
+		}
+		dest := filepath.Join(live, rel)
+		if _, err := os.Lstat(dest); err == nil {
+			return nil
+		}
+		if err := os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
+			return err
+		}
+		return os.Rename(p, dest)
+	})
 }
 
 // restoreConfig removes a setting the backup has no file for, so it is back to its default.
