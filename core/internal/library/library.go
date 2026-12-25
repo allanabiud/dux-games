@@ -120,6 +120,21 @@ func Open(dir string) (*Library, error) {
 	return l, nil
 }
 
+// ReplaceWith runs put, which replaces library.json, and reads it again. Nothing is saved meanwhile.
+func (l *Library) ReplaceWith(put func() error) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if err := put(); err != nil {
+		return err
+	}
+	fresh, err := Open(l.dir)
+	if err != nil {
+		return err
+	}
+	l.games = fresh.games
+	return nil
+}
+
 func (l *Library) path() string { return filepath.Join(l.dir, "library.json") }
 
 func (l *Library) artDir(id string) string { return filepath.Join(l.dir, "art", id) }
@@ -296,6 +311,24 @@ func (l *Library) SetArt(id, kind, ext string, data []byte) error {
 }
 
 func (l *Library) ClearArt(id, kind string) error { return l.replaceArt(id, kind, "") }
+
+// MoveArt points the artwork kept in the art folder of one data folder to that of another, where it was moved.
+func (l *Library) MoveArt(from, to string) error {
+	from, to = filepath.Join(from, "art"), filepath.Join(to, "art")
+	return l.change(func(games []Game) ([]Game, error) {
+		for i, g := range games {
+			art := maps.Clone(g.Art)
+			for kind, path := range art {
+				if within(path, from) {
+					rel, _ := filepath.Rel(from, path)
+					art[kind] = filepath.Join(to, rel)
+				}
+			}
+			games[i].Art = art
+		}
+		return games, nil
+	})
+}
 
 func (l *Library) replaceArt(id, kind, path string) error {
 	previous := ""

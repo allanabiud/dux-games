@@ -350,7 +350,13 @@ func (b *Backend) handleDialog(ctx context.Context, w *ipc.ConnWriter, req ipc.R
 		return
 	}
 	defer conn.Close()
-	picked, err := pickPath(ctx, conn, params.StringOpt(req.Params, "title", ""), params.StringOpt(req.Params, "dir", ""), params.BoolOpt(req.Params, "folder", false))
+	title, dir := params.StringOpt(req.Params, "title", ""), params.StringOpt(req.Params, "dir", "")
+	var picked string
+	if name := params.StringOpt(req.Params, "saveAs", ""); name != "" {
+		picked, err = portal.SaveFile(ctx, conn, portal.SaveFileOptions{Title: title, Dir: dir, Name: name})
+	} else {
+		picked, err = pickPath(ctx, conn, title, dir, params.BoolOpt(req.Params, "folder", false))
+	}
 	switch {
 	case errors.Is(err, portal.ErrCancelled):
 		respond(w, req, map[string]any{"path": ""}, nil)

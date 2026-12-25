@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/allanabiud/dux-games/core/internal/awake"
+	"github.com/allanabiud/dux-games/core/internal/backup"
 	"github.com/allanabiud/dux-games/core/internal/compat"
 	"github.com/allanabiud/dux-games/core/internal/gamepad"
 	"github.com/allanabiud/dux-games/core/internal/launchers"
@@ -67,6 +68,8 @@ type Backend struct {
 
 	adding   adding
 	stateDir string
+	// dirs are what a backup keeps.
+	dirs backup.Dirs
 
 	mu            sync.Mutex
 	window        window
@@ -123,6 +126,7 @@ func Start(ctx context.Context, appID, version string) (*Backend, error) {
 	lib.PrefixDir = func() string { return readSettings(settings).PrefixesDir }
 	b.setup = newSetup(filepath.Join(stateDir, "install.json"), filepath.Join(cacheDir, "license.txt"))
 	b.stateDir = stateDir
+	b.dirs = backup.Dirs{Data: dataDir, Config: configDir}
 	b.runner = runner.New(stateDir, b.played)
 	b.runner.SaveLogs = func() bool { return readSettings(settings).SaveLogs }
 	b.art = newArtwork(filepath.Join(configDir, "steamgriddb-key"), lib, b.publishGames, b.publishArt)
@@ -243,6 +247,8 @@ func (b *Backend) routes() *ipc.Mux {
 	mux.Handle("import.scan", b.handleScan)
 	mux.Handle("import.playtime", b.handlePlaytime)
 	mux.Handle("dialog.open", b.handleDialog)
+	mux.Handle("backup.create", b.handleBackupCreate)
+	mux.Handle("backup.restore", b.handleBackupRestore)
 	mux.Handle("art.setKey", b.handleArtKey)
 	mux.Handle("art.search", b.handleArtSearch)
 	mux.Handle("art.suggest", b.handleArtSuggest)
