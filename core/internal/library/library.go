@@ -330,6 +330,21 @@ func (l *Library) MoveArt(from, to string) error {
 	})
 }
 
+// DropMissingArt forgets the artwork in dir that is not there, so it can be fetched again.
+func (l *Library) DropMissingArt(dir string) error {
+	return l.change(func(games []Game) ([]Game, error) {
+		for i, g := range games {
+			art := maps.Clone(g.Art)
+			maps.DeleteFunc(art, func(_, path string) bool {
+				_, err := os.Stat(path)
+				return within(path, dir) && err != nil
+			})
+			games[i].Art = art
+		}
+		return games, nil
+	})
+}
+
 func (l *Library) replaceArt(id, kind, path string) error {
 	previous := ""
 	err := l.Update(id, func(g *Game) {
