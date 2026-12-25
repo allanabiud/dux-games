@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"maps"
 	"net/http"
@@ -119,15 +118,22 @@ func (m *Manager) Find(ctx context.Context, g library.Game) (Report, error) {
 	return m.report(g, matches[g.ID])
 }
 
-// BackUpAll backs up the saves of every game that has some, and reports how many backups it made.
-func (m *Manager) BackUpAll(ctx context.Context, games []library.Game, keep int) (int, error) {
+// Failure is a game whose saves could not be backed up, and why.
+type Failure struct {
+	Game  string `json:"game"`
+	Error string `json:"error"`
+}
+
+// BackUpAll backs up the saves of every game that has some. It reports how many backups it made and the games it could
+// not back up; the error is for not getting to the games at all.
+func (m *Manager) BackUpAll(ctx context.Context, games []library.Game, keep int) (int, []Failure, error) {
 	games = slices.DeleteFunc(slices.Clone(games), func(g library.Game) bool { return !supported(g) })
 	matches, err := m.matchAll(ctx, games)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	made := 0
-	var errs []error
+	failed := []Failure{}
 	for _, g := range games {
 		report, err := m.report(g, matches[g.ID])
 		if err == nil {
@@ -138,10 +144,10 @@ func (m *Manager) BackUpAll(ctx context.Context, games []library.Game, keep int)
 			}
 		}
 		if err != nil && !errors.Is(err, ErrNoSaves) {
-			errs = append(errs, fmt.Errorf("%s: %w", g.Name, err))
+			failed = append(failed, Failure{Game: g.Name, Error: err.Error()})
 		}
 	}
-	return made, errors.Join(errs...)
+	return made, failed, nil
 }
 
 func (m *Manager) report(g library.Game, match Match) (Report, error) {
