@@ -38,5 +38,6 @@ var DEFAULTS = {
     floatingWindowForegroundLayers: true,
     floatingWindowForegroundTransparency: 1.0,
     focusRingEnabled: true,
-    focusRingWidth: 1.5
+    focusRingWidth: 2,
+    focusRingColor: "tertiary"
 };

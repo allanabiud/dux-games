@@ -215,8 +215,8 @@ Singleton {
             property int fontWeight: 400
             property real fontScale: 1.0
             property bool focusRingEnabled: true
-            property real focusRingWidth: 1.5
-            property string focusRingColor: "primary"
+            property real focusRingWidth: 2
+            property string focusRingColor: "tertiary"
             property string titleBar: "auto"
             // The settings that Dux Shell also has and that were changed here, which stop following it.
             property list<string> setHere: []
