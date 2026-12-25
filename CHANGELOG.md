@@ -4,7 +4,7 @@
 
 ### New Features
 
-- A game, or the default, can run with the newest GE-Proton or Proton-CachyOS, whichever build of it is installed when the game starts.
+- GE-Proton (Latest) and Proton-CachyOS (Latest) runners, for a game or the default, which start the newest installed build of each.
 
 ### Fixes
 

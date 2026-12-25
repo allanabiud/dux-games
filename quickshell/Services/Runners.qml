@@ -99,7 +99,7 @@ Singleton {
         if (id.startsWith("latest:")) {
             const choice = latest.find(entry => entry.id === id);
             const project = id.slice("latest:".length);
-            return choice ? I18n.tr("Newest %1 (%2)").arg(project).arg(label(choice.runs)) : I18n.tr("Newest %1 (none installed)").arg(project);
+            return choice ? I18n.tr("%1 (Latest)").arg(project) : I18n.tr("%1 (Latest, none installed)").arg(project);
         }
         return runners.find(runner => runner.id === id)?.name ?? I18n.tr("%1 (missing)").arg(id.split("/").pop());
     }
