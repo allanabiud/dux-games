@@ -26,9 +26,9 @@ Item {
         width: root.width
         visible: !root.hasLogo && logo.status !== Image.Loading
         text: root.game?.name ?? ""
-        font.family: Theme.displayFontFamily
+        // The app's own font, so it matches the rest of the page.
         font.pixelSize: Theme.fontSizeDisplay
-        font.weight: Theme.fontWeightMedium
+        font.weight: Theme.fontWeightBold
         wrapMode: Text.Wrap
         maximumLineCount: 2
         elide: Text.ElideRight
