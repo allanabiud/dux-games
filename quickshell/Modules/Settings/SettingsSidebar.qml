@@ -1,6 +1,8 @@
 import QtQuick
 import qs.Common
 import qs.DCommon.Widgets
+import qs.Services
+import qs.Widgets
 
 Item {
     id: root
@@ -138,6 +140,15 @@ Item {
                     width: parent.width
                     placeholderText: I18n.tr("Search settings")
                     onAccepted: root.searchAccepted()
+
+                    PadButton {
+                        anchors.right: parent.right
+                        anchors.rightMargin: Theme.spacingM
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: Gamepad.hinting && searchField.text === ""
+                        button: "search"
+                        tint: Theme.surfaceVariantText
+                    }
                 }
             }
 
