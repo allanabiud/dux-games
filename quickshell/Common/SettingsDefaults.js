@@ -17,6 +17,7 @@ var DEFAULTS = {
     onLaunch: "stay",
     reopenAfterGame: true,
     saveLogs: false,
+    runnersInstalledOnly: false,
     gamepad: true,
     titleBar: "auto",
     themeMode: "auto",

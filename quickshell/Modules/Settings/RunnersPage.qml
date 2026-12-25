@@ -13,39 +13,57 @@ SettingsPage {
     readonly property var families: [
         {
             "key": "GE-Proton",
+            "prefix": "ge-proton",
             "about": I18n.tr("Best for most games")
         },
         {
             "key": "Proton-CachyOS",
+            "prefix": "proton-cachyos",
             "about": I18n.tr("Tuned for performance by CachyOS")
         }
     ]
-    // 0 shows what is installed, the others the builds of a family.
-    property int view: Runners.runners.length > 0 ? 0 : 1
-    readonly property var family: view > 0 ? families[view - 1] : null
+    // A tab for each family, then one for the rest of what is installed.
+    property int view: 0
+    readonly property var others: Runners.runners.filter(runner => familyOf(runner.name) === null)
+    // The tab of the rest goes when nothing else is installed.
+    readonly property int tab: view < families.length || others.length > 0 ? view : 0
+    readonly property var family: families[tab] ?? null
+    readonly property bool installedOnly: SettingsData.runnersInstalledOnly
+    // The family's builds and what of it is installed, newest first. Each has a build, an installed runner or both.
+    readonly property var entries: {
+        if (!family)
+            return [];
+        const installed = Runners.runners.filter(runner => familyOf(runner.name) === family);
+        const listed = Runners.builds.filter(build => build.project === family.key).map(build => ({
+                    "build": build,
+                    "runner": installed.find(runner => runner.name === build.name) ?? null
+                }));
+        const extra = installed.filter(runner => !listed.some(entry => entry.runner === runner)).map(runner => ({
+                    "build": null,
+                    "runner": runner
+                }));
+        // The listing is newest first, and builds it no longer has are older.
+        const all = [...listed, ...extra.sort((a, b) => newerFirst(a.runner.name, b.runner.name))];
+        return installedOnly ? all.filter(entry => entry.runner || Downloads.names.includes(entry.build.name)) : all;
+    }
     // For the gamepad, which follows open dialogs.
     readonly property var dialog: removal.item
 
-    function origin(runner) {
-        switch (true) {
-        case runner.own:
-            return Downloads.size(runner.size);
-        case runner.id === "wine":
-            return I18n.tr("From your system");
-        case runner.id.includes("/lutris/"):
-            return I18n.tr("From Lutris");
-        case runner.id.includes("/heroic/"):
-            return I18n.tr("From Heroic");
-        case runner.id.includes("/Steam/"):
-            return I18n.tr("From Steam");
-        default:
-            return Paths.shortenHome(runner.id);
+    // Numbers in the names count as numbers, so 10-2 comes before 10-19.
+    function newerFirst(a, b) {
+        const left = a.match(/\d+|\D+/g) ?? [], right = b.match(/\d+|\D+/g) ?? [];
+        for (let i = 0; i < Math.min(left.length, right.length); i++) {
+            const x = left[i], y = right[i];
+            const order = /^\d/.test(x) && /^\d/.test(y) ? Number(y) - Number(x) : y.localeCompare(x);
+            if (order !== 0)
+                return order;
         }
+        return right.length - left.length;
     }
 
-    function describe(runner) {
-        const users = Games.games.filter(game => game.runner === runner.id).length;
-        return origin(runner) + (users === 0 ? "" : " · " + (users === 1 ? I18n.tr("Chosen for 1 game") : I18n.tr("Chosen for %1 games").arg(users)));
+    function familyOf(name) {
+        const lower = name.toLowerCase();
+        return families.find(family => lower.startsWith(family.prefix)) ?? null;
     }
 
     function choose(id) {
@@ -100,78 +118,35 @@ SettingsPage {
                 width: parent.width
                 tabHeight: Theme.buttonHeightS
                 showIcons: false
-                model: [
-                    {
-                        "text": I18n.tr("Installed (%1)").arg(Runners.runners.length)
-                    },
-                    ...root.families.map(family => ({
+                model: [...root.families.map(family => ({
                                 "text": family.key
-                            }))]
-                currentIndex: root.view
+                            })), ...(root.others.length > 0 ? [
+                            {
+                                "text": I18n.tr("Other (%1)").arg(root.others.length)
+                            }
+                        ] : [])]
+                currentIndex: root.tab
                 onTabClicked: index => root.view = index
             }
         }
 
-        // Updates and other downloads, whose builds are not installed yet.
-        Repeater {
-            model: root.view === 0 ? Downloads.names : []
-
-            DownloadRow {
-                required property string modelData
-
-                name: modelData
-                keywords: "download progress pause cancel"
-            }
-        }
-
-        Repeater {
-            model: root.view === 0 ? Runners.runners : []
-
-            SettingsRow {
-                id: installed
-
-                required property var modelData
-                readonly property var update: Runners.updateFor(modelData)
-
-                iconName: modelData.id === "wine" || !modelData.id.includes("roton") ? "wine_bar" : "deployed_code"
-                title: modelData.name
-                subtitle: root.describe(modelData)
-                keywords: "runner wine proton installed remove update"
-
-                Row {
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Theme.spacingXS
-
-                    DButton {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: installed.update !== null
-                        enabled: !Downloads.names.includes(installed.update?.name ?? "")
-                        variant: "tonal"
-                        iconName: "upgrade"
-                        text: I18n.tr("Update")
-                        tooltipText: I18n.tr("To %1").arg(installed.update?.name ?? "")
-                        onClicked: {
-                            if (activeFocus)
-                                viewTabs.forceActiveFocus(Qt.TabFocusReason);
-                            Runners.update(installed.modelData);
-                        }
-                    }
-
-                    DActionButton {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: installed.modelData.own
-                        enabled: !Downloads.names.includes(installed.modelData.name)
-                        buttonSize: Theme.iconButtonSize
-                        iconName: "delete"
-                        tooltipText: I18n.tr("Remove")
-                        onClicked: removal.get().ask(installed.modelData)
-                    }
-                }
-            }
+        ToggleRow {
+            visible: root.family !== null
+            text: I18n.tr("Installed only")
+            keywords: "runner filter installed downloaded"
+            settingKey: "runnersInstalledOnly"
         }
 
         SettingsRow {
-            visible: root.view > 0 && (Runners.buildsFailure !== "" || Runners.loadingBuilds && Runners.builds.length === 0)
+            visible: root.family !== null && Runners.buildsFailure === "" && !Runners.loadingBuilds && root.entries.length === 0
+            iconName: "info"
+            iconColor: Theme.surfaceVariantText
+            title: I18n.tr("No %1 build installed").arg(root.family?.key ?? "")
+            subtitle: I18n.tr("Turn off Installed only to download one")
+        }
+
+        SettingsRow {
+            visible: root.family !== null && !root.installedOnly && (Runners.buildsFailure !== "" || Runners.loadingBuilds && Runners.builds.length === 0)
             title: Runners.loadingBuilds ? I18n.tr("Looking for builds…") : I18n.tr("Cannot list the builds")
             subtitle: Runners.buildsFailure
 
@@ -185,13 +160,27 @@ SettingsPage {
         }
 
         Repeater {
-            model: root.family ? Runners.builds.filter(build => build.project === root.family.key) : []
+            model: root.entries
 
             ProtonOffer {
                 required property var modelData
 
-                build: modelData
-                about: modelData.newest ? root.family.about : ""
+                build: modelData.runner ? null : modelData.build
+                runner: modelData.runner
+                about: modelData.build?.newest ? root.family.about : ""
+                onUpdating: viewTabs.forceActiveFocus(Qt.TabFocusReason)
+                onRemoveAsked: runner => removal.get().ask(runner)
+            }
+        }
+
+        Repeater {
+            model: root.family ? [] : root.others
+
+            InstalledRunnerRow {
+                required property var modelData
+
+                runner: modelData
+                onRemoveAsked: runner => removal.get().ask(runner)
             }
         }
     }
