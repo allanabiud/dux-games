@@ -404,6 +404,12 @@ FocusScope {
         anchors.leftMargin: Theme.spacingS
         anchors.rightMargin: Theme.spacingS
         bottomMargin: Gamepad.hintsHeight
+        // A lifted cover and its ring reach past the cell, so the first row and the side columns get room.
+        readonly property real across: width / columns
+        readonly property real reach: Theme.currentRingRoom * 1.04 + 0.02 * across
+        topMargin: listed ? 0 : Math.max(0, Math.ceil(Theme.currentRingRoom * 1.04 + 0.02 * across * layout.ratio - Theme.spacingS))
+        leftMargin: listed ? 0 : Math.max(0, Math.ceil(reach - Theme.spacingL / 2))
+        rightMargin: leftMargin
         visible: !root.immersive && !root.asleep
 
         Behavior on cellWidth {
@@ -435,7 +441,7 @@ FocusScope {
             const item = currentItem;
             if (!item)
                 return;
-            const top = item.y - Theme.currentRingRoom;
+            const top = item.y - Math.max(Theme.currentRingRoom, topMargin);
             const bottom = item.y + item.height + Theme.currentRingRoom;
             const shown = height - Gamepad.hintsHeight;
             let y = contentY;
@@ -443,7 +449,7 @@ FocusScope {
                 y = bottom - shown;
             if (top < y + revealInsetTop)
                 y = top - revealInsetTop;
-            contentY = Math.max(originY, Math.min(originY + contentHeight + bottomMargin - height, y));
+            contentY = Math.max(originY - topMargin, Math.min(originY + contentHeight + bottomMargin - height, y));
         }
         onVisibleChanged: {
             if (!visible)
@@ -456,7 +462,7 @@ FocusScope {
             });
         }
         keyNavigationEnabled: true
-        cellWidth: Math.floor(width / columns)
+        cellWidth: Math.floor((width - leftMargin - rightMargin) / columns)
         cellHeight: listed ? Theme.listItemHeight : Math.round((cellWidth - Theme.spacingL) * layout.ratio) + Theme.spacingL * 2 + Theme.fontSizeMedium * 2
         model: ScriptModel {
             values: grid.used ? root.shown : []
