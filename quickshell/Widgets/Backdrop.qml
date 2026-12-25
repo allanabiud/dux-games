@@ -83,7 +83,7 @@ Item {
         Behavior on opacity {
             enabled: Theme.animationsEnabled && root.settled
             NumberAnimation {
-                duration: 450
+                duration: Theme.motionMs(450)
                 easing.type: Easing.OutCubic
                 onRunningChanged: {
                     // It may be loading the next picture already.
@@ -96,7 +96,7 @@ Item {
         Behavior on scale {
             enabled: Theme.animationsEnabled && root.settled
             NumberAnimation {
-                duration: 900
+                duration: Theme.motionMs(900)
                 easing.type: Easing.OutCubic
             }
         }

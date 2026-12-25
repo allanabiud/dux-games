@@ -27,6 +27,16 @@ Item {
         cacheOpaque: root.kind !== "icon"
         animate: false
         visible: status === Image.Ready
+        // Fades in over the card's colour instead of appearing at once.
+        opacity: visible ? 1 : 0
+
+        Behavior on opacity {
+            enabled: Theme.animationsEnabled
+            NumberAnimation {
+                duration: Theme.shortDuration
+                easing.type: Easing.OutCubic
+            }
+        }
     }
 
     // A cover or banner without a picture shows the name, on a colour that stays the same for the game.

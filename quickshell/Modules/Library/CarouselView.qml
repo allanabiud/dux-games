@@ -171,7 +171,7 @@ FocusScope {
                 Behavior on scale {
                     enabled: Theme.animationsEnabled
                     NumberAnimation {
-                        duration: 300
+                        duration: Theme.mediumDuration
                         easing.type: Easing.OutCubic
                     }
                 }
