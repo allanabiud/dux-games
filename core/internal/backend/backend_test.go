@@ -34,6 +34,10 @@ func startBackend(t *testing.T) *Backend {
 	t.Setenv("HOME", home)
 	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
 	t.Setenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent")
+	// Backups made by themselves would outlive the test, so the tests that want them turn them on.
+	settings := filepath.Join(home, "XDG_CONFIG_HOME", "dgames", "ui-settings.json")
+	require.NoError(t, os.MkdirAll(filepath.Dir(settings), 0o755))
+	require.NoError(t, os.WriteFile(settings, []byte(`{"autoBackup": false, "backUpSaves": false}`), 0o644))
 	b, err := Start(context.Background(), "dgames", "test")
 	require.NoError(t, err)
 	// With Vulkan, Wine games would download DXVK.

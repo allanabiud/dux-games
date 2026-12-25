@@ -63,6 +63,8 @@ type Backend struct {
 
 	// publishing keeps snapshots in order when several goroutines report a change.
 	publishing sync.Mutex
+	// backingUp is held while a backup is made, so two never write at once.
+	backingUp sync.Mutex
 
 	// trayOrder does the same for the tray.
 	trayOrder sync.Mutex
@@ -160,6 +162,8 @@ func Start(ctx context.Context, appID, version string) (*Backend, error) {
 	go b.recordPlaytime(ctx)
 	go pruneCache(filepath.Join(cacheDir, "imagecache"), time.Now())
 	go b.updateSteam()
+	// A minute in, so the window opens first.
+	time.AfterFunc(time.Minute, b.autoBackup)
 	return b, nil
 }
 
@@ -255,6 +259,8 @@ func (b *Backend) routes() *ipc.Mux {
 	mux.Handle("files.dropped", b.handleDropped)
 	mux.Handle("backup.create", b.handleBackupCreate)
 	mux.Handle("backup.restore", b.handleBackupRestore)
+	mux.Handle("backup.list", b.handleBackupList)
+	mux.Handle("backup.delete", b.handleBackupDelete)
 	mux.Handle("saves.status", b.handleSavesStatus)
 	mux.Handle("saves.find", b.handleSavesFind)
 	mux.Handle("saves.backup", b.handleSavesBackup)
@@ -263,6 +269,9 @@ func (b *Backend) routes() *ipc.Mux {
 	mux.Handle("saves.choose", b.handleSavesChoose)
 	mux.Handle("saves.addFolder", b.handleSavesAddFolder)
 	mux.Handle("saves.removeFolder", b.handleSavesRemoveFolder)
+	mux.Handle("saves.backupAll", b.handleSavesBackupAll)
+	mux.Handle("saves.restoreLatest", b.handleSavesRestoreLatest)
+	mux.Handle("saves.delete", b.handleSavesDelete)
 	mux.Handle("art.setKey", b.handleArtKey)
 	mux.Handle("art.search", b.handleArtSearch)
 	mux.Handle("art.suggest", b.handleArtSuggest)
@@ -355,7 +364,10 @@ func (b *Backend) played(id string, seconds int64, ended bool) {
 	}
 	if ended {
 		b.setupEnded(id)
-		go b.backUpAfterPlay(id)
+		go func() {
+			b.backUpAfterPlay(id)
+			b.autoBackup()
+		}()
 		go b.keepAwake()
 		b.idle(id)
 		go b.updateSteam()
