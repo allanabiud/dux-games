@@ -18,6 +18,7 @@ DMenu {
     signal removeRequested(var game)
     signal componentsRequested(var game)
     signal collectionRequested(var game)
+    signal savesRequested(var game)
 
     // Where the game's artwork is, which the menu stays beside.
     property rect art
@@ -146,6 +147,13 @@ DMenu {
         iconName: "image"
         text: I18n.tr("Artwork")
         run: game => root.artworkRequested(game)
+    }
+
+    Action {
+        visible: !root.game?.launcher
+        iconName: "save"
+        text: I18n.tr("Saves")
+        run: game => root.savesRequested(game)
     }
 
     Action {

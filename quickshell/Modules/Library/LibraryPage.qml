@@ -138,6 +138,7 @@ FocusScope {
     signal removeRequested(var game)
     signal componentsRequested(var game)
     signal collectionRequested(var game)
+    signal savesRequested(var game)
     signal renameRequested(string collection)
     signal deleteRequested(string collection)
 
@@ -232,6 +233,7 @@ FocusScope {
             onRemoveRequested: game => root.removeRequested(game)
             onComponentsRequested: game => root.componentsRequested(game)
             onCollectionRequested: game => root.collectionRequested(game)
+            onSavesRequested: game => root.savesRequested(game)
         }
     }
 

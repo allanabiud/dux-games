@@ -25,7 +25,7 @@ FloatingWindow {
     readonly property int artworkSettings: 1
     readonly property int runnersSettings: 2
     readonly property int systemSettings: 4
-    readonly property var dialogs: [artwork.item, editor.item, discarding.item, installer.item, importer.item, components.item, collection.item, ungrouping.item, removal.item, steamClosing.item, library.toolbar.downloadsPopup, settings.item?.page?.dialog].filter(dialog => !!dialog)
+    readonly property var dialogs: [artwork.item, editor.item, discarding.item, installer.item, importer.item, components.item, collection.item, ungrouping.item, removal.item, steamClosing.item, savesDialog.item, savesDialog.item?.confirmItem, library.toolbar.downloadsPopup, settings.item?.page?.dialog].filter(dialog => !!dialog)
     readonly property var game: gameId ? Games.find(gameId) : null
     readonly property bool onLibrary: !settingsOpen && !game
     // The game page stays until it has shrunk back into the library.
@@ -363,6 +363,7 @@ FloatingWindow {
             onRemoveRequested: game => removal.get().ask(game)
             onComponentsRequested: game => components.get().show(game)
             onCollectionRequested: game => collection.get().create(game)
+            onSavesRequested: game => savesDialog.get().show(game)
             onRenameRequested: name => collection.get().rename(name)
             onDeleteRequested: name => ungrouping.get().ask(name)
         }
@@ -407,6 +408,7 @@ FloatingWindow {
                     onArtworkRequested: artwork.get().show(window.game)
                     onRemoveRequested: removal.get().ask(window.game)
                     onCollectionRequested: collection.get().create(window.game)
+                    onSavesRequested: savesDialog.get().show(window.game)
                     onSettingsRequested: window.openSettings(window.artworkSettings)
                 }
             }
@@ -535,6 +537,12 @@ FloatingWindow {
         }
 
         OnDemand {
+            id: savesDialog
+
+            sourceComponent: SavesDialog {}
+        }
+
+        OnDemand {
             id: importer
 
             sourceComponent: ImportDialog {}
@@ -622,7 +630,7 @@ FloatingWindow {
 
                     SettingsToggleRow {
                         text: I18n.tr("Delete its Windows prefix too")
-                        description: removal.item?.insidePrefix ? I18n.tr("The game itself and its saves are in there") : I18n.tr("Saves are often in there")
+                        description: removal.item?.insidePrefix ? I18n.tr("The game itself and its saves are in there") : I18n.tr("Saves are often in there. The known ones are backed up first.")
                         checked: removal.item?.deletePrefix ?? false
                         onToggled: checked => removal.item.deletePrefix = checked
                     }
