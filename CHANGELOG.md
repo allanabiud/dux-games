@@ -17,7 +17,7 @@
 - Covers, buttons and rows show when the pointer is over them. The window used to keep that from them.
 - The mouse's back button goes back from a game's page or settings.
 - A Backups page in the settings. Back up everything, only the games and settings, or only game saves into a backup folder, and restore or delete them from the list there. Artwork and the SteamGridDB key stay out; missing artwork can be fetched again in the artwork settings.
-- Automatic backups of everything, every week by default and kept 5 at a time in ~/Backups/Dux Games. They are made a minute after the app starts or when a game ends, once one is due.
+- Automatic backups, off until turned on in the Backups settings, of everything, the games and settings, or the game saves. Every week by default and kept 5 at a time in ~/Backups/Dux Games, they are made a minute after the app starts or when a game ends, once one is due.
 - Restoring game saves offers to put the newest saves back into the games.
 - Game saves are backed up when a game ends, keeping the last 5, and can be put back from Saves on a game's page or in its menu. Where a game saves comes from the Ludusavi manifest, and works for games Dux Games starts itself.
 - A game's Saves can take folders of its own, for games whose saves the manifest doesn't know.
