@@ -11,6 +11,8 @@ Item {
 
     required property var game
     property bool current: false
+    // A pointer left over the window would mark a second game while the gamepad moves.
+    readonly property bool hovered: hover.hovered && !Gamepad.inUse
     // How wide each column after the name is, and whether there is room for them.
     property real columnWidth: 140
     property bool wide: true
@@ -50,9 +52,9 @@ Item {
         anchors.fill: parent
         anchors.margins: Theme.spacingXXS
         radius: Theme.cornerRadiusL
-        color: hover.hovered || root.current ? Theme.withAlpha(Theme.surfaceText, Theme.stateLayerHover) : "transparent"
-        border.width: root.current ? 2 : 0
-        border.color: Theme.primary
+        color: root.hovered || root.current ? Theme.withAlpha(Theme.surfaceText, Theme.stateLayerHover) : "transparent"
+        border.width: root.current ? Theme.currentRingWidth : 0
+        border.color: Theme.focusRingColor
     }
 
     ClippingRectangle {
@@ -128,7 +130,7 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: Theme.spacingM
         anchors.verticalCenter: parent.verticalCenter
-        opacity: hover.hovered || root.current || root.running ? 1 : 0
+        opacity: root.hovered || root.current || root.running ? 1 : 0
         buttonSize: Theme.iconButtonSize
         focusPolicy: Qt.NoFocus
         iconFilled: true

@@ -474,8 +474,13 @@ Singleton {
     readonly property real dividerWidth: 1
     readonly property real focusRingWidth: SettingsData.focusRingEnabled ? SettingsData.focusRingWidth : 0
     readonly property real focusRingOffset: 3
+    // The library always marks its current game, even with the focus ring turned off.
+    readonly property real currentRingWidth: Math.max(2, focusRingWidth)
+    readonly property real currentRingRoom: focusRingOffset + currentRingWidth
     readonly property color focusRingColor: {
         switch (SettingsData.focusRingColor) {
+        case "tertiary":
+            return tertiary;
         case "secondary":
             return secondary;
         case "outline":

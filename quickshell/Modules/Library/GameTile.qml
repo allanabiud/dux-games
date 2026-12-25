@@ -10,12 +10,14 @@ Item {
 
     required property var game
     property bool current: false
+    // A pointer left over the window would mark a second game while the gamepad moves.
+    readonly property bool hovered: hover.hovered && !Gamepad.inUse
     property string kind: "grid"
     property real ratio: 1.5
     readonly property bool small: kind === "icon"
     readonly property bool running: Games.isRunning(game.id)
     // The cover rises a little under the pointer or the selection.
-    readonly property real lift: hover.hovered || current ? 1.04 : 1
+    readonly property real lift: root.hovered || current ? 1.04 : 1
 
     property alias coverItem: cover
 
@@ -42,13 +44,13 @@ Item {
 
     Rectangle {
         anchors.fill: cover
-        anchors.margins: -4
-        radius: cover.radius + 4
+        anchors.margins: -Theme.currentRingRoom
+        radius: cover.radius + Theme.currentRingRoom
         scale: cover.scale
         color: "transparent"
-        border.width: 2
-        border.color: root.current ? Theme.primary : Theme.withAlpha(Theme.surfaceText, 0.5)
-        visible: root.current || hover.hovered
+        border.width: Theme.currentRingWidth
+        border.color: root.current ? Theme.focusRingColor : Theme.withAlpha(Theme.surfaceText, 0.5)
+        visible: root.current || root.hovered
     }
 
     ClippingRectangle {
@@ -154,7 +156,7 @@ Item {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             anchors.margins: root.small ? Theme.spacingXS : Theme.spacingS
-            visible: hover.hovered || root.current || root.running
+            visible: root.hovered || root.current || root.running
             buttonSize: root.small ? Theme.buttonHeightXS : Theme.iconButtonSize
             focusPolicy: Qt.NoFocus
             iconFilled: true
@@ -173,7 +175,7 @@ Item {
         anchors.left: cover.left
         anchors.right: cover.right
         text: root.running ? I18n.tr("%1 · playing").arg(root.game.name) : root.game.name
-        color: root.running ? Theme.tertiary : hover.hovered || root.current ? Theme.primary : Theme.surfaceText
+        color: root.running ? Theme.tertiary : root.hovered || root.current ? Theme.primary : Theme.surfaceText
         font.weight: Theme.fontWeightMedium
         horizontalAlignment: root.small ? Text.AlignHCenter : Text.AlignLeft
         elide: Text.ElideRight
