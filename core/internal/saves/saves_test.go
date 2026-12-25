@@ -425,3 +425,54 @@ func TestFolderInAPrefix(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "<winLocalAppDataLow>/Team Cherry/Hollow Knight/deep", logical)
 }
+
+func TestOneDownloadAndNoWaitingForANewerOne(t *testing.T) {
+	var sent atomic.Int32
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Header.Get("If-None-Match") == `"v1"`:
+			<-release
+			w.WriteHeader(http.StatusNotModified)
+		default:
+			sent.Add(1)
+			time.Sleep(50 * time.Millisecond)
+			w.Header().Set("ETag", `"v1"`)
+			_, _ = w.Write([]byte(sample))
+		}
+	}))
+	defer server.Close()
+	m := New(t.TempDir(), t.TempDir())
+	m.URL, m.Client = server.URL, server.Client()
+	ctx := context.Background()
+	g, _ := windowsGame(t)
+
+	assert.False(t, m.Ready())
+	errs := make(chan error, 2)
+	for range 2 {
+		go func() {
+			_, err := m.Find(ctx, g)
+			errs <- err
+		}()
+	}
+	require.NoError(t, <-errs)
+	require.NoError(t, <-errs)
+	assert.Equal(t, int32(1), sent.Load(), "both waited for the same download")
+	assert.True(t, m.Ready())
+	idx := m.readIndex()
+	require.Contains(t, idx.Games, g.ID)
+
+	old := time.Now().Add(-2 * manifestAge)
+	require.NoError(t, os.Chtimes(m.manifest, old, old))
+	start := time.Now()
+	report, err := m.Find(ctx, g)
+	require.NoError(t, err)
+	assert.Equal(t, "Hollow Knight", report.Entry)
+	assert.Less(t, time.Since(start), time.Second, "the copy here is used while a newer one is asked for")
+
+	close(release)
+	require.Eventually(t, func() bool { return Fresh(m.manifest) }, 5*time.Second, 10*time.Millisecond)
+	m.downloading.Lock()
+	defer m.downloading.Unlock()
+	assert.Equal(t, idx, m.readIndex(), "an unchanged manifest keeps what was found")
+}

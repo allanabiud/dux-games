@@ -69,10 +69,10 @@ type Match struct {
 
 // Update fetches the manifest when the copy at path is missing or old, and reports whether it changed.
 func Update(ctx context.Context, client *http.Client, url, path string) (bool, error) {
-	info, err := os.Stat(path)
-	if err == nil && time.Since(info.ModTime()) < manifestAge {
+	if Fresh(path) {
 		return false, nil
 	}
+	info, _ := os.Stat(path)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return false, err
@@ -105,6 +105,12 @@ func Update(ctx context.Context, client *http.Client, url, path string) (bool, e
 		return false, err
 	}
 	return true, atomicfile.WriteFileMkdir(path+".etag", []byte(resp.Header.Get("ETag")), 0o644, 0o755)
+}
+
+// Fresh is whether the copy at path was checked within the last week.
+func Fresh(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && time.Since(info.ModTime()) < manifestAge
 }
 
 // block is one game of the manifest as text, with the few fields that find it.

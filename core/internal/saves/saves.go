@@ -40,6 +40,8 @@ type Manager struct {
 	user     string
 
 	mu sync.Mutex
+	// downloading is held by the one download of the manifest at a time.
+	downloading sync.Mutex
 }
 
 // Report is what is known about a game's saves.
@@ -73,7 +75,8 @@ type found struct {
 }
 
 type index struct {
-	Manifest time.Time        `json:"manifest"`
+	// Manifest is the version of the manifest the games were found in.
+	Manifest string           `json:"manifest"`
 	Games    map[string]found `json:"games"`
 }
 
@@ -268,12 +271,41 @@ func (m *Manager) writeFolders(folders map[string][]string) error {
 	return atomicfile.WriteFileMkdir(m.folders, data, 0o600, 0o700)
 }
 
+// Ready is whether a copy of the manifest is here, so that nothing waits for the download.
+func (m *Manager) Ready() bool {
+	return exists(m.manifest)
+}
+
+// fetch waits only for the first download. With a copy here, it checks for a newer one in the background.
 func (m *Manager) fetch(ctx context.Context) error {
-	_, err := Update(ctx, m.Client, m.URL, m.manifest)
-	if err != nil && exists(m.manifest) {
+	if m.Ready() {
+		if !Fresh(m.manifest) && m.downloading.TryLock() {
+			go func() {
+				defer m.downloading.Unlock()
+				_, _ = Update(context.Background(), m.Client, m.URL, m.manifest)
+			}()
+		}
 		return nil
 	}
+	m.downloading.Lock()
+	defer m.downloading.Unlock()
+	if m.Ready() {
+		return nil
+	}
+	_, err := Update(ctx, m.Client, m.URL, m.manifest)
 	return err
+}
+
+// version names the copy of the manifest: its ETag, which stays when it is checked and has not changed.
+func (m *Manager) version() (string, error) {
+	if tag, err := os.ReadFile(m.manifest + ".etag"); err == nil && len(tag) > 0 {
+		return string(tag), nil
+	}
+	info, err := os.Stat(m.manifest)
+	if err != nil {
+		return "", err
+	}
+	return info.ModTime().UTC().Format(time.RFC3339Nano), nil
 }
 
 // match finds the game in the manifest, once for each copy of the manifest unless the game moves.
@@ -283,13 +315,13 @@ func (m *Manager) match(ctx context.Context, g library.Game) (Match, error) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	info, err := os.Stat(m.manifest)
+	version, err := m.version()
 	if err != nil {
 		return Match{}, err
 	}
 	idx := m.readIndex()
-	if !idx.Manifest.Equal(info.ModTime()) {
-		idx = index{Manifest: info.ModTime(), Games: map[string]found{}}
+	if idx.Manifest != version {
+		idx = index{Manifest: version, Games: map[string]found{}}
 	}
 	if known, ok := idx.Games[g.ID]; ok && known.Exec == g.Exec {
 		return known.Match, nil
