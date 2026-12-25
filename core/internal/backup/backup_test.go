@@ -189,3 +189,22 @@ func TestRestoreElsewherePointsTheArtworkThere(t *testing.T) {
 	assert.True(t, strings.HasPrefix(g.Art["grid"], filepath.Join(other.Data, "art")+"/"), g.Art["grid"])
 	assert.Equal(t, "cover", read(t, g.Art["grid"]))
 }
+
+func TestRestoreAddsSaveBackupsAndKeepsNewerOnes(t *testing.T) {
+	d := dirs(t)
+	libraryWith(t, d, "Celeste")
+	put(t, filepath.Join(d.Data, "saves", "g1", "20261201-100000.zip"), "old saves")
+	put(t, filepath.Join(d.Data, "saves", "choices.json"), `{"g1":"Celeste"}`)
+	file := filepath.Join(t.TempDir(), "backup.zip")
+	require.NoError(t, Create(file, d, time.Now()))
+
+	require.NoError(t, os.Remove(filepath.Join(d.Data, "saves", "g1", "20261201-100000.zip")))
+	put(t, filepath.Join(d.Data, "saves", "g1", "20261224-100000.zip"), "newer saves")
+	put(t, filepath.Join(d.Data, "saves", "choices.json"), `{"g1":"-"}`)
+
+	_, err := Restore(file, d)
+	require.NoError(t, err)
+	assert.Equal(t, "old saves", read(t, filepath.Join(d.Data, "saves", "g1", "20261201-100000.zip")))
+	assert.Equal(t, "newer saves", read(t, filepath.Join(d.Data, "saves", "g1", "20261224-100000.zip")))
+	assert.Equal(t, `{"g1":"-"}`, read(t, filepath.Join(d.Data, "saves", "choices.json")), "what is there stays")
+}
