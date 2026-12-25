@@ -93,10 +93,10 @@ SettingsPage {
             text: I18n.tr("Windows games run with")
             description: I18n.tr("Each game can choose its own in Edit")
             dropdownWidth: 260
-            optionValues: [automatic, ...Runners.runners.map(runner => runner.id)]
+            optionValues: [automatic, ...Runners.choices]
             options: optionValues.map(id => id !== automatic ? Runners.label(id) : Runners.automatic ? I18n.tr("Automatic (%1)").arg(Runners.label(Runners.automatic)) : I18n.tr("Automatic"))
-            currentValue: Runners.runners.some(runner => runner.id === Runners.chosen) ? Runners.chosen : automatic
-            keywords: "default runner wine proton automatic"
+            currentValue: Runners.choices.includes(Runners.chosen) ? Runners.chosen : automatic
+            keywords: "default runner wine proton automatic newest latest"
             onValueChanged: id => root.choose(id === automatic ? "" : id)
         }
 

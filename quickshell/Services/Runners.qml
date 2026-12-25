@@ -11,6 +11,9 @@ Singleton {
     id: root
 
     property var runners: []
+    // The choices that follow the newest installed build of a project, then the builds themselves.
+    property var latest: []
+    readonly property var choices: [...latest, ...runners].map(runner => runner.id)
     // What games without a runner of their own start with, and what that is when nothing was chosen.
     property string standard: ""
     property string automatic: ""
@@ -38,6 +41,7 @@ Singleton {
 
     function take(state) {
         runners = state.runners;
+        latest = state.latest ?? [];
         standard = state.default;
         automatic = state.automatic;
         chosen = state.chosen;
@@ -92,6 +96,11 @@ Singleton {
     }
 
     function label(id) {
+        if (id.startsWith("latest:")) {
+            const choice = latest.find(entry => entry.id === id);
+            const project = id.slice("latest:".length);
+            return choice ? I18n.tr("Newest %1 (%2)").arg(project).arg(label(choice.runs)) : I18n.tr("Newest %1 (none installed)").arg(project);
+        }
         return runners.find(runner => runner.id === id)?.name ?? I18n.tr("%1 (missing)").arg(id.split("/").pop());
     }
 

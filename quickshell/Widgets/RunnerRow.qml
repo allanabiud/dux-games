@@ -13,7 +13,7 @@ SettingsDropdownRow {
     text: I18n.tr("Runs with")
     description: Runners.loaded && Runners.runners.length === 0 ? I18n.tr("Get a runner in the settings first") : ""
     dropdownWidth: 260
-    optionValues: [automatic, ...Runners.runners.map(entry => entry.id), ...(runner === "" || Runners.runners.some(entry => entry.id === runner) ? [] : [runner])]
+    optionValues: [automatic, ...Runners.choices, ...(runner === "" || Runners.choices.includes(runner) ? [] : [runner])]
     options: optionValues.map(id => id !== automatic ? Runners.label(id) : Runners.standard ? I18n.tr("Default (%1)").arg(Runners.label(Runners.standard)) : I18n.tr("Default"))
     currentValue: runner || automatic
     onValueChanged: id => runner = id === automatic ? "" : id
