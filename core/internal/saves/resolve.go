@@ -2,7 +2,9 @@ package saves
 
 import (
 	"io/fs"
+	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -147,6 +149,52 @@ func (g Game) Applies(rule Rule) bool {
 	return slices.ContainsFunc(rule.When, func(w When) bool {
 		return (w.OS == "" || w.OS == os) && (w.Store == "" || w.Store == "gog" && len(g.GOG) > 0)
 	})
+}
+
+// Covered is whether any of the entry's paths are for this kind of game, and start from a folder it has.
+func (g Game) Covered(entry Entry) bool {
+	for pattern, rule := range entry.Files {
+		start, ok := leading(pattern)
+		if ok && g.Applies(rule) && g.has(start) {
+			return true
+		}
+	}
+	return false
+}
+
+func (g Game) has(placeholder string) bool {
+	switch placeholder {
+	case "<base>", "<root>", "<game>", "<home>":
+		return true
+	case "<xdgData>", "<xdgConfig>":
+		return !g.Windows
+	}
+	return g.Windows && strings.HasPrefix(placeholder, "<win")
+}
+
+// Logical writes a folder from the place it is in, the closest one, so it still holds when the place moves.
+func Logical(folder string, places map[string]string) (string, error) {
+	folder = filepath.Clean(folder)
+	best, bestRoot := "", ""
+	for _, key := range slices.Sorted(maps.Keys(places)) {
+		root := places[key]
+		if root == "" || len(root) <= len(bestRoot) {
+			continue
+		}
+		rel, err := filepath.Rel(root, folder)
+		if err != nil || !filepath.IsLocal(rel) && rel != "." {
+			continue
+		}
+		best, bestRoot = key, root
+	}
+	if best == "" {
+		return "", ErrOutside
+	}
+	rel, _ := filepath.Rel(bestRoot, folder)
+	if rel == "." && best == "<home>" {
+		return "", ErrWholeHome
+	}
+	return path.Join(best, filepath.ToSlash(rel)), nil
 }
 
 var placeholder = regexp.MustCompile(`<[A-Za-z]+>`)

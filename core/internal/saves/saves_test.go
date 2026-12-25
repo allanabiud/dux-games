@@ -338,3 +338,90 @@ func TestManager(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, report.Waiting)
 }
+
+func TestCoveredOnlyByPathsForThisKindOfGame(t *testing.T) {
+	linux, windows := Game{}, Game{Windows: true}
+	classic, err := Named(strings.NewReader(sample), "Celeste Classic")
+	require.NoError(t, err)
+	assert.False(t, linux.Covered(classic), "a Linux game has no AppData")
+	assert.True(t, windows.Covered(classic))
+	celeste, err := Named(strings.NewReader(sample), "Celeste")
+	require.NoError(t, err)
+	assert.True(t, linux.Covered(celeste))
+	assert.False(t, linux.Covered(Entry{Files: map[string]Rule{"<home>/Library/Balatro": {Tags: []string{"save"}, When: []When{{OS: "mac"}}}}}))
+}
+
+func TestLogicalTakesTheClosestPlace(t *testing.T) {
+	places := map[string]string{"<home>": "/home/me", "<xdgData>": "/home/me/.local/share", "<base>": "/games/Balatro", "<root>": "/games"}
+	for folder, want := range map[string]string{
+		"/home/me/.local/share/love/Balatro": "<xdgData>/love/Balatro",
+		"/home/me/.balatro/":                 "<home>/.balatro",
+		"/games/Balatro/saves":               "<base>/saves",
+		"/home/me/.local/share":              "<xdgData>",
+	} {
+		got, err := Logical(folder, places)
+		require.NoError(t, err, folder)
+		assert.Equal(t, want, got, folder)
+	}
+	_, err := Logical("/etc/balatro", places)
+	assert.ErrorIs(t, err, ErrOutside)
+	_, err = Logical("/home/me", places)
+	assert.ErrorIs(t, err, ErrWholeHome)
+}
+
+func TestFoldersAddedByHand(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(sample))
+	}))
+	defer server.Close()
+	data := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", data)
+	m := New(t.TempDir(), t.TempDir())
+	m.URL, m.Client = server.URL, server.Client()
+	ctx := context.Background()
+	exe := filepath.Join(t.TempDir(), "Celeste Classic", "start")
+	put(t, exe, "#!/bin/sh\n")
+	g := library.Game{ID: "cc", Name: "Celeste Classic", Exec: exe}
+
+	report, err := m.Find(ctx, g)
+	require.NoError(t, err)
+	assert.Equal(t, "Celeste Classic", report.Entry)
+	assert.False(t, report.Covered)
+	assert.Equal(t, data, report.Start)
+
+	saves := filepath.Join(data, "love", "Classic [1]")
+	put(t, filepath.Join(saves, "1", "save.jkr"), "ante 8")
+	require.NoError(t, m.AddFolder(g, saves))
+	require.NoError(t, m.AddFolder(g, saves+"/"), "the same folder is added once")
+	report, err = m.Find(ctx, g)
+	require.NoError(t, err)
+	assert.Equal(t, []Folder{{Logical: "<xdgData>/love/Classic [1]", Path: saves}}, report.Folders)
+	require.Len(t, report.Files, 1)
+	assert.Equal(t, "<xdgData>/love/Classic [1]/1/save.jkr", report.Files[0].Logical)
+
+	made, err := m.BackUp(ctx, g, 5)
+	require.NoError(t, err)
+	assert.True(t, made)
+	backups, err := m.List(g.ID)
+	require.NoError(t, err)
+	put(t, filepath.Join(saves, "1", "save.jkr"), "ante 1")
+	_, err = m.Restore(ctx, g, backups[0].File, 5)
+	require.NoError(t, err)
+	content, err := os.ReadFile(filepath.Join(saves, "1", "save.jkr"))
+	require.NoError(t, err)
+	assert.Equal(t, "ante 8", string(content))
+
+	assert.ErrorIs(t, m.AddFolder(g, "/etc"), ErrOutside)
+	require.NoError(t, m.RemoveFolder(g.ID, "<xdgData>/love/Classic [1]"))
+	report, err = m.Find(ctx, g)
+	require.NoError(t, err)
+	assert.Empty(t, report.Folders)
+	assert.Empty(t, report.Files)
+}
+
+func TestFolderInAPrefix(t *testing.T) {
+	g, low := windowsGame(t)
+	logical, err := Logical(filepath.Join(low, "deep"), GameOf(g).Places("/home/me", "me"))
+	require.NoError(t, err)
+	assert.Equal(t, "<winLocalAppDataLow>/Team Cherry/Hollow Knight/deep", logical)
+}
