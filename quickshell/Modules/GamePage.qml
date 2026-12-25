@@ -156,7 +156,7 @@ FocusScope {
 
                 RoundButton {
                     id: collect
-                    KeyNavigation.right: saves.visible ? saves : hide
+                    KeyNavigation.right: saves.visible ? saves : logs
                     KeyNavigation.up: back
                     iconName: "collections_bookmark"
                     tooltipText: I18n.tr("Collections")
@@ -166,11 +166,21 @@ FocusScope {
                 RoundButton {
                     id: saves
                     visible: !root.game?.launcher
-                    KeyNavigation.right: hide
+                    KeyNavigation.right: logs
                     KeyNavigation.up: back
                     iconName: "save"
                     tooltipText: I18n.tr("Saves")
                     onClicked: root.savesRequested()
+                }
+
+                RoundButton {
+                    id: logs
+                    KeyNavigation.right: hide
+                    KeyNavigation.up: back
+                    visible: !!root.game?.logs
+                    iconName: "description"
+                    tooltipText: I18n.tr("Open logs")
+                    onClicked: Qt.openUrlExternally(Paths.fileUrl(root.game.logs))
                 }
 
                 RoundButton {
