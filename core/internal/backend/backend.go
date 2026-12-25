@@ -150,7 +150,10 @@ func Start(ctx context.Context, appID, version string) (*Backend, error) {
 		return nil, err
 	}
 	b.scheme = colorscheme.New(func(s colorscheme.State) { b.bus.Publish(colorscheme.Topic, s) })
-	b.pads, err = gamepad.New(func(p gamepad.Press) { b.bus.Publish(topicPress, p) }, b.publishPads)
+	b.pads, err = gamepad.New(func(p gamepad.Press) {
+		b.awake.Touch()
+		b.bus.Publish(topicPress, p)
+	}, b.publishPads)
 	if err != nil {
 		log.Warnf("gamepads are not available: %v", err)
 	}
