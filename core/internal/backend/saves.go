@@ -25,7 +25,11 @@ func (b *Backend) handleSavesFind(ctx context.Context, w *ipc.ConnWriter, req ip
 		respond(w, req, nil, err)
 		return
 	}
-	respond(w, req, map[string]any{"entry": report.Entry, "by": report.By, "files": report.Files, "bytes": report.Bytes, "registry": report.Registry, "backups": report.Backups, "waiting": report.Waiting}, nil)
+	respond(w, req, map[string]any{
+		"entry": report.Entry, "by": report.By, "files": report.Files, "bytes": report.Bytes, "registry": report.Registry,
+		"backups": report.Backups, "waiting": report.Waiting, "covered": report.Covered, "folders": report.Folders,
+		"start": report.Start,
+	}, nil)
 }
 
 func (b *Backend) handleSavesBackup(ctx context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
@@ -64,6 +68,19 @@ func (b *Backend) handleSavesChoose(_ context.Context, w *ipc.ConnWriter, req ip
 		return
 	}
 	respond(w, req, nil, b.saves.Choose(id, params.StringOpt(req.Params, "entry", "")))
+}
+
+func (b *Backend) handleSavesAddFolder(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	game, err := b.library.Get(params.StringOpt(req.Params, "id", ""))
+	if err != nil {
+		respond(w, req, nil, err)
+		return
+	}
+	respond(w, req, nil, b.saves.AddFolder(game, params.StringOpt(req.Params, "path", "")))
+}
+
+func (b *Backend) handleSavesRemoveFolder(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	respond(w, req, nil, b.saves.RemoveFolder(params.StringOpt(req.Params, "id", ""), params.StringOpt(req.Params, "folder", "")))
 }
 
 func (b *Backend) savesKept() int {

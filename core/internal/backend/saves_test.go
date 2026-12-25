@@ -85,6 +85,28 @@ func TestSavesBackUpAndRestore(t *testing.T) {
 	assert.Empty(t, found["files"])
 }
 
+func TestSavesFromAFolderAddedByHand(t *testing.T) {
+	b := startBackend(t)
+	id, _ := addSaver(t, b, "#!/bin/sh\n")
+	call(t, b, "saves.choose", map[string]any{"id": id, "entry": "-"})
+	found := call(t, b, "saves.find", map[string]any{"id": id})
+	assert.Equal(t, false, found["covered"])
+	assert.Empty(t, found["files"])
+
+	folder := filepath.Join(os.Getenv("XDG_DATA_HOME"), "love", "Saver")
+	require.NoError(t, os.MkdirAll(folder, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(folder, "save.jkr"), []byte("ante 3"), 0o644))
+	call(t, b, "saves.addFolder", map[string]any{"id": id, "path": folder})
+	found = call(t, b, "saves.find", map[string]any{"id": id})
+	assert.Equal(t, []any{map[string]any{"logical": "<xdgData>/love/Saver", "path": folder}}, found["folders"])
+	assert.Len(t, found["files"], 1)
+
+	_, failure := request(t, b, "saves.addFolder", map[string]any{"id": id, "path": "/usr"})
+	assert.NotEmpty(t, failure)
+	call(t, b, "saves.removeFolder", map[string]any{"id": id, "folder": "<xdgData>/love/Saver"})
+	assert.Empty(t, call(t, b, "saves.find", map[string]any{"id": id})["folders"])
+}
+
 func TestSavesBackedUpWhenTheGameEnds(t *testing.T) {
 	b := startBackend(t)
 	id, _ := addSaver(t, b, "#!/bin/sh\nexit 0\n")
