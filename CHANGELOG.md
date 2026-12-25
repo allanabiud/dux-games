@@ -18,6 +18,7 @@
 - The mouse's back button goes back from a game's page or settings.
 - Back up the library, collections, artwork and settings in one file, and restore it, from the library settings. The SteamGridDB key stays out.
 - Game saves are backed up when a game ends, keeping the last 5, and can be put back from Saves on a game's page or in its menu. Where a game saves comes from the Ludusavi manifest, and works for games Dux Games starts itself.
+- A game's Saves can take folders of its own, for games whose saves the manifest doesn't know.
 - Deleting a game's prefix backs up its saves first.
 - The library backup includes the backups of saves.
 - The runner settings have a tab for each Proton project with its installed and downloadable builds, and an Installed only switch. Other runners have a tab of their own.
