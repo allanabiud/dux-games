@@ -477,6 +477,8 @@ Singleton {
     // The library always marks its current game, even with the focus ring turned off.
     readonly property real currentRingWidth: Math.max(2, focusRingWidth)
     readonly property real currentRingRoom: focusRingOffset + currentRingWidth
+    // Behind a focused control that has no fill of its own, so it reads as chosen beside a filled one.
+    readonly property color focusFill: withAlpha(focusRingColor, 0.18)
     readonly property color focusRingColor: {
         switch (SettingsData.focusRingColor) {
         case "tertiary":
