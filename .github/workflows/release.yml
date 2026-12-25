@@ -55,7 +55,7 @@ jobs:
             dnf install -y git golang make gcc-c++ rpm-build cmake ninja-build cli11-devel spirv-tools \
               qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel qt6-qtdeclarative-private-devel \
               qt6-qtwayland-devel qt6-qtshadertools-devel libdrm-devel libxkbcommon-devel wayland-devel \
-              wayland-protocols-devel mesa-libgbm-devel mesa-libEGL-devel vulkan-headers libunwind-devel
+              wayland-protocols-devel mesa-libgbm-devel mesa-libEGL-devel vulkan-headers libunwind-devel libxcb-devel
             ;;
           *)
             export DEBIAN_FRONTEND=noninteractive
@@ -70,7 +70,7 @@ jobs:
               cmake ninja-build libcli11-dev spirv-tools qt6-base-dev qt6-base-dev-tools qt6-base-private-dev \
               qt6-declarative-dev qt6-declarative-private-dev qt6-wayland-dev qt6-wayland-private-dev \
               qt6-shadertools-dev libdrm-dev libxkbcommon-dev libwayland-dev "$protocols" libgbm-dev libegl-dev \
-              libvulkan-dev libunwind-dev
+              libvulkan-dev libunwind-dev libxcb1-dev
             ;;
           esac
 

@@ -24,7 +24,7 @@ done
 [ "$bundle" = bundle ] || exit 0
 
 # Only what the UI imports, which keeps the package's dependencies few.
-make -C core qtruntime QTRUNTIME_FLAGS="-DDISTRIBUTOR=dux-games-package -DCMAKE_SKIP_RPATH=ON -DVENDOR_CPPTRACE=ON -DX11=OFF -DI3=OFF \
+make -C core qtruntime QTRUNTIME_FLAGS="-DDISTRIBUTOR=dux-games-package -DCMAKE_SKIP_RPATH=ON -DVENDOR_CPPTRACE=ON -DX11=ON -DI3=OFF \
 	-DHYPRLAND=OFF -DBLUETOOTH=OFF -DNETWORK=OFF -DSERVICE_STATUS_NOTIFIER=OFF -DSERVICE_PIPEWIRE=OFF -DSERVICE_MPRIS=OFF \
 	-DSERVICE_PAM=OFF -DSERVICE_POLKIT=OFF -DSERVICE_GREETD=OFF -DSERVICE_UPOWER=OFF -DSERVICE_NOTIFICATIONS=OFF"
 install -Dm755 core/internal/qtruntimeembed/lib/libdux-qt-runtime.so.0 "$root/usr/lib/dgames/libdux-qt-runtime.so.0"
