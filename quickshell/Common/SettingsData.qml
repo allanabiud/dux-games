@@ -65,6 +65,7 @@ Singleton {
     property alias reopenAfterGame: adapter.reopenAfterGame
     property alias saveLogs: adapter.saveLogs
     property alias runnersInstalledOnly: adapter.runnersInstalledOnly
+    property alias librarySidebar: adapter.librarySidebar
     property alias gamepad: adapter.gamepad
     property alias windowWidth: adapter.windowWidth
     property alias windowHeight: adapter.windowHeight
@@ -226,6 +227,7 @@ Singleton {
             property bool reopenAfterGame: true
             property bool saveLogs: false
             property bool runnersInstalledOnly: false
+            property bool librarySidebar: false
             property bool gamepad: true
             property int windowWidth: 1080
             property int windowHeight: 720

@@ -13,6 +13,7 @@ Item {
     required property var views
     required property var view
     property bool canShowHidden: false
+    property bool canShowSidebar: false
     property bool showingHidden: false
     // Empty for every game. Only there to choose while the library has both kinds.
     property string platform: ""
@@ -22,8 +23,8 @@ Item {
     property int gameCount: 0
     readonly property var downloadsPopup: downloadsMenu.item
     // The space between the search and the buttons.
-    readonly property real room: width - actions.width - search.width - Theme.spacingL * 2
-    readonly property real middle: x + search.width + (width - actions.width - search.width) / 2
+    readonly property real room: width - actions.width - search.x - search.width - Theme.spacingL * 2
+    readonly property real middle: x + search.x + search.width + (width - actions.width - search.x - search.width) / 2
 
     signal hiddenToggled
     signal leaveRequested
@@ -51,14 +52,29 @@ Item {
 
     height: Theme.fieldHeightLarge
 
+    DActionButton {
+        id: sidebarButton
+
+        anchors.left: parent.left
+        anchors.verticalCenter: parent.verticalCenter
+        visible: root.canShowSidebar
+        buttonSize: Theme.iconButtonSize
+        iconName: "menu"
+        iconColor: SettingsData.librarySidebar ? Theme.primary : Theme.surfaceVariantText
+        tooltipText: SettingsData.librarySidebar ? I18n.tr("Hide the sidebar") : I18n.tr("Show the sidebar")
+        Accessible.name: tooltipText
+        onClicked: SettingsData.set("librarySidebar", !SettingsData.librarySidebar)
+    }
+
     DSearchField {
         id: search
 
         readonly property int padDoneKey: Qt.Key_Down
 
-        anchors.left: parent.left
+        anchors.left: sidebarButton.visible ? sidebarButton.right : parent.left
+        anchors.leftMargin: sidebarButton.visible ? Theme.spacingXS : 0
         anchors.verticalCenter: parent.verticalCenter
-        width: Math.min(360, root.width - actions.width - Theme.spacingM)
+        width: Math.min(360, root.width - actions.width - x - Theme.spacingM)
         placeholderText: root.gameCount === 0 ? I18n.tr("Search games") : root.gameCount === 1 ? I18n.tr("Search 1 game") : I18n.tr("Search %1 games").arg(root.gameCount)
         keyForwardTargets: []
         Keys.onDownPressed: root.leaveRequested()

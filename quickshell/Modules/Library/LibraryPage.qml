@@ -40,6 +40,8 @@ FocusScope {
     readonly property string artKind: grid.layout.kind
     property alias toolbar: toolbar
     readonly property bool immersive: view.key === "carousel" && shown.length > 0
+    // The carousel keeps the chips, the other views can show the collections beside them instead.
+    readonly property bool sidebarShown: SettingsData.librarySidebar && view.key !== "carousel"
     property bool showHidden: false
     readonly property int hiddenCount: Games.games.filter(game => game.hidden).length
     readonly property bool showingHidden: showHidden && hiddenCount > 0
@@ -195,7 +197,7 @@ FocusScope {
 
     // Within the page only, so a view that changes behind a dialog, settings or a search leaves them the keyboard.
     function preferView() {
-        if (!toolbar.searchFocused() && !bar.activeFocus)
+        if (!toolbar.searchFocused() && !bar.activeFocus && !sidebar.activeFocus)
             (immersive ? carousel : grid).focus = true;
     }
 
@@ -264,6 +266,7 @@ FocusScope {
         anchors.rightMargin: Theme.spacingL
         views: root.views
         view: root.view
+        canShowSidebar: root.view.key !== "carousel"
         gameCount: root.searched.length
         canShowHidden: root.hiddenCount > 0
         showingHidden: root.showingHidden
@@ -294,7 +297,7 @@ FocusScope {
         anchors.left: toolbar.left
         anchors.right: toolbar.right
         height: visible ? implicitHeight : 0
-        visible: root.groups.length > 0
+        visible: root.groups.length > 0 && !root.sidebarShown
         entries: root.groups
         current: root.group
         overArtwork: root.immersive
@@ -314,6 +317,35 @@ FocusScope {
         anchors.right: toolbar.right
         visible: Artwork.busy
         value: Artwork.total > 0 ? Artwork.done / Artwork.total : 0
+    }
+
+    LibrarySidebar {
+        id: sidebar
+
+        anchors.top: progress.bottom
+        anchors.topMargin: Theme.spacingS
+        anchors.left: toolbar.left
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Theme.spacingL
+        width: Theme.sidebarWidth
+        visible: root.sidebarShown && !root.asleep
+        entries: root.groups.length > 0 ? root.groups : [
+            {
+                "key": "",
+                "label": I18n.tr("All"),
+                "count": root.here.length
+            }
+        ]
+        current: root.group
+        onChosen: key => root.wantedGroup = key
+        onUpRequested: toolbar.focusSearch()
+        onRightRequested: root.focusGrid()
+        onRenameRequested: collection => root.renameRequested(collection)
+        onDeleteRequested: collection => root.deleteRequested(collection)
+        onVisibleChanged: {
+            if (!visible && activeFocus)
+                root.focusGrid();
+        }
     }
 
     DGridView {
@@ -347,7 +379,7 @@ FocusScope {
 
         anchors.top: progress.bottom
         anchors.topMargin: Theme.spacingS
-        anchors.left: parent.left
+        anchors.left: sidebar.visible ? sidebar.right : parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.leftMargin: Theme.spacingS
@@ -381,6 +413,11 @@ FocusScope {
             event.accepted = currentIndex < columns;
             if (event.accepted)
                 root.focusAbove();
+        }
+        Keys.onLeftPressed: event => {
+            event.accepted = sidebar.visible && currentIndex % columns === 0;
+            if (event.accepted)
+                sidebar.forceActiveFocus(Qt.TabFocusReason);
         }
         Keys.onReturnPressed: {
             if (currentIndex >= 0 && currentIndex < root.shown.length)
