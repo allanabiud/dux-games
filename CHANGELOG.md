@@ -12,6 +12,7 @@
 - The window opens maximised on desktops that float windows, such as GNOME and KDE, and remembers when it was not. Tiling desktops place it as before.
 - A game whose Proton build was removed, by Dux Games or by another launcher, starts with the newest build of the same project.
 - Switching a game between Proton and Wine keeps its saves and settings, since both now use the same Windows profile in its prefix.
+- The gamepad no longer gets stuck when the focus was left on something that closed. The next press brings it back.
 
 ## v0.3.1 (2026-12-26)
 
