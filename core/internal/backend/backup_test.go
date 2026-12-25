@@ -96,11 +96,16 @@ func TestBackupsInTheFolder(t *testing.T) {
 func TestAutomaticBackupsWhenDue(t *testing.T) {
 	b := startBackend(t)
 	folder := t.TempDir()
-	require.NoError(t, os.WriteFile(b.settingsPath, []byte(`{"backupFolder": "`+folder+`", "backupsKept": 2}`), 0o644))
-
-	b.autoBackup()
+	require.NoError(t, os.WriteFile(b.settingsPath, []byte(`{"backupFolder": "`+folder+`"}`), 0o644))
 	b.autoBackup()
 	files, err := os.ReadDir(folder)
+	require.NoError(t, err)
+	require.Empty(t, files, "off unless turned on")
+
+	require.NoError(t, os.WriteFile(b.settingsPath, []byte(`{"backupFolder": "`+folder+`", "autoBackup": true, "backupsKept": 2}`), 0o644))
+	b.autoBackup()
+	b.autoBackup()
+	files, err = os.ReadDir(folder)
 	require.NoError(t, err)
 	require.Len(t, files, 1, "the second was not due yet")
 	assert.Contains(t, files[0].Name(), "-auto-everything")
@@ -112,13 +117,20 @@ func TestAutomaticBackupsWhenDue(t *testing.T) {
 	// A folder that cannot be made is told on the page.
 	blocker := filepath.Join(t.TempDir(), "a-file")
 	require.NoError(t, os.WriteFile(blocker, nil, 0o644))
-	require.NoError(t, os.WriteFile(b.settingsPath, []byte(`{"backupFolder": "`+filepath.Join(blocker, "Backups")+`"}`), 0o644))
+	require.NoError(t, os.WriteFile(b.settingsPath, []byte(`{"backupFolder": "`+filepath.Join(blocker, "Backups")+`", "autoBackup": true}`), 0o644))
 	b.autoBackup()
 	listed = call(t, b, "backup.list", nil)
 	assert.NotEmpty(t, listed["last"].(map[string]any)["error"])
 	assert.NotEmpty(t, listed["folderError"])
 	assert.Empty(t, listed["backups"])
-	require.NoError(t, os.WriteFile(b.settingsPath, []byte(`{"backupFolder": "`+folder+`", "backupsKept": 2}`), 0o644))
+	// Only what was chosen goes in.
+	other := t.TempDir()
+	require.NoError(t, os.WriteFile(b.settingsPath, []byte(`{"backupFolder": "`+other+`", "autoBackup": true, "autoBackupParts": "saves"}`), 0o644))
+	b.autoBackup()
+	made, err := os.ReadDir(other)
+	require.NoError(t, err)
+	require.Len(t, made, 1)
+	assert.Contains(t, made[0].Name(), "-auto-saves")
 
 	require.NoError(t, os.WriteFile(b.settingsPath, []byte(`{"backupFolder": "`+folder+`", "autoBackup": false}`), 0o644))
 	require.NoError(t, os.Remove(filepath.Join(folder, files[0].Name())))
