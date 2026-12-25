@@ -78,6 +78,17 @@ Singleton {
 
     signal pressed(string action, bool repeated)
 
+    // Presses wait until the socket's handler has returned. Turning one into keys runs the event loop, and a reply
+    // that comes in meanwhile would wait in the socket until something else is sent.
+    property var queued: []
+
+    function deliver() {
+        const presses = queued;
+        queued = [];
+        for (const press of presses)
+            pressed(press.action, press.repeat === true);
+    }
+
     // One request at a time, so that the last wish is the one that stays.
     function sync() {
         if (asking || asked === wish || !Backend.connected)
@@ -121,7 +132,8 @@ Singleton {
                 return;
             root.layout = press.layout;
             root.inUse = true;
-            root.pressed(press.action, press.repeat === true);
+            root.queued.push(press);
+            Qt.callLater(root.deliver);
         });
     }
 }
