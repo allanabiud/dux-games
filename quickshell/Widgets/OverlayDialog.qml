@@ -22,6 +22,11 @@ Popup {
     // What a SidePanes can take without making the dialog scroll.
     readonly property real paneHeight: Math.max(260, Math.min(460, height - 190))
     readonly property bool fieldFocused: dialog.Window.activeFocusItem instanceof TextInput
+    // The button the gamepad's Start presses: the last one shown that is neither a text button nor a dangerous one.
+    readonly property var mainAction: {
+        const shown = (dialog.actions ?? []).filter(button => button?.visible && button.enabled && typeof button.variant === "string" && button.variant !== "text" && !button.danger);
+        return shown[shown.length - 1] ?? null;
+    }
 
     signal accepted
     signal rejected

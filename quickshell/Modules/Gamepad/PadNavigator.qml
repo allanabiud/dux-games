@@ -262,6 +262,8 @@ Item {
             const dialog = dialogs.find(dialog => dialog.visible);
             if (typeof dialog.turnPage === "function" && (action === "next" || action === "previous"))
                 dialog.turnPage(action === "next" ? 1 : -1);
+            else if (action === "settings" && dialog.mainAction)
+                dialog.mainAction.clicked();
             return;
         }
         if (name === "menu") {
