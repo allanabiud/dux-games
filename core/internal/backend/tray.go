@@ -31,6 +31,8 @@ type uiSettings struct {
 	BackUpSaves bool   `json:"backUpSaves"`
 	SavesKept   int    `json:"savesKept"`
 	AutoBackup  bool   `json:"autoBackup"`
+	// AutoBackupParts is what they hold: everything, app or saves.
+	AutoBackupParts string `json:"autoBackupParts"`
 	// BackupFrequency is daily, weekly or monthly.
 	BackupFrequency string `json:"backupFrequency"`
 	BackupsKept     int    `json:"backupsKept"`
@@ -39,7 +41,7 @@ type uiSettings struct {
 }
 
 func readSettings(path string) uiSettings {
-	stored := uiSettings{TrayIcon: trayPlaying, BackUpSaves: true, SavesKept: 5, AutoBackup: true, BackupFrequency: "weekly", BackupsKept: 5}
+	stored := uiSettings{TrayIcon: trayPlaying, BackUpSaves: true, SavesKept: 5, AutoBackupParts: "everything", BackupFrequency: "weekly", BackupsKept: 5}
 	if data, err := os.ReadFile(path); err == nil {
 		_ = json.Unmarshal(data, &stored)
 	}

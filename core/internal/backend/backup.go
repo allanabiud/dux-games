@@ -31,6 +31,12 @@ type autoStatus struct {
 	Failed []saves.Failure `json:"failed,omitempty"`
 }
 
+var autoParts = map[string]backup.Parts{
+	"everything": backup.Everything,
+	"app":        {App: true},
+	"saves":      {Saves: true},
+}
+
 var frequencies = map[string]time.Duration{"daily": 24 * time.Hour, "weekly": 7 * 24 * time.Hour, "monthly": 30 * 24 * time.Hour}
 
 func (b *Backend) backupFolder() string {
@@ -65,7 +71,8 @@ func (b *Backend) makeBackup(ctx context.Context, parts backup.Parts, auto bool)
 func (b *Backend) autoBackup() {
 	settings := readSettings(b.settingsPath)
 	every, ok := frequencies[settings.BackupFrequency]
-	if !settings.AutoBackup || !ok || b.ctx.Err() != nil {
+	parts, known := autoParts[settings.AutoBackupParts]
+	if !settings.AutoBackup || !ok || !known || b.ctx.Err() != nil {
 		return
 	}
 	folder := b.backupFolder()
@@ -75,7 +82,7 @@ func (b *Backend) autoBackup() {
 	}
 	status := autoStatus{At: time.Now()}
 	if err == nil {
-		status.File, status.Failed, err = b.makeBackup(b.ctx, backup.Everything, true)
+		status.File, status.Failed, err = b.makeBackup(b.ctx, parts, true)
 	}
 	if errors.Is(err, errBackingUp) {
 		return
