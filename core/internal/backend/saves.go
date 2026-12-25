@@ -83,6 +83,10 @@ func (b *Backend) handleSavesRemoveFolder(_ context.Context, w *ipc.ConnWriter, 
 	respond(w, req, nil, b.saves.RemoveFolder(params.StringOpt(req.Params, "id", ""), params.StringOpt(req.Params, "folder", "")))
 }
 
+func (b *Backend) handleSavesStatus(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	respond(w, req, map[string]any{"ready": b.saves.Ready()}, nil)
+}
+
 func (b *Backend) savesKept() int {
 	return max(1, readSettings(b.settingsPath).SavesKept)
 }
