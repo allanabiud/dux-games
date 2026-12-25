@@ -166,7 +166,7 @@ func (m *Manager) State() map[string]any {
 		"umu":       map[string]any{"from": m.UmuFrom(), "python": hasPython()},
 		"runners":   out,
 		"latest":    latest,
-		"default":   m.Default(runners),
+		"default":   m.DefaultChoice(runners),
 		"automatic": m.automatic(runners),
 		"chosen":    m.chosenRunner(),
 		"vulkan":    m.hasVulkan(),

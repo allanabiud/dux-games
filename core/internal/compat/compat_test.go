@@ -144,6 +144,8 @@ func TestWineBuildsOfOtherApps(t *testing.T) {
 func TestLatestFollowsTheNewestBuildOfItsProject(t *testing.T) {
 	f, dir := setup(t, true, []string{"umu-run"}, []string{"GE-Proton9-27", "GE-Proton10-4", "proton-cachyos-10.0-20250807-slr-x86_64"})
 	runners := f.List()
+	assert.Equal(t, Latest("GE-Proton"), f.DefaultChoice(runners), "unless another was chosen, the default follows the newest")
+	assert.Equal(t, filepath.Join(dir, "GE-Proton10-4"), f.Default(runners))
 	latest := library.Game{Runner: Latest("GE-Proton")}
 	assert.Equal(t, filepath.Join(dir, "GE-Proton10-4"), f.RunnerOf(latest, runners))
 	assert.Equal(t, filepath.Join(dir, "proton-cachyos-10.0-20250807-slr-x86_64"), f.RunnerOf(library.Game{Runner: Latest("Proton-CachyOS")}, runners))
