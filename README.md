@@ -60,7 +60,7 @@ Keep your library, collections, settings and game saves in one file, by hand or 
 
 ## Installation
 
-Download the package for your distro from the [latest release](https://github.com/allanabiud/dux-games/releases/latest), then install it from the folder it is in:
+Dux Games is still being tested, so its releases are pre-releases. Download the package for your distro from the newest one on the [releases page](https://github.com/allanabiud/dux-games/releases), then install it from the folder it is in:
 
 | Distro | Command |
 | --- | --- |
