@@ -17,7 +17,8 @@ Item {
     readonly property bool small: kind === "icon"
     readonly property bool running: Games.isRunning(game.id)
     // The cover rises a little under the pointer or the selection.
-    readonly property real lift: root.hovered || current ? 1.04 : 1
+    readonly property real lifted: 1.04
+    readonly property real lift: root.hovered || current ? lifted : 1
 
     property alias coverItem: cover
 
@@ -194,7 +195,8 @@ Item {
 
     StyledText {
         anchors.top: cover.bottom
-        anchors.topMargin: Theme.spacingS
+        // Clear of the lifted cover and its ring.
+        anchors.topMargin: Math.ceil(cover.height * (root.lifted - 1) / 2 + Theme.currentRingRoom * root.lifted) + Theme.spacingXS
         anchors.left: cover.left
         anchors.right: cover.right
         text: root.running ? I18n.tr("%1 · playing").arg(root.game.name) : root.game.name
