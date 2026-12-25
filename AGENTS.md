@@ -18,7 +18,8 @@ Go backend and CLI. `dgames run` serves a unix socket and starts the UI as `dgam
 - internal/install/ - recognises installers and finds the game one left behind, by GOG's info file, shortcuts and new programs. `folder.go` finds Windows games to import the same way. GOG's Linux installers are unpacked by `gog.go`, other Linux ones run in a terminal. `backend/install.go` runs it; there is one installation at a time, kept in `install.json` until it is added or discarded.
 - internal/launchers/ - reads the games of other launchers. What they start themselves has a `launcher` such as `lutris:12` or `heroic:legendary:ID` instead of an `exec`, and `runner/await.go` follows it by its process name. `shortcuts.go` adds our games to Steam's list, which Steam only takes while it is closed; Steam then starts them with `dgames play ID`.
 - internal/runner/ - starts, follows and stops games. Each game is started by a small `dgames follow-game` process that outlives the app and records when the game ended.
-- internal/backup/ - the library, its artwork and the settings in one zip file, and putting them back. The SteamGridDB key stays out.
+- internal/backup/ - the library, its artwork, the settings and the backups of saves in one zip file, and putting them back. The SteamGridDB key stays out.
+- internal/saves/ - backs up and puts back the saves of our own games, by the Ludusavi manifest of save locations. It is downloaded at most weekly and only scanned for the games asked about.
 - internal/awake/ - keeps the screen awake while a game runs
 - internal/osrelease/ - which distribution this is, to name the packages to install
 - internal/gamepad/ - reads evdev devices
@@ -46,7 +47,7 @@ Packages for Arch, Fedora, Debian and Ubuntu. `stage.sh` puts together what they
 - Keep it simple. Do not overcomplicate things.
 - Resource usage matters. This runs beside games. Audit any change for idle CPU, timers, extra processes and retained memory. The window lets go of its artwork while a game runs or ends its whole process, and nothing should poll while idle. Menus and dialogs of the main window go in an `OnDemand`, which builds them when `get()` first asks for them.
 - `core` and `quickshell` share the socket protocol. Changing one means checking the other.
-- Never modify, move or delete a game's own files. The only exceptions are setting the executable bit and deleting a prefix made for one game, each after the user agreed.
+- Never modify, move or delete a game's own files. The only exceptions are setting the executable bit, deleting a prefix made for one game, and putting back a game's saves, each after the user agreed. Saves are backed up before they are replaced or their prefix deleted.
 - Everything has to work with mouse, keyboard and gamepad. See below.
 - QML uses Theme tokens instead of hardcoded colors, spacing or other constants.
 - Use the D* widgets in DCommon/ instead of raw ListView/Flickable/ScrollView. Do not edit DCommon/ here, it belongs to dux-qml-common.
