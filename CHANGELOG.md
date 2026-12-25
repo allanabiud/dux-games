@@ -2,10 +2,25 @@
 
 ## Unreleased
 
+### New Features
+
+- A welcome screen for an empty library, with importing first and the other ways to add a game beside it.
+- The gamepad's Start button presses the main button of a dialog, such as Save in the game editor, shown in the button hints.
+- The game page has Open logs once a game has run.
+- Dux Games can be translated: each language is a file in `quickshell/translations`, see CONTRIBUTING.
+- In Steam's Game Mode, the app starts fullscreen and stays so.
+
 ### Fixes
 
 - The packages require Qt's image formats, so WebP covers and banners from SteamGridDB always show. Arch left them out before.
 - A game without a logo shows its name in the app's own font, bold, instead of a serif display font.
+- The Fedora, Debian and Ubuntu packages open on X11 sessions too.
+- While Steam runs, its copy of a controller no longer makes each press count twice.
+- Without another choice, the default runner is GE-Proton (Latest), which follows new builds, instead of the build that was downloaded.
+- The runner choice in Settings and the game editor shows the whole name of a build.
+- The backup folder sits with the list of backups, since every backup goes there, not only automatic ones.
+- The window is named Dux Games in the taskbar and when switching windows.
+- Covers fade in as they load, and reduce motion keeps them from growing on hover.
 
 ## v0.3.3 (2026-12-26)
 
