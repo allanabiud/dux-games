@@ -13,6 +13,8 @@ OverlayDialog {
     property var game: null
     property var report: null
     property bool loading: false
+    // The list of save locations is downloaded the first time.
+    property bool downloading: false
     property bool working: false
     property string failure: ""
     property string notice: ""
@@ -36,12 +38,14 @@ OverlayDialog {
     function load() {
         const id = game.id;
         loading = true;
+        Backend.call("saves.status", {}, result => root.downloading = root.loading && result.ready === false);
         Backend.call("saves.find", {
             "id": id
         }, result => {
             if (id !== root.game?.id)
                 return;
             root.loading = false;
+            root.downloading = false;
             root.failure = result.error || "";
             root.report = result.error ? null : result;
         });
@@ -142,6 +146,8 @@ OverlayDialog {
     }
 
     function describe() {
+        if (downloading)
+            return I18n.tr("Downloading the list of save locations…");
         if (loading)
             return I18n.tr("Looking for saves…");
         if (!report)
