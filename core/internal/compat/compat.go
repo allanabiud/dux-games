@@ -15,12 +15,14 @@ import (
 	"sync"
 
 	"github.com/allanabiud/dux-games/core/internal/library"
+	"github.com/duxlabs-dev/dux-go/log"
 )
 
 const (
 	Wine         = "wine"
 	umuCommand   = "umu-run"
 	noMenuFiles  = "winemenubuilder.exe=d"
+	protonUser   = "steamuser"
 	defaultFixes = "umu-default"
 )
 
@@ -140,11 +142,52 @@ func builds(dirs []string, is func(string) bool, seen map[string]bool) []Runner 
 
 // Default is what a game without a runner of its own gets.
 func (f *Finder) Default(runners []Runner) string {
-	chosen := f.chosenRunner()
-	if slices.ContainsFunc(runners, func(r Runner) bool { return r.ID == chosen }) {
-		return chosen
+	if id := Resolve(f.chosenRunner(), runners); id != "" {
+		return id
 	}
 	return f.automatic(runners)
+}
+
+// RunnerOf is the build a game starts with.
+func (f *Finder) RunnerOf(g library.Game, runners []Runner) string {
+	if g.Runner == "" {
+		return f.Default(runners)
+	}
+	if id := Resolve(g.Runner, runners); id != "" {
+		return id
+	}
+	if IsLatest(g.Runner) {
+		return f.Default(runners)
+	}
+	return g.Runner
+}
+
+// latestOf names the choice that follows a project's newest build.
+const latestOf = "latest:"
+
+// Latest is the choice of the newest installed build of a project, whichever it is when the game starts.
+func Latest(project string) string { return latestOf + project }
+
+func IsLatest(id string) bool { return strings.HasPrefix(id, latestOf) }
+
+// Resolve is the installed build a choice stands for, or empty when there is none. A build that is gone gives way
+// to the newest of its project, so a game keeps starting when another launcher replaced it.
+func Resolve(id string, runners []Runner) string {
+	project := strings.TrimPrefix(id, latestOf)
+	if !IsLatest(id) {
+		if slices.ContainsFunc(runners, func(r Runner) bool { return r.ID == id }) {
+			return id
+		}
+		project = ProjectOf(filepath.Base(id))
+	}
+	if project == "" {
+		return ""
+	}
+	// The list has the newest first.
+	if i := slices.IndexFunc(runners, func(r Runner) bool { return ProjectOf(r.Name) == project }); i >= 0 {
+		return runners[i].ID
+	}
+	return ""
 }
 
 func (f *Finder) HasVulkan() bool { return f.hasVulkan() }
@@ -199,6 +242,11 @@ func (f *Finder) Prepare(g library.Game) (Launch, error) {
 		return Launch{}, ErrNoRunner
 	}
 	launch := Launch{Runner: id, New: !IsPrefix(g.Prefix), Env: map[string]string{"WINEPREFIX": g.Prefix}}
+	if !launch.New {
+		if err := shareProfile(g.Prefix, !IsWine(id)); err != nil {
+			log.Warnf("cannot share the Windows profile of %s: %v", g.Prefix, err)
+		}
+	}
 	switch {
 	case IsWine(id):
 		wine, err := wineOf(id)
@@ -251,6 +299,28 @@ func makePrefix(dir string) error {
 		return fmt.Errorf("%s cannot hold a prefix, it has to be on a Linux file system you can write to", dir)
 	}
 	return os.Remove(probe)
+}
+
+// shareProfile lets Proton and Wine use one Windows profile, since Proton names it steamuser and Wine after the user.
+// The missing one becomes a link to the other; nothing that is there is changed.
+func shareProfile(prefix string, proton bool) error {
+	mine := cmp.Or(os.Getenv("USER"), "user")
+	want, other := mine, protonUser
+	if proton {
+		want, other = protonUser, mine
+	}
+	users := filepath.Join(prefix, "drive_c", "users")
+	if want == other {
+		return nil
+	}
+	if _, err := os.Lstat(filepath.Join(users, want)); !errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	info, err := os.Lstat(filepath.Join(users, other))
+	if err != nil || !info.IsDir() {
+		return nil
+	}
+	return os.Symlink(other, filepath.Join(users, want))
 }
 
 // IsPrefix is false until the runner has filled the folder.

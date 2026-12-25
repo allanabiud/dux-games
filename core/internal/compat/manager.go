@@ -136,6 +136,8 @@ type listed struct {
 	Project string `json:"project,omitempty"`
 	Own     bool   `json:"own"`
 	Size    int64  `json:"size"`
+	// Runs is the build a choice of the newest stands for now.
+	Runs string `json:"runs,omitempty"`
 }
 
 // State is everything the UI shows about runners.
@@ -150,6 +152,12 @@ func (m *Manager) State() map[string]any {
 		}
 		out = append(out, entry)
 	}
+	latest := []listed{}
+	for _, p := range projects {
+		if id := Resolve(Latest(p.name), runners); id != "" {
+			latest = append(latest, listed{Runner: Runner{ID: Latest(p.name), Name: p.name}, Project: p.name, Runs: id})
+		}
+	}
 	dxvk := m.dxvkState(runners)
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -157,6 +165,7 @@ func (m *Manager) State() map[string]any {
 		"dxvk":      dxvk,
 		"umu":       map[string]any{"from": m.UmuFrom(), "python": hasPython()},
 		"runners":   out,
+		"latest":    latest,
 		"default":   m.Default(runners),
 		"automatic": m.automatic(runners),
 		"chosen":    m.chosenRunner(),
@@ -181,7 +190,7 @@ func (m *Manager) size(dir string) int64 {
 
 // SetDefault keeps what games without a runner of their own start with. An empty ID leaves it to Default.
 func (m *Manager) SetDefault(id string) error {
-	if id != "" && !slices.ContainsFunc(m.List(), func(r Runner) bool { return r.ID == id }) {
+	if id != "" && Resolve(id, m.List()) == "" {
 		return errors.New("this runner is not installed")
 	}
 	if err := atomicfile.WriteFileMkdir(m.defaultFile, []byte(id+"\n"), 0o600, 0o755); err != nil {
