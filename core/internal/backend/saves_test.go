@@ -111,6 +111,7 @@ func TestSavesFromAFolderAddedByHand(t *testing.T) {
 
 func TestSavesBackedUpWhenTheGameEnds(t *testing.T) {
 	b := startBackend(t)
+	require.NoError(t, os.WriteFile(b.settingsPath, []byte(`{"autoBackup": false}`), 0o644))
 	id, _ := addSaver(t, b, "#!/bin/sh\nexit 0\n")
 	call(t, b, "games.launch", map[string]any{"id": id})
 	require.Eventually(t, func() bool {
@@ -121,8 +122,7 @@ func TestSavesBackedUpWhenTheGameEnds(t *testing.T) {
 
 func TestNoSavesBackupWhenTurnedOff(t *testing.T) {
 	b := startBackend(t)
-	require.NoError(t, os.MkdirAll(filepath.Dir(b.settingsPath), 0o755))
-	require.NoError(t, os.WriteFile(b.settingsPath, []byte(`{"backUpSaves": false}`), 0o644))
+	require.NoError(t, os.WriteFile(b.settingsPath, []byte(`{"autoBackup": false, "backUpSaves": false}`), 0o644))
 	id, _ := addSaver(t, b, "#!/bin/sh\nexit 0\n")
 	call(t, b, "games.launch", map[string]any{"id": id})
 	require.Eventually(t, func() bool { return len(b.runner.Running()) == 0 }, 5*time.Second, 20*time.Millisecond)
