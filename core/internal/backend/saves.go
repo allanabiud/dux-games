@@ -89,8 +89,8 @@ func (b *Backend) handleSavesStatus(_ context.Context, w *ipc.ConnWriter, req ip
 }
 
 func (b *Backend) handleSavesBackupAll(ctx context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
-	made, err := b.saves.BackUpAll(ctx, b.library.List(), b.savesKept())
-	respond(w, req, map[string]any{"made": made}, err)
+	made, failed, err := b.saves.BackUpAll(ctx, b.library.List(), b.savesKept())
+	respond(w, req, map[string]any{"made": made, "failed": failed}, err)
 }
 
 // handleSavesRestoreLatest puts back the newest backup of each game, after a restore brought them from elsewhere.
