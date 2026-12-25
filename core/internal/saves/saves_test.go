@@ -512,12 +512,21 @@ func TestBackUpAllAndDelete(t *testing.T) {
 	steam := library.Game{ID: "st", Name: "Celeste", Launcher: "steam:504230"}
 	require.NoError(t, m.Choose(nothing.ID, "Gone From The Manifest"))
 
-	made, err := m.BackUpAll(ctx, []library.Game{hollow, celeste, nothing, steam}, 5)
+	made, failed, err := m.BackUpAll(ctx, []library.Game{hollow, celeste, nothing, steam}, 5)
 	require.NoError(t, err)
 	assert.Equal(t, 2, made)
-	made, err = m.BackUpAll(ctx, []library.Game{hollow, celeste}, 5)
+	assert.Empty(t, failed)
+	made, _, err = m.BackUpAll(ctx, []library.Game{hollow, celeste}, 5)
 	require.NoError(t, err)
 	assert.Zero(t, made, "nothing changed")
+
+	put(t, filepath.Join(data, "Celeste", "Saves", "huge.celeste"), "")
+	require.NoError(t, os.Truncate(filepath.Join(data, "Celeste", "Saves", "huge.celeste"), largest+1))
+	made, failed, err = m.BackUpAll(ctx, []library.Game{hollow, celeste}, 5)
+	require.NoError(t, err)
+	assert.Zero(t, made)
+	assert.Equal(t, []Failure{{Game: "Celeste", Error: ErrTooLarge.Error()}}, failed)
+	require.NoError(t, os.Remove(filepath.Join(data, "Celeste", "Saves", "huge.celeste")))
 
 	backups, err := m.List(celeste.ID)
 	require.NoError(t, err)
