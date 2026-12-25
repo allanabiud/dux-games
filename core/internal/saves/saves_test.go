@@ -476,3 +476,55 @@ func TestOneDownloadAndNoWaitingForANewerOne(t *testing.T) {
 	defer m.downloading.Unlock()
 	assert.Equal(t, idx, m.readIndex(), "an unchanged manifest keeps what was found")
 }
+
+func TestWhereListsEachFolderOnce(t *testing.T) {
+	g, low := windowsGame(t)
+	game := GameOf(g)
+	entry, err := Named(strings.NewReader(sample), "Hollow Knight")
+	require.NoError(t, err)
+	places := game.Places("/home/me", "me")
+	files := game.Files(entry, places)
+
+	where := game.Where(entry, places, files)
+	require.Len(t, where, 1, "the saves and the settings are in one folder")
+	assert.Equal(t, Place{Path: low, Files: 2, Bytes: int64(len("slot one") + len("{}")), Exists: true}, where[0])
+
+	empty := game.Where(Entry{Files: map[string]Rule{"<winAppData>/Gone/save.dat": {Tags: []string{"save"}}}}, places, nil)
+	assert.Equal(t, []Place{{Path: filepath.Join(places["<winAppData>"], "Gone")}}, empty)
+}
+
+func TestBackUpAllAndDelete(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(sample))
+	}))
+	defer server.Close()
+	data := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", data)
+	m := New(t.TempDir(), t.TempDir())
+	m.URL, m.Client = server.URL, server.Client()
+	ctx := context.Background()
+	hollow, _ := windowsGame(t)
+	put(t, filepath.Join(data, "Celeste", "Saves", "0.celeste"), "zero")
+	celesteExe := filepath.Join(t.TempDir(), "Celeste", "Celeste")
+	put(t, celesteExe, "")
+	celeste := library.Game{ID: "ce", Name: "Celeste", Exec: celesteExe}
+	nothing := library.Game{ID: "no", Name: "Unknown", Exec: celesteExe + "2"}
+	steam := library.Game{ID: "st", Name: "Celeste", Launcher: "steam:504230"}
+	require.NoError(t, m.Choose(nothing.ID, "Gone From The Manifest"))
+
+	made, err := m.BackUpAll(ctx, []library.Game{hollow, celeste, nothing, steam}, 5)
+	require.NoError(t, err)
+	assert.Equal(t, 2, made)
+	made, err = m.BackUpAll(ctx, []library.Game{hollow, celeste}, 5)
+	require.NoError(t, err)
+	assert.Zero(t, made, "nothing changed")
+
+	backups, err := m.List(celeste.ID)
+	require.NoError(t, err)
+	require.Len(t, backups, 1)
+	require.NoError(t, m.Delete(celeste.ID, backups[0].File))
+	backups, err = m.List(celeste.ID)
+	require.NoError(t, err)
+	assert.Empty(t, backups)
+	assert.ErrorIs(t, m.Delete(celeste.ID, "../../library.json"), ErrNoBackup)
+}

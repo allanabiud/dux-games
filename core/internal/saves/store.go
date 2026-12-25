@@ -166,6 +166,19 @@ func summary(file string, m meta) Backup {
 	return b
 }
 
+// Delete removes one of a game's backups.
+func (s Store) Delete(id, file string) error {
+	name := filepath.Base(file)
+	if !strings.HasSuffix(name, ".zip") || strings.HasPrefix(name, ".") {
+		return ErrNoBackup
+	}
+	err := os.Remove(filepath.Join(s.gameDir(id), name))
+	if errors.Is(err, os.ErrNotExist) {
+		return ErrNoBackup
+	}
+	return err
+}
+
 // List gives a game's backups, the newest first.
 func (s Store) List(id string) ([]Backup, error) {
 	entries, err := os.ReadDir(s.gameDir(id))
