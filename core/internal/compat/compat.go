@@ -142,8 +142,13 @@ func builds(dirs []string, is func(string) bool, seen map[string]bool) []Runner 
 
 // Default is what a game without a runner of its own gets.
 func (f *Finder) Default(runners []Runner) string {
-	if id := Resolve(f.chosenRunner(), runners); id != "" {
-		return id
+	return Resolve(f.DefaultChoice(runners), runners)
+}
+
+// DefaultChoice is the default as it was chosen, which may follow a project's newest build.
+func (f *Finder) DefaultChoice(runners []Runner) string {
+	if chosen := f.chosenRunner(); Resolve(chosen, runners) != "" {
+		return chosen
 	}
 	return f.automatic(runners)
 }
@@ -237,10 +242,15 @@ func (f *Finder) automatic(runners []Runner) string {
 	case hasWine && (noUmu != nil || !f.hasVulkan()):
 		return Wine
 	}
+	pick := runners[0]
 	if i := slices.IndexFunc(runners, func(r Runner) bool { return strings.HasPrefix(r.Name, "GE-Proton") }); i >= 0 {
-		return runners[i].ID
+		pick = runners[i]
 	}
-	return runners[0].ID
+	// A build of a known project is followed to its newer ones.
+	if project := ProjectOf(pick.Name); project != "" {
+		return Latest(project)
+	}
+	return pick.ID
 }
 
 // Prepare makes the prefix if it is new. The runner itself fills it when the game starts.
