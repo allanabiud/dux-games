@@ -5,6 +5,7 @@
 ### Fixes
 
 - The packages require Qt's image formats, so WebP covers and banners from SteamGridDB always show. Arch left them out before.
+- A game without a logo shows its name in the app's own font, bold, instead of a serif display font.
 
 ## v0.3.3 (2026-12-26)
 
