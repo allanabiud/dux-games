@@ -90,7 +90,7 @@ Add a line under Unreleased in `CHANGELOG.md` for anything a user would notice. 
 
 ## Releasing
 
-Rename Unreleased in `CHANGELOG.md` to `## v1.2.3 (date)`, commit, then push a tag of that name. The Packages workflow publishes the release with that section as its notes. Only when explicitly asked to.
+Rename Unreleased in `CHANGELOG.md` to `## v1.2.3 (date)`, commit, then push a tag of that name. The Packages workflow publishes it as a pre-release with that section as its notes; it becomes a full release once tested, by hand on GitHub. Only when explicitly asked to.
 
 ## Commit Messages
 
