@@ -14,6 +14,8 @@ FocusScope {
     property bool opened: false
     // What had the focus before, which gets it back when nothing was chosen.
     property Item returnFocus: null
+    // Opened or moved by keys or a gamepad, which the row's ring marks.
+    property bool keyed: false
     readonly property var entries: [
         {
             "key": "library",
@@ -46,8 +48,9 @@ FocusScope {
     function open() {
         returnFocus = Window.activeFocusItem;
         current = Math.max(0, entries.findIndex(entry => entry.here === true));
+        keyed = Gamepad.inUse || returnFocus?.visualFocus === true;
         opened = true;
-        keys.forceActiveFocus(Qt.TabFocusReason);
+        keys.forceActiveFocus(keyed ? Qt.TabFocusReason : Qt.OtherFocusReason);
     }
 
     function close() {
@@ -55,7 +58,7 @@ FocusScope {
             return;
         opened = false;
         if (returnFocus?.visible)
-            returnFocus.forceActiveFocus(Qt.TabFocusReason);
+            returnFocus.forceActiveFocus(keyed ? Qt.TabFocusReason : Qt.OtherFocusReason);
         else
             hostWindow.focusContent();
         returnFocus = null;
@@ -63,6 +66,7 @@ FocusScope {
 
     // The gamepad reaches nothing else while the menu is open.
     function handle(action) {
+        keyed = true;
         switch (action) {
         case "up":
         case "down":
@@ -265,7 +269,7 @@ FocusScope {
         onClicked: root.run(entry.key)
 
         FocusRing {
-            visible: root.current === item.at && keys.activeFocus
+            visible: root.current === item.at && keys.activeFocus && root.keyed
         }
     }
 }
