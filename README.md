@@ -33,6 +33,9 @@ Runs Windows and Linux installers and adds the game they leave behind.
 **Steam**
 Add any game to Steam, with its artwork.
 
+**Saves**
+Backs up the saves of a game when it ends and puts them back when asked, for games it starts itself. Where games save comes from the [Ludusavi manifest](https://github.com/mtkennerly/ludusavi-manifest).
+
 **Gamepad support**
 Browse and play with Xbox, PlayStation and Nintendo controllers.
 
@@ -129,10 +132,10 @@ A on a text field opens an on-screen keyboard. Picking files needs a keyboard or
 
 | Path | Content |
 | --- | --- |
-| `~/.local/share/dgames` | `library.json`, the artwork, and the prefixes and Proton builds for Windows games |
+| `~/.local/share/dgames` | `library.json`, the artwork, the backups of saves, and the prefixes and Proton builds for Windows games |
 | `~/.config/dgames` | Settings and the SteamGridDB key |
 | `~/.local/state/dgames/logs` | Game logs, when turned on in the settings |
-| `~/.cache/dgames` | Thumbnails and unfinished downloads |
+| `~/.cache/dgames` | Thumbnails, unfinished downloads and the list of save locations |
 
 ## Repository Structure
 
@@ -165,6 +168,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and [CHANGELOG.md](CHANGELOG.md
 
 - [dux-app-starter](https://github.com/duxlabs-dev/dux-app-starter) and [dux-files](https://github.com/duxlabs-dev/dux-files) by [duxlabs-dev](https://github.com/duxlabs-dev) (MIT), which this is built from
 - [Dux Music](https://github.com/Conava/dux-music) by [Conava](https://github.com/Conava) (MIT), which the tray icon is based on
+- The [Ludusavi manifest](https://github.com/mtkennerly/ludusavi-manifest) by [mtkennerly](https://github.com/mtkennerly) (MIT), from [PCGamingWiki](https://www.pcgamingwiki.com), for where games keep their saves
 - [Input Prompts](https://kenney.nl/assets/input-prompts) by [Kenney](https://kenney.nl) (CC0), the gamepad buttons
 - Game Hub in [dankapps](https://github.com/JDKamalakar/dankapps) by [JDKamalakar](https://github.com/JDKamalakar), for the idea
 
