@@ -5,6 +5,8 @@
 ### Fixes
 
 - The menu no longer marks its first row when opened with the mouse.
+- The ring around a game in the first row of covers or the first column of banners is no longer cut off.
+- The app's icon shows in GNOME and other desktops that load icons with gdk-pixbuf.
 
 ## v0.3.0 (2026-12-25)
 
