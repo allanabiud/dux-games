@@ -5,7 +5,7 @@ Maintainer: allanabiud <noreply@github.com>
 Section: games
 Priority: optional
 Homepage: https://github.com/allanabiud/dux-games
-Depends: @LIBRARIES@, qt6-wayland, qt6-svg-plugins, qml6-module-qtcore, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-effects, qml6-module-qtquick-layouts, qml6-module-qtquick-shapes, qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qttest
-Recommends: qt6-image-formats-plugins, xdg-desktop-portal, xz-utils
+Depends: @LIBRARIES@, qt6-wayland, qt6-svg-plugins, qt6-image-formats-plugins, qml6-module-qtcore, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-effects, qml6-module-qtquick-layouts, qml6-module-qtquick-shapes, qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qttest
+Recommends: xdg-desktop-portal, xz-utils
 Description: Launcher for Linux and Windows games
  A library for Linux and Windows games with artwork, playtime and gamepad support.

@@ -10,9 +10,9 @@ License:        MIT AND Apache-2.0 AND BSD-3-Clause AND LGPL-3.0-only AND OFL-1.
 URL:            https://github.com/allanabiud/dux-games
 Requires:       hicolor-icon-theme
 Requires:       qt6-qtdeclarative
+Requires:       qt6-qtimageformats
 Requires:       qt6-qtsvg
 Requires:       qt6-qtwayland
-Recommends:     qt6-qtimageformats
 Recommends:     xdg-desktop-portal
 Recommends:     xz
 
