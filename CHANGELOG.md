@@ -27,11 +27,13 @@
 - A game's Saves says when only the folders you added are used.
 - Date and time formats in the Appearance settings, used for every date in the app. They follow Dux Shell until changed.
 - With a gamepad, Y, Start and X go to the library, settings and fullscreen from the menu, and the hint bar shows that the bumpers turn settings pages.
+- The focus ring is 2 px in the theme's accent color by default, and its color can be chosen in the Appearance settings. The library marks its current game with it, around the cover.
 - Deleting a game's prefix backs up its saves first.
 - The runner settings have a tab for each Proton project with its installed and downloadable builds, and an Installed only switch. Other runners have a tab of their own.
 
 ### Fixes
 
+- With a gamepad, the current game in the library no longer hides under the hint bar, and a pointer resting over the window no longer marks a second game.
 - What a gamepad press asked for, like a game's saves, could wait for the next press or window switch to show.
 
 ## v0.2.0 (2026-12-22)
