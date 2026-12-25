@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- The menu no longer marks its first row when opened with the mouse.
+
 ## v0.3.0 (2026-12-25)
 
 ### New Features
