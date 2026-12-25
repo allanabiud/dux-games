@@ -52,16 +52,19 @@ FloatingWindow {
 
     readonly property bool overArtwork: !settingsOpen && (game !== null || library.immersive)
 
-    title: settingsOpen ? I18n.tr("Settings") : game ? game.name : I18n.tr("Games")
+    title: settingsOpen ? I18n.tr("Settings – Dux Games") : game ? I18n.tr("%1 – Dux Games").arg(game.name) : "Dux Games"
     implicitWidth: WindowFit.width(window, SettingsData.windowWidth)
     implicitHeight: WindowFit.height(window, SettingsData.windowHeight)
     minimumSize: WindowFit.minimumSize(window, 480, 420)
     color: Theme.windowSurface
     surfaceFormat.opaque: false
 
+    // Steam's Game Mode shows one window at a time, filling the screen.
+    readonly property bool gamescope: (Quickshell.env("XDG_CURRENT_DESKTOP") ?? "") === "gamescope"
+
     // Not bindings: the settings only decide how the window opens.
     Component.onCompleted: {
-        fullscreen = SettingsData.startFullscreen;
+        fullscreen = SettingsData.startFullscreen || gamescope;
         if (!fullscreen)
             maximized = SettingsData.windowMaximized;
     }
@@ -71,7 +74,7 @@ FloatingWindow {
     property bool gaveWay: false
 
     onGivesWayChanged: {
-        if (givesWay && fullscreen) {
+        if (givesWay && fullscreen && !gamescope) {
             gaveWay = true;
             fullscreen = false;
         } else if (!givesWay && gaveWay) {
