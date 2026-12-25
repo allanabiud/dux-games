@@ -46,7 +46,7 @@ Close to the tray while you play, and stop or start games from there.
 Arguments and environment variables for each game, with MangoHud, GameMode, gamescope or the Steam runtime.
 
 **Backup**
-Keep your library, collections, artwork and settings in one file, and restore them.
+Keep your library, collections, settings and game saves in one file, by hand or every day, week or month, and restore them.
 
 ## Screenshots
 
@@ -135,6 +135,7 @@ A on a text field opens an on-screen keyboard. Picking files needs a keyboard or
 | `~/.local/share/dgames` | `library.json`, the artwork, the backups of saves, and the prefixes and Proton builds for Windows games |
 | `~/.config/dgames` | Settings and the SteamGridDB key |
 | `~/.local/state/dgames/logs` | Game logs, when turned on in the settings |
+| `~/Backups/Dux Games` | Backups, unless another folder is chosen |
 | `~/.cache/dgames` | Thumbnails, unfinished downloads and the list of save locations |
 
 ## Repository Structure

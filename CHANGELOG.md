@@ -16,11 +16,14 @@
 - Ctrl with the mouse wheel, or with + and −, makes the covers bigger or smaller a column at a time. Ctrl+0 puts them back.
 - Covers, buttons and rows show when the pointer is over them. The window used to keep that from them.
 - The mouse's back button goes back from a game's page or settings.
-- Back up the library, collections, artwork and settings in one file, and restore it, from the library settings. The SteamGridDB key stays out.
+- A Backups page in the settings. Back up everything, only the games and settings, or only game saves into a backup folder, and restore or delete them from the list there. Artwork and the SteamGridDB key stay out; missing artwork can be fetched again in the artwork settings.
+- Automatic backups of everything, every week by default and kept 5 at a time in ~/Backups/Dux Games. They are made a minute after the app starts or when a game ends, once one is due.
+- Restoring game saves offers to put the newest saves back into the games.
 - Game saves are backed up when a game ends, keeping the last 5, and can be put back from Saves on a game's page or in its menu. Where a game saves comes from the Ludusavi manifest, and works for games Dux Games starts itself.
 - A game's Saves can take folders of its own, for games whose saves the manifest doesn't know.
+- A game's Saves shows the folders it looks in and what they hold, how the game was matched, with a link to its PCGamingWiki page, and deletes backups.
+- Back up all saves now, in the Backups settings.
 - Deleting a game's prefix backs up its saves first.
-- The library backup includes the backups of saves.
 - The runner settings have a tab for each Proton project with its installed and downloadable builds, and an Installed only switch. Other runners have a tab of their own.
 
 ## v0.2.0 (2026-12-22)
