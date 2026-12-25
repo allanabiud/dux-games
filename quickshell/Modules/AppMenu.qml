@@ -268,7 +268,7 @@ FocusScope {
         accent: entry.key === "quit" ? "red" : ""
         onClicked: root.run(entry.key)
 
-        FocusRing {
+        CornerFocusRing {
             visible: root.current === item.at && keys.activeFocus && root.keyed
         }
     }

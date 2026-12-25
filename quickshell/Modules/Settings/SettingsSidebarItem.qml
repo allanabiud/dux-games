@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Common
 import qs.DCommon.Widgets
+import qs.Widgets
 
 Rectangle {
     id: root
@@ -93,18 +94,7 @@ Rectangle {
         bottomRightRadius: root.bottomRadius
     }
 
-    Rectangle {
-        anchors.fill: parent
-        anchors.margins: Theme.focusRingWidth / 2
-        topLeftRadius: Math.max(0, root.topRadius - Theme.focusRingWidth / 2)
-        topRightRadius: topLeftRadius
-        bottomLeftRadius: Math.max(0, root.bottomRadius - Theme.focusRingWidth / 2)
-        bottomRightRadius: bottomLeftRadius
-        color: "transparent"
-        border.width: Theme.focusRingWidth
-        border.color: Theme.focusRingColor
-        visible: root.activeFocus
-    }
+    CornerFocusRing {}
 
     Rectangle {
         id: iconCircle
