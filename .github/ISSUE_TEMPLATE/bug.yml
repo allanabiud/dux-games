@@ -1,0 +1,49 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug, needs-triage]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Dux Games version
+      description: The output of `dgames version`.
+    validations:
+      required: true
+  - type: input
+    id: distro
+    attributes:
+      label: Distribution and desktop
+      description: For example Arch with niri, or Fedora 43 with GNOME.
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: The game, if it is about one
+      options:
+        - Not about a game
+        - A Linux game
+        - A Windows game, with Proton or Wine
+        - A game of another launcher (Steam, Heroic, Lutris)
+  - type: dropdown
+    id: input
+    attributes:
+      label: Used with
+      multiple: true
+      options:
+        - Mouse
+        - Keyboard
+        - Gamepad
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Run `dgames kill`, then `dgames run` in a terminal, make it happen again, and paste what it printed. A game's own log is in `~/.local/state/dgames/logs` when game logs are turned on in the settings.
+      render: text

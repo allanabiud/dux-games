@@ -1,0 +1,16 @@
+name: Feature request
+description: Something Dux Games could do
+labels: [enhancement, needs-triage]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What you would like
+      description: What you want to do, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How it could work
+      description: Optional. How you picture it, with mouse, keyboard and gamepad.
