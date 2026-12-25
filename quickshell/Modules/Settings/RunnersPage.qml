@@ -91,17 +91,26 @@ SettingsPage {
         title: I18n.tr("Default runner")
 
         SettingsDropdownRow {
+            id: defaultRow
+
             readonly property string automatic: "automatic"
 
             visible: Runners.runners.length > 0
             text: I18n.tr("Windows games run with")
             description: I18n.tr("Each game can choose its own in Edit")
-            dropdownWidth: 260
+            dropdownWidth: Math.min(Math.max(260, Math.ceil(defaultShown.advanceWidth) + Theme.spacingL * 2 + Theme.iconSize), width * 0.7)
             optionValues: [automatic, ...Runners.choices]
-            options: optionValues.map(id => id !== automatic ? Runners.label(id) : Runners.automatic ? I18n.tr("Automatic (%1)").arg(Runners.label(Runners.automatic)) : I18n.tr("Automatic"))
+            options: optionValues.map(id => id !== automatic ? Runners.label(id) : Runners.automatic ? I18n.tr("Automatic: %1").arg(Runners.label(Runners.automatic)) : I18n.tr("Automatic"))
             currentValue: Runners.choices.includes(Runners.chosen) ? Runners.chosen : automatic
             keywords: "default runner wine proton automatic newest latest"
             onValueChanged: id => root.choose(id === automatic ? "" : id)
+
+            TextMetrics {
+                id: defaultShown
+                font.pixelSize: Theme.fontSizeMedium
+                font.weight: Theme.fontWeightMedium
+                text: defaultRow.options[defaultRow.optionValues.indexOf(defaultRow.currentValue)] ?? ""
+            }
         }
 
         ToggleRow {
