@@ -80,6 +80,38 @@ OverlayDialog {
         });
     }
 
+    function askPutBack(backup) {
+        confirming.get().ask(I18n.tr("Put these saves back?"), I18n.tr("The saves of %1 replace the ones there now, which are backed up first.").arg(when(backup.created)), I18n.tr("Put back"), false, () => root.putBack(backup));
+    }
+
+    function askDelete(backup) {
+        confirming.get().ask(I18n.tr("Delete this backup?"), I18n.tr("The saves of %1").arg(when(backup.created)), I18n.tr("Delete"), true, () => Backend.call("saves.delete", {
+                "id": root.game.id,
+                "file": backup.file
+            }, result => {
+                root.failure = result.error || "";
+                root.load();
+            }));
+    }
+
+    function matchedBy() {
+        switch (report?.by) {
+        case "gog":
+            return I18n.tr("Matched by its GOG ID");
+        case "folder":
+            return I18n.tr("Matched by its folder name");
+        case "name":
+            return I18n.tr("Matched by its name");
+        case "choice":
+            return I18n.tr("Chosen by you");
+        }
+        return "";
+    }
+
+    function wikiUrl() {
+        return "https://www.pcgamingwiki.com/wiki/" + encodeURIComponent(report.entry.replace(/ /g, "_"));
+    }
+
     function addFolder() {
         Games.call("dialog.open", {
             "title": I18n.tr("Choose the folder of its saves"),
@@ -145,6 +177,10 @@ OverlayDialog {
         return bytes >= 1e6 ? Downloads.size(bytes) : I18n.tr("%1 KB").arg(Math.max(1, Math.round(bytes / 1e3)));
     }
 
+    function filesAndSize(files, bytes) {
+        return (files === 1 ? I18n.tr("1 file, %1") : I18n.tr("%1 files, %2").arg(files)).arg(size(bytes));
+    }
+
     function describe() {
         if (downloading)
             return I18n.tr("Downloading the list of save locations…");
@@ -159,7 +195,7 @@ OverlayDialog {
             return report.entry === "" ? I18n.tr("Where this game saves is not known. Add the folder of its saves.") : Games.isWindows(game) ? I18n.tr("Known as %1, but not where it saves on Windows. Add the folder of its saves.").arg(report.entry) : I18n.tr("Known as %1, but not where it saves on Linux. Add the folder of its saves.").arg(report.entry);
         if (report.files.length === 0)
             return I18n.tr("No saves on this computer yet.");
-        const found = I18n.tr("%1 files, %2").arg(report.files.length).arg(size(report.bytes));
+        const found = filesAndSize(report.files.length, report.bytes);
         return report.covered ? I18n.tr("Known as %1: %2.").arg(report.entry).arg(found) : found + ".";
     }
 
@@ -192,58 +228,104 @@ OverlayDialog {
         wrapMode: Text.Wrap
     }
 
+    Row {
+        width: parent.width
+        visible: !root.choosing && (root.report?.entry ?? "") !== ""
+        spacing: Theme.spacingS
+
+        StyledText {
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.matchedBy()
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.surfaceVariantText
+        }
+
+        TextButton {
+            anchors.verticalCenter: parent.verticalCenter
+            text: I18n.tr("Check on PCGamingWiki")
+            onClicked: Qt.openUrlExternally(root.wikiUrl())
+        }
+    }
+
     Column {
         width: parent.width
         visible: !root.choosing && root.report !== null && !root.report.waiting
         spacing: Theme.groupedListGap
 
         Repeater {
-            model: root.choosing ? [] : root.report?.folders ?? []
+            model: root.choosing ? [] : root.report?.where ?? []
 
             Rectangle {
-                id: folderRow
+                id: placeRow
 
                 required property var modelData
+                readonly property var added: root.report?.folders.find(folder => folder.path === modelData.path) ?? null
 
                 width: parent.width
-                height: Theme.listItemHeight
+                height: Theme.listItemTwoLineHeight
                 radius: Theme.groupedListInnerRadius
                 color: Theme.floatingWindowNestedSurface
                 Accessible.role: Accessible.ListItem
                 Accessible.name: modelData.path
 
                 DIcon {
-                    id: folderIcon
+                    id: placeIcon
 
                     anchors.left: parent.left
                     anchors.leftMargin: Theme.spacingM
                     anchors.verticalCenter: parent.verticalCenter
-                    name: "folder"
+                    name: placeRow.added ? "create_new_folder" : "folder"
                     size: Theme.iconSizeMedium
-                    color: Theme.surfaceVariantText
+                    color: placeRow.modelData.files > 0 ? Theme.primary : Theme.surfaceVariantText
                 }
 
-                StyledText {
-                    anchors.left: folderIcon.right
+                Column {
+                    anchors.left: placeIcon.right
                     anchors.leftMargin: Theme.spacingM
-                    anchors.right: removeFolder.left
+                    anchors.right: placeButtons.left
                     anchors.rightMargin: Theme.spacingS
                     anchors.verticalCenter: parent.verticalCenter
-                    text: Paths.shortenHome(folderRow.modelData.path || folderRow.modelData.logical)
-                    elide: Text.ElideMiddle
-                    wrapMode: Text.NoWrap
+
+                    StyledText {
+                        width: parent.width
+                        text: Paths.shortenHome(placeRow.modelData.path)
+                        elide: Text.ElideMiddle
+                        wrapMode: Text.NoWrap
+                    }
+
+                    StyledText {
+                        width: parent.width
+                        text: (placeRow.modelData.files > 0 ? root.filesAndSize(placeRow.modelData.files, placeRow.modelData.bytes) : placeRow.modelData.exists ? I18n.tr("No saves in it") : I18n.tr("Not there")) + (placeRow.added ? " · " + I18n.tr("Added by you") : "")
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: Theme.surfaceVariantText
+                        elide: Text.ElideRight
+                        wrapMode: Text.NoWrap
+                    }
                 }
 
-                DActionButton {
-                    id: removeFolder
+                Row {
+                    id: placeButtons
 
                     anchors.right: parent.right
                     anchors.rightMargin: Theme.spacingS
                     anchors.verticalCenter: parent.verticalCenter
-                    activeFocusOnTab: true
-                    iconName: "close"
-                    tooltipText: I18n.tr("Stop backing up this folder")
-                    onClicked: root.removeFolder(folderRow.modelData)
+                    spacing: Theme.spacingXS
+
+                    DActionButton {
+                        visible: placeRow.modelData.exists
+                        iconName: "folder_open"
+                        tooltipText: I18n.tr("Open folder")
+                        Accessible.name: tooltipText
+                        onClicked: Qt.openUrlExternally(Paths.fileUrl(placeRow.modelData.path))
+                    }
+
+                    DActionButton {
+                        visible: placeRow.added !== null
+                        iconName: "close"
+                        tooltipText: I18n.tr("Stop backing up this folder")
+                        Accessible.name: tooltipText
+                        onClicked: root.removeFolder(placeRow.added)
+                    }
                 }
             }
         }
@@ -298,7 +380,7 @@ OverlayDialog {
 
                     StyledText {
                         width: parent.width
-                        text: I18n.tr("%1 files, %2").arg(row.modelData.files).arg(root.size(row.modelData.bytes))
+                        text: root.filesAndSize(row.modelData.files, row.modelData.bytes)
                         font.pixelSize: Theme.fontSizeSmall
                         color: Theme.surfaceVariantText
                         elide: Text.ElideRight
@@ -306,16 +388,29 @@ OverlayDialog {
                     }
                 }
 
-                DButton {
+                Row {
                     id: putBack
 
                     anchors.right: parent.right
                     anchors.rightMargin: Theme.spacingS
                     anchors.verticalCenter: parent.verticalCenter
-                    variant: "tonal"
-                    text: I18n.tr("Put back")
-                    enabled: !root.working && !Games.isRunning(root.game?.id ?? "")
-                    onClicked: confirming.get().ask(row.modelData)
+                    spacing: Theme.spacingXS
+
+                    DButton {
+                        variant: "tonal"
+                        text: I18n.tr("Put back")
+                        enabled: !root.working && !Games.isRunning(root.game?.id ?? "")
+                        onClicked: root.askPutBack(row.modelData)
+                    }
+
+                    DActionButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        iconName: "delete"
+                        iconColor: Theme.error
+                        tooltipText: I18n.tr("Delete")
+                        Accessible.name: tooltipText
+                        onClicked: root.askDelete(row.modelData)
+                    }
                 }
             }
         }
@@ -370,18 +465,18 @@ OverlayDialog {
         id: confirming
 
         sourceComponent: ConfirmDialog {
-            property var backup: null
+            property var action: null
 
-            function ask(chosen) {
-                backup = chosen;
+            function ask(heading, text, button, risky, then) {
+                title = heading;
+                message = text;
+                confirmText = button;
+                danger = risky;
+                action = then;
                 open();
             }
 
-            title: I18n.tr("Put these saves back?")
-            message: I18n.tr("The saves of %1 replace the ones there now, which are backed up first.").arg(backup ? root.when(backup.created) : "")
-            confirmText: I18n.tr("Put back")
-            danger: false
-            onConfirmed: root.putBack(backup)
+            onConfirmed: action?.()
         }
     }
 
