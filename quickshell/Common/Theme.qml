@@ -563,6 +563,7 @@ Singleton {
     readonly property string displayFontFamily: typography.displayFontFamily
     readonly property int fontWeight: typography.fontWeight
     readonly property int fontWeightMedium: shiftedFontWeight(Font.Medium)
+    readonly property int fontWeightBold: shiftedFontWeight(Font.Bold)
 
     function shiftedFontWeight(weight) {
         return Math.max(Font.Thin, Math.min(Font.Black, weight + fontWeight - Font.Normal));
