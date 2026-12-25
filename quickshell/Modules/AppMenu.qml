@@ -71,6 +71,15 @@ FocusScope {
         case "accept":
             run(entries[current].key);
             return;
+        case "menu":
+            run("library");
+            return;
+        case "settings":
+            run("settings");
+            return;
+        case "play":
+            run("fullscreen");
+            return;
         case "back":
         case "more":
             close();
