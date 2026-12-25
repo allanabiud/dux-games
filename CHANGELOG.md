@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### New Features
+
+- Each Proton project in Settings › Runners has a Latest row that downloads its newest build and updates it. While a Latest runner is used, new builds are downloaded by themselves, checked weekly when the app starts or a game ends, and the old build goes unless a game was set to it.
+
 ### Fixes
 
 - The focus ring in the settings sidebar and the menu goes around the button and follows its corners, as everywhere else.
