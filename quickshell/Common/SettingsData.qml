@@ -77,6 +77,7 @@ Singleton {
     property alias gamepad: adapter.gamepad
     property alias windowWidth: adapter.windowWidth
     property alias windowHeight: adapter.windowHeight
+    property alias windowMaximized: adapter.windowMaximized
 
     function hasSetting(key) {
         return key in Defaults.DEFAULTS;
@@ -249,6 +250,7 @@ Singleton {
             property bool gamepad: true
             property int windowWidth: 1080
             property int windowHeight: 720
+            property bool windowMaximized: true
         }
     }
 }

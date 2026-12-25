@@ -59,8 +59,12 @@ FloatingWindow {
     color: Theme.windowSurface
     surfaceFormat.opaque: false
 
-    // Not a binding: the setting only decides how the window opens.
-    Component.onCompleted: fullscreen = SettingsData.startFullscreen
+    // Not bindings: the settings only decide how the window opens.
+    Component.onCompleted: {
+        fullscreen = SettingsData.startFullscreen;
+        if (!fullscreen)
+            maximized = SettingsData.windowMaximized;
+    }
 
     // Compositors keep the small windows of installers behind a fullscreen one.
     readonly property bool givesWay: Installer.showing || Games.toolOpen
@@ -133,6 +137,10 @@ FloatingWindow {
         }
     }
 
+    onMaximizedChanged: {
+        if (!fullscreen && backingWindowVisible)
+            SettingsData.windowMaximized = maximized;
+    }
     onWidthChanged: {
         if (!maximized && !fullscreen && backingWindowVisible)
             SettingsData.windowWidth = width;
