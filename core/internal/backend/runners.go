@@ -126,8 +126,9 @@ func (b *Backend) handleRunnerRemove(_ context.Context, w *ipc.ConnWriter, req i
 }
 
 func (b *Backend) runnerInUse(id string) bool {
-	standard := b.compat.Default(b.compat.List())
-	if b.setup.uses(id, standard) {
+	runners := b.compat.List()
+	runnerOf := func(g library.Game) string { return b.compat.RunnerOf(g, runners) }
+	if b.setup.uses(id, runnerOf) {
 		return true
 	}
 	for running := range b.runner.Running() {
@@ -135,7 +136,7 @@ func (b *Backend) runnerInUse(id string) bool {
 		if err != nil || game.Platform != library.Windows || game.Launcher != "" {
 			continue
 		}
-		if game.Runner == id || game.Runner == "" && standard == id {
+		if runnerOf(game) == id {
 			return true
 		}
 	}

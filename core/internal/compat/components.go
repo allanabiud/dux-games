@@ -41,10 +41,7 @@ type Component struct {
 }
 
 func (f *Finder) runnerOf(g library.Game) string {
-	if g.Runner != "" {
-		return g.Runner
-	}
-	return f.Default(f.List())
+	return f.RunnerOf(g, f.List())
 }
 
 // script is the system's winetricks for Wine. Proton only works with its own.

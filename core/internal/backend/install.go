@@ -1,7 +1,6 @@
 package backend
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -134,9 +133,9 @@ func (s *setup) busy() bool {
 	return current != nil && current.Stage != stageDone
 }
 
-func (s *setup) uses(runnerID, standard string) bool {
+func (s *setup) uses(runnerID string, runnerOf func(library.Game) string) bool {
 	current := s.get()
-	return current != nil && current.Platform == library.Windows && current.Stage != stageDone && cmp.Or(current.Runner, standard) == runnerID
+	return current != nil && current.Platform == library.Windows && current.Stage != stageDone && runnerOf(library.Game{Runner: current.Runner}) == runnerID
 }
 
 func (b *Backend) publishSetup() {

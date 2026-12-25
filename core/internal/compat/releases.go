@@ -43,7 +43,7 @@ func (b Build) format() string {
 // ProjectOf tells which project a build is from by its name, or empty when it is from none of them.
 func ProjectOf(name string) string {
 	for _, p := range projects {
-		if strings.HasPrefix(name, p.prefix) {
+		if strings.HasPrefix(strings.ToLower(name), strings.ToLower(p.prefix)) {
 			return p.name
 		}
 	}

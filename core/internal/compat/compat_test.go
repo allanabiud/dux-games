@@ -109,7 +109,9 @@ func TestPrepareSaysWhatIsMissing(t *testing.T) {
 	_, err = f.Prepare(library.Game{Prefix: prefix, Runner: filepath.Join(dir, "GE-Proton11-19")})
 	assert.ErrorIs(t, err, ErrNoUmu)
 	_, err = f.Prepare(library.Game{Prefix: prefix, Runner: filepath.Join(dir, "GE-Proton8-1")})
-	assert.ErrorContains(t, err, "GE-Proton8-1 is gone")
+	assert.ErrorIs(t, err, ErrNoUmu, "another GE-Proton takes over")
+	_, err = f.Prepare(library.Game{Prefix: prefix, Runner: filepath.Join(dir, "Proton-Tkg-1")})
+	assert.ErrorContains(t, err, "Proton-Tkg-1 is gone")
 	assert.NoDirExists(t, prefix)
 }
 
@@ -137,4 +139,63 @@ func TestWineBuildsOfOtherApps(t *testing.T) {
 	fixes, proton := f.Fixes(g)
 	assert.False(t, proton)
 	assert.Empty(t, fixes)
+}
+
+func TestLatestFollowsTheNewestBuildOfItsProject(t *testing.T) {
+	f, dir := setup(t, true, []string{"umu-run"}, []string{"GE-Proton9-27", "GE-Proton10-4", "proton-cachyos-10.0-20250807-slr-x86_64"})
+	runners := f.List()
+	latest := library.Game{Runner: Latest("GE-Proton")}
+	assert.Equal(t, filepath.Join(dir, "GE-Proton10-4"), f.RunnerOf(latest, runners))
+	assert.Equal(t, filepath.Join(dir, "proton-cachyos-10.0-20250807-slr-x86_64"), f.RunnerOf(library.Game{Runner: Latest("Proton-CachyOS")}, runners))
+
+	makeProton(t, dir, "GE-Proton10-12")
+	assert.Equal(t, filepath.Join(dir, "GE-Proton10-12"), f.RunnerOf(latest, f.List()), "an update is used without changing the game")
+
+	pinned := library.Game{Runner: filepath.Join(dir, "GE-Proton9-27")}
+	assert.Equal(t, pinned.Runner, f.RunnerOf(pinned, f.List()))
+	require.NoError(t, os.RemoveAll(pinned.Runner))
+	assert.Equal(t, filepath.Join(dir, "GE-Proton10-12"), f.RunnerOf(pinned, f.List()), "a build that is gone gives way to the newest of its project")
+
+	f.setChosen(Latest("Proton-CachyOS"))
+	assert.Equal(t, filepath.Join(dir, "proton-cachyos-10.0-20250807-slr-x86_64"), f.RunnerOf(library.Game{}, f.List()))
+	assert.Equal(t, f.Default(f.List()), f.RunnerOf(library.Game{Runner: Latest("Nothing-Installed")}, f.List()))
+}
+
+func makeProton(t *testing.T, dir, name string) {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, name), 0o755))
+	for _, file := range []string{"proton", "toolmanifest.vdf"} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name, file), nil, 0o755))
+	}
+}
+
+func TestProtonAndWineShareTheWindowsProfile(t *testing.T) {
+	t.Setenv("USER", "allan")
+	prefix := t.TempDir()
+	users := filepath.Join(prefix, "drive_c", "users")
+	require.NoError(t, os.MkdirAll(filepath.Join(users, "allan", "Documents"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(users, "allan", "Documents", "save.dat"), []byte("level 3"), 0o644))
+
+	require.NoError(t, shareProfile(prefix, true))
+	data, err := os.ReadFile(filepath.Join(users, "steamuser", "Documents", "save.dat"))
+	require.NoError(t, err)
+	assert.Equal(t, "level 3", string(data), "Proton finds what Wine kept")
+
+	require.NoError(t, shareProfile(prefix, true), "once linked it stays")
+	require.NoError(t, shareProfile(prefix, false))
+	info, err := os.Lstat(filepath.Join(users, "allan"))
+	require.NoError(t, err)
+	assert.True(t, info.IsDir(), "what was there is left as it is")
+
+	both := t.TempDir()
+	for _, name := range []string{"allan", "steamuser"} {
+		require.NoError(t, os.MkdirAll(filepath.Join(both, "drive_c", "users", name), 0o755))
+	}
+	require.NoError(t, shareProfile(both, true))
+	require.NoError(t, shareProfile(both, false))
+	for _, name := range []string{"allan", "steamuser"} {
+		info, err := os.Lstat(filepath.Join(both, "drive_c", "users", name))
+		require.NoError(t, err)
+		assert.True(t, info.IsDir(), "two profiles are not merged")
+	}
 }
