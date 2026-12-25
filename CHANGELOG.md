@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- The screen no longer dims while the app is used with a gamepad, until 5 minutes after the last press. On GNOME, keeping the screen on is now asked of its session manager, which it listens to, also while a game runs.
+
 ## v0.3.1 (2026-12-26)
 
 ### Fixes
