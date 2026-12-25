@@ -32,9 +32,9 @@ SettingsPage {
 
         OptionDropdownRow {
             text: I18n.tr("View")
-            keywords: "layout grid covers banners icons carousel"
+            keywords: "layout grid covers banners icons list carousel"
             settingKey: "viewMode"
-            choices: [["cover", I18n.tr("Covers")], ["banner", I18n.tr("Banners")], ["icon", I18n.tr("Icons")], ["carousel", I18n.tr("Carousel")]]
+            choices: [["cover", I18n.tr("Covers")], ["banner", I18n.tr("Banners")], ["icon", I18n.tr("Icons")], ["list", I18n.tr("List")], ["carousel", I18n.tr("Carousel")]]
         }
 
         OptionDropdownRow {
@@ -49,8 +49,8 @@ SettingsPage {
             description: I18n.tr("Applies to every view")
             keywords: "cover tile zoom scale"
             settingKey: "coverWidth"
-            minimum: 120
-            maximum: 280
+            minimum: Theme.coverWidthMin
+            maximum: Theme.coverWidthMax
             unit: "px"
         }
     }

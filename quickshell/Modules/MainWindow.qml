@@ -160,6 +160,38 @@ FloatingWindow {
         focusContent();
     }
 
+    readonly property bool menuOpen: appMenu.item?.opened === true
+
+    function addDropped(path) {
+        Backend.call("files.dropped", {
+            "path": path
+        }, result => {
+            if (result.error) {
+                ToastService.info(I18n.tr("%1 could not be read").arg(path.split("/").pop()));
+                return;
+            }
+            showLibrary();
+            switch (result.kind) {
+            case "folder":
+                importer.get().startWith(path);
+                break;
+            case "installer":
+                installer.get().showFor(path);
+                break;
+            default:
+                editor.get().createFrom(result.platform, path);
+            }
+        });
+    }
+
+    function toggleMenu() {
+        appMenu.get().toggle();
+    }
+
+    function menuPressed(action) {
+        appMenu.item.handle(action);
+    }
+
     function focusContent() {
         if (settingsOpen)
             settings.item.focusStart();
@@ -190,8 +222,87 @@ FloatingWindow {
 
         Shortcut {
             sequences: [StandardKey.Find]
-            enabled: window.onLibrary
+            enabled: window.onLibrary && !window.menuOpen
             onActivated: library.toolbar.focusSearch()
+        }
+
+        Shortcut {
+            sequences: [StandardKey.ZoomIn, "Ctrl+="]
+            enabled: window.onLibrary && !window.menuOpen
+            onActivated: library.resize(1)
+        }
+
+        Shortcut {
+            sequences: [StandardKey.ZoomOut]
+            enabled: window.onLibrary && !window.menuOpen
+            onActivated: library.resize(-1)
+        }
+
+        Shortcut {
+            sequences: ["Ctrl+0"]
+            enabled: window.onLibrary && !window.menuOpen
+            onActivated: SettingsData.resetToDefault(["coverWidth"])
+        }
+
+        // The mouse's side button goes back, as in a browser.
+        MouseArea {
+            anchors.fill: parent
+            z: 1000
+            acceptedButtons: Qt.BackButton
+            onClicked: {
+                if (window.menuOpen)
+                    window.toggleMenu();
+                else if (!window.onLibrary)
+                    window.goBack();
+            }
+        }
+
+        // A folder dropped on the window is looked through for games, an installer is set up and a game is added.
+        DropArea {
+            id: drop
+
+            readonly property bool taking: containsDrag && !window.asleep && !window.dialogs.some(dialog => dialog.visible)
+
+            anchors.fill: parent
+            keys: ["text/uri-list"]
+            onEntered: drag => drag.accepted = drag.hasUrls && drag.urls.some(url => url.toString().startsWith("file://"))
+            onDropped: dropped => {
+                const url = dropped.urls.find(url => url.toString().startsWith("file://"));
+                if (!taking || !url)
+                    return;
+                dropped.accept();
+                window.addDropped(decodeURIComponent(url.toString().slice("file://".length)));
+            }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: Theme.spacingL
+            z: 70
+            visible: drop.taking
+            radius: Theme.cornerRadiusL
+            color: Theme.withAlpha(Theme.primary, 0.12)
+            border.width: 2
+            border.color: Theme.primary
+
+            Column {
+                anchors.centerIn: parent
+                spacing: Theme.spacingS
+
+                DIcon {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    name: "add_circle"
+                    size: Theme.iconSizeLarge * 2
+                    color: Theme.primary
+                }
+
+                StyledText {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: I18n.tr("Drop a game, an installer or a folder of games")
+                    font.pixelSize: Theme.fontSizeLarge
+                    color: Theme.primary
+                }
+            }
         }
 
         Shortcut {
@@ -215,7 +326,7 @@ FloatingWindow {
                 required property int index
 
                 sequences: ["Ctrl+" + (index + 1)]
-                enabled: window.onLibrary
+                enabled: window.onLibrary && !window.menuOpen
                 onActivated: SettingsData.viewMode = modelData.key
             }
         }
@@ -246,7 +357,7 @@ FloatingWindow {
             onAddRequested: platform => editor.get().create(platform)
             onImportRequested: importer.get().start()
             onInstallRequested: installer.get().show()
-            onSettingsRequested: window.openSettings(0)
+            onAppMenuRequested: window.toggleMenu()
             onEditRequested: game => editor.get().edit(game)
             onArtworkRequested: game => Artwork.hasKey ? artwork.get().show(game) : window.openSettings(window.artworkSettings)
             onRemoveRequested: game => removal.get().ask(game)
@@ -320,7 +431,7 @@ FloatingWindow {
             id: settings
 
             anchors.fill: parent
-            anchors.bottomMargin: Gamepad.keyboardHeight
+            anchors.bottomMargin: Gamepad.bottomInset
             active: window.settingsOpen
             focus: active
             sourceComponent: SettingsView {
@@ -334,22 +445,49 @@ FloatingWindow {
         }
 
         PadHints {
-            readonly property bool fits: window.onLibrary ? library.toolbar.room > width : surface.width > width + Theme.iconButtonSize * 4
+            id: hints
 
-            x: window.onLibrary ? library.toolbar.middle - width / 2 : (surface.width - width) / 2
-            y: window.onLibrary ? header.height + (Theme.fieldHeightLarge - height) / 2 : Math.max(header.height, Theme.spacingL)
-            visible: Gamepad.hinting && fits && !window.settingsOpen && !window.asleep
-            hints: window.onLibrary ? [[Gamepad.labels.accept, I18n.tr("Open")], [Gamepad.labels.play, I18n.tr("Play")], [Gamepad.labels.menu, I18n.tr("Game options")], [Gamepad.labels.previous + " " + Gamepad.labels.next, I18n.tr("View")], ...(library.toolbar.room > 660 ? [[Gamepad.labels.settings, I18n.tr("Settings")]] : []), [Gamepad.labels.more, I18n.tr("Menu")]] : [[Gamepad.labels.accept, I18n.tr("Select")], [Gamepad.labels.play, I18n.tr("Play")], [Gamepad.labels.back, I18n.tr("Back")]]
+            readonly property var select: ["accept", I18n.tr("Select")]
+
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            z: 60
+            visible: Gamepad.hinting && !window.asleep
+            showsMenu: !window.menuOpen && navigator.where !== "form" && navigator.where !== "menu"
+            inSettings: window.settingsOpen
+            hints: {
+                if (window.menuOpen)
+                    return [select, ["back", I18n.tr("Close")]];
+                switch (navigator.where) {
+                case "form":
+                    return [select, ["back", I18n.tr("Cancel")]];
+                case "menu":
+                    return [select, ["back", I18n.tr("Close")]];
+                case "settings":
+                    return [select, ["back", I18n.tr("Back")]];
+                }
+                if (window.game)
+                    return [select, ["play", I18n.tr("Play")], ["back", I18n.tr("Back")]];
+                return [["accept", I18n.tr("Open")], ["play", I18n.tr("Play")], ["menu", I18n.tr("Options")], ...(library.groups.length > 0 ? [[["previous", "next"], I18n.tr("Tabs")]] : []), [["previousGroup", "nextGroup"], I18n.tr("View")]];
+            }
+
+            Binding {
+                target: Gamepad
+                property: "hintsHeight"
+                value: hints.visible ? hints.height : 0
+            }
         }
 
         PadNavigator {
+            id: navigator
+
             anchors.fill: parent
             hostWindow: window
             surface: surface
             library: library
             settings: settings
             dialogs: window.dialogs
-            menu: appMenu
         }
 
         OnDemand {
@@ -358,7 +496,6 @@ FloatingWindow {
             sourceComponent: AppMenu {
                 parent: surface
                 hostWindow: window
-                library: library
             }
         }
 

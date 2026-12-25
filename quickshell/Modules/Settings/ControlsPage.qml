@@ -19,7 +19,7 @@ SettingsPage {
         }
 
         Repeater {
-            model: SettingsData.gamepad && Gamepad.connected ? [["accept", I18n.tr("Select")], ["back", I18n.tr("Back")], ["play", I18n.tr("Play")], ["menu", I18n.tr("Game options")], ["previous", I18n.tr("Previous tab")], ["next", I18n.tr("Next tab")], ["previousGroup", I18n.tr("Previous collection")], ["nextGroup", I18n.tr("Next collection")], ["search", I18n.tr("Search")], ["settings", I18n.tr("Settings")], ["more", I18n.tr("Menu")]] : []
+            model: SettingsData.gamepad && Gamepad.connected ? [["accept", I18n.tr("Select")], ["back", I18n.tr("Back")], ["play", I18n.tr("Play")], ["menu", I18n.tr("Game options")], ["previous", I18n.tr("Previous tab")], ["next", I18n.tr("Next tab")], ["previousGroup", I18n.tr("Previous view")], ["nextGroup", I18n.tr("Next view")], ["search", I18n.tr("Search")], ["settings", I18n.tr("Settings")], ["more", I18n.tr("Menu")]] : []
 
             SettingsRow {
                 id: button
@@ -31,7 +31,7 @@ SettingsPage {
 
                 PadButton {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: Gamepad.labels[button.modelData[0]]
+                    button: button.modelData[0]
                 }
             }
         }
@@ -41,7 +41,7 @@ SettingsPage {
         title: I18n.tr("Keyboard shortcuts")
 
         Repeater {
-            model: [[I18n.tr("Search games"), "Ctrl+F"], [I18n.tr("Switch view"), "Ctrl+1 – 4"], [I18n.tr("Open the selected game"), "Enter"], [I18n.tr("Go back"), "Esc"], [I18n.tr("Fullscreen"), "F11"], [I18n.tr("Close the window"), "Ctrl+Q"]]
+            model: [[I18n.tr("Search games"), "Ctrl+F"], [I18n.tr("Switch view"), "Ctrl+1 – 5"], [I18n.tr("Artwork size"), "Ctrl+ + −"], [I18n.tr("Open the selected game"), "Enter"], [I18n.tr("Go back"), "Esc"], [I18n.tr("Fullscreen"), "F11"], [I18n.tr("Close the window"), "Ctrl+Q"]]
 
             SettingsRow {
                 id: shortcut

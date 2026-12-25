@@ -14,11 +14,13 @@ Item {
     property real ratio: 1.5
     readonly property bool small: kind === "icon"
     readonly property bool running: Games.isRunning(game.id)
+    // The cover rises a little under the pointer or the selection.
+    readonly property real lift: hover.hovered || current ? 1.04 : 1
 
     property alias coverItem: cover
 
     signal opened
-    signal menuRequested(point at)
+    signal menuRequested
 
     Accessible.role: Accessible.Button
     Accessible.name: game.name
@@ -35,17 +37,18 @@ Item {
 
     TapHandler {
         acceptedButtons: Qt.RightButton
-        onTapped: point => root.menuRequested(root.mapToItem(null, point.position))
+        onTapped: root.menuRequested()
     }
 
     Rectangle {
         anchors.fill: cover
         anchors.margins: -4
         radius: cover.radius + 4
+        scale: cover.scale
         color: "transparent"
         border.width: 2
-        border.color: Theme.primary
-        visible: root.current
+        border.color: root.current ? Theme.primary : Theme.withAlpha(Theme.surfaceText, 0.5)
+        visible: root.current || hover.hovered
     }
 
     ClippingRectangle {
@@ -58,6 +61,15 @@ Item {
         height: Math.round(width * root.ratio)
         radius: Theme.cornerRadiusL
         color: Theme.cardSurface
+        scale: root.lift
+
+        Behavior on scale {
+            enabled: Theme.animationsEnabled
+            NumberAnimation {
+                duration: Theme.expressiveDurations.expressiveFastEffects
+                easing.type: Easing.OutCubic
+            }
+        }
 
         GameArt {
             id: art
@@ -97,19 +109,6 @@ Item {
             animate: false
             fillMode: Image.PreserveAspectFit
             visible: status === Image.Ready && art.hasArt
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            color: Theme.withAlpha(Theme.scrimColor, 0.35)
-            opacity: hover.hovered || root.current ? 1 : 0
-
-            Behavior on opacity {
-                enabled: Theme.animationsEnabled
-                NumberAnimation {
-                    duration: Theme.expressiveDurations.expressiveFastEffects
-                }
-            }
         }
 
         Rectangle {
@@ -174,7 +173,7 @@ Item {
         anchors.left: cover.left
         anchors.right: cover.right
         text: root.running ? I18n.tr("%1 · playing").arg(root.game.name) : root.game.name
-        color: root.running ? Theme.tertiary : Theme.surfaceText
+        color: root.running ? Theme.tertiary : hover.hovered || root.current ? Theme.primary : Theme.surfaceText
         font.weight: Theme.fontWeightMedium
         horizontalAlignment: root.small ? Text.AlignHCenter : Text.AlignLeft
         elide: Text.ElideRight

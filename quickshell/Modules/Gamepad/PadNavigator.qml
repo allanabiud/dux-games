@@ -16,10 +16,14 @@ Item {
     required property LibraryPage library
     required property Loader settings
     required property var dialogs
-    required property OnDemand menu
     readonly property Item focusItem: Window.activeFocusItem
     readonly property Item sender: senderLoader.item
     readonly property bool ready: sender !== null
+    // The kind of place the focus is in, for the button hints.
+    readonly property string where: {
+        focusItem;
+        return place().name;
+    }
     // Menus and dialogs take the focus a moment after the press that opens them, so settling waits for it.
     property bool settling: false
 
@@ -210,6 +214,10 @@ Item {
                 keyboard.item.handle(action);
             return;
         }
+        if (hostWindow.menuOpen) {
+            hostWindow.menuPressed(action);
+            return;
+        }
         if (repeated && action === "play")
             return;
         switch (action) {
@@ -260,25 +268,31 @@ Item {
             if (hostWindow.settingsOpen) {
                 settings.item.turnPage(action === "next" ? 1 : -1);
                 Qt.callLater(enterSettings);
-            } else if (hostWindow.onLibrary) {
-                library.turnView(action === "next" ? 1 : -1);
+            } else if (hostWindow.onLibrary && library.turnGroup(action === "next" ? 1 : -1)) {
                 Qt.callLater(library.focusGrid);
             }
             return;
         case "previousGroup":
         case "nextGroup":
-            if (hostWindow.onLibrary && library.turnGroup(action === "nextGroup" ? 1 : -1))
-                Qt.callLater(library.focusGrid);
+            if (!hostWindow.onLibrary)
+                return;
+            library.turnView(action === "nextGroup" ? 1 : -1);
+            Qt.callLater(library.focusGrid);
             return;
         case "search":
             search();
             return;
         case "more":
-            menu.get().show();
-            settling = true;
-            Qt.callLater(settle);
+            hostWindow.toggleMenu();
             return;
         case "menu":
+            if (hostWindow.onLibrary && within(focusItem, library.tabs)) {
+                if (library.tabs.openOptions()) {
+                    settling = true;
+                    Qt.callLater(settle);
+                }
+                return;
+            }
             if (!hostWindow.onLibrary || library.shown.length === 0)
                 return;
             library.focusGrid();
@@ -355,8 +369,11 @@ Item {
         value: root.Window.active
     }
 
+    // On the surface, which holds every page: over them it would take the hover from all of them.
     HoverHandler {
         property point last
+
+        parent: root.surface
 
         onPointChanged: {
             const at = point.scenePosition;

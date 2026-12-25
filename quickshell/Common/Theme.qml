@@ -439,6 +439,10 @@ Singleton {
     readonly property real minimumTouchTargetSize: 48
     readonly property real sidebarWidth: 240
     readonly property real listItemHeight: 56
+    // How wide a cover can be made, and how much Ctrl with the wheel or + and − changes it.
+    readonly property int coverWidthMin: 120
+    readonly property int coverWidthMax: 280
+    readonly property int coverWidthStep: 16
     readonly property real listItemTwoLineHeight: 72
     readonly property real avatarSize: 36
     readonly property real sliderTrackHeight: 16

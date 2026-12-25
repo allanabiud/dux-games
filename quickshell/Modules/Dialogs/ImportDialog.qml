@@ -71,6 +71,11 @@ OverlayDialog {
     }
 
     function start() {
+        startWith("");
+    }
+
+    // Looks through the saved folders, and this one too when it is given.
+    function startWith(folder) {
         found = [];
         sources = [];
         place = "";
@@ -79,7 +84,7 @@ OverlayDialog {
         chosenExec = {};
         folderField.text = "";
         open();
-        scan("");
+        scan(folder);
     }
 
     function addFolder() {

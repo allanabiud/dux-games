@@ -31,6 +31,11 @@ FocusScope {
             "icon": "apps"
         },
         {
+            "key": "list",
+            "label": I18n.tr("List"),
+            "icon": "view_list"
+        },
+        {
             "key": "carousel",
             "label": I18n.tr("Carousel"),
             "icon": "view_carousel"
@@ -39,12 +44,9 @@ FocusScope {
     readonly property var view: views.find(view => view.key === SettingsData.viewMode) ?? views[0]
     readonly property string artKind: grid.layout.kind
     property alias toolbar: toolbar
+    property alias tabs: bar
     readonly property bool immersive: view.key === "carousel" && shown.length > 0
-    // The carousel keeps the chips, the other views can show the collections beside them instead.
-    readonly property bool sidebarShown: SettingsData.librarySidebar && view.key !== "carousel"
-    property bool showHidden: false
     readonly property int hiddenCount: Games.games.filter(game => game.hidden).length
-    readonly property bool showingHidden: showHidden && hiddenCount > 0
     readonly property var sorters: ({
             "name": (a, b) => a.name.localeCompare(b.name),
             "recent": (a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0) || a.name.localeCompare(b.name),
@@ -52,10 +54,12 @@ FocusScope {
             "added": (a, b) => b.added - a.added || a.name.localeCompare(b.name)
         })
     property string wantedPlatform: ""
-    readonly property var here: Games.games.filter(game => !!game.hidden === showingHidden)
-    // Empty for every game, "favorites", or a collection behind "in:". Falls back to every game when it has none left.
+    // The games of every tab but Hidden.
+    readonly property var here: Games.games.filter(game => !game.hidden)
+    // The tab: empty for every game, "favorites", "hidden", or a collection behind "in:". Falls back to every game when it has none left.
     property string wantedGroup: ""
-    readonly property string group: here.some(game => inGroup(game, wantedGroup)) ? wantedGroup : ""
+    readonly property string group: groups.some(entry => entry.key === wantedGroup) ? wantedGroup : ""
+    readonly property bool showingHidden: group === "hidden"
     readonly property var groups: {
         const favorites = here.filter(game => game.favorite).length;
         const collections = Games.collections.map(name => ({
@@ -63,7 +67,7 @@ FocusScope {
                     "label": name,
                     "count": here.filter(game => Games.isIn(game, name)).length
                 })).filter(entry => entry.count > 0);
-        if (favorites === 0 && collections.length === 0)
+        if (favorites === 0 && collections.length === 0 && hiddenCount === 0)
             return [];
         return [
             {
@@ -79,7 +83,15 @@ FocusScope {
                     "count": favorites
                 }
             ] : []),
-            ...collections
+            ...collections,
+            ...(hiddenCount > 0 ? [
+                {
+                    "key": "hidden",
+                    "label": I18n.tr("Hidden"),
+                    "icon": "visibility_off",
+                    "count": hiddenCount
+                }
+            ] : [])
         ];
     }
 
@@ -104,7 +116,7 @@ FocusScope {
             wantedGroup = "in:" + (Games.collections.find(name => name.toLowerCase() === to.toLowerCase()) ?? to);
     }
 
-    readonly property var grouped: here.filter(game => inGroup(game, group))
+    readonly property var grouped: showingHidden ? Games.games.filter(game => game.hidden) : here.filter(game => inGroup(game, group))
     readonly property bool hasBothPlatforms: {
         const here = grouped;
         return here.some(game => Games.isWindows(game)) && here.some(game => !Games.isWindows(game));
@@ -120,7 +132,7 @@ FocusScope {
     signal addRequested(string platform)
     signal importRequested
     signal installRequested
-    signal settingsRequested
+    signal appMenuRequested
     signal editRequested(var game)
     signal artworkRequested(var game)
     signal removeRequested(var game)
@@ -133,7 +145,7 @@ FocusScope {
     function artworkRect(id) {
         if (immersive)
             return null;
-        const cover = (grid.itemAtIndex(shown.findIndex(game => game.id === id)) as GameTile)?.coverItem;
+        const cover = grid.itemAtIndex(shown.findIndex(game => game.id === id))?.coverItem;
         if (!cover)
             return null;
         const at = cover.mapToItem(root, 0, 0);
@@ -159,9 +171,9 @@ FocusScope {
         }
     }
 
-    function showMenu(game, at) {
-        const local = root.mapFromItem(null, at);
-        gameMenu.get().show(game, local);
+    function showMenu(game, art) {
+        const at = art.mapToItem(root, 0, 0);
+        gameMenu.get().showBeside(game, Qt.rect(at.x, at.y, art.width, art.height));
     }
 
     function openMenu() {
@@ -169,13 +181,41 @@ FocusScope {
             carousel.item.openMenu();
             return;
         }
-        const tile = grid.currentItem as GameTile;
-        if (tile)
-            showMenu(tile.game, tile.coverItem.mapToItem(null, tile.coverItem.width / 2, tile.coverItem.height / 2));
+        const tile = grid.currentItem;
+        if (tile?.game)
+            showMenu(tile.game, grid.listed ? tile : tile.coverItem);
+    }
+
+    // Bigger or smaller artwork, a column at a time and as far as the setting goes.
+    function resize(delta) {
+        let width = SettingsData.coverWidth + delta * Theme.coverWidthStep;
+        if (!immersive) {
+            if (grid.listed)
+                return;
+            const columns = Math.max(1, grid.columns - delta);
+            width = (grid.width / (columns + 0.5) - Theme.spacingL) / grid.layout.scale;
+        }
+        zooming.restart();
+        SettingsData.set("coverWidth", Math.round(Math.max(Theme.coverWidthMin, Math.min(Theme.coverWidthMax, width))));
+    }
+
+    // The tiles grow and shrink only while the size is being changed, not while the window is resized.
+    Timer {
+        id: zooming
+        interval: Theme.expressiveDurations.expressiveDefaultSpatial
     }
 
     Keys.onPressed: event => {
-        if (toolbar.searchFocused() || event.key !== Qt.Key_Menu && !(event.key === Qt.Key_F10 && event.modifiers & Qt.ShiftModifier))
+        if (toolbar.searchFocused())
+            return;
+        // Typing anywhere in the library searches it.
+        if (event.text.trim() !== "" && !/[\x00-\x1f\x7f]/.test(event.text) && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+            toolbar.focusSearch();
+            toolbar.searchText += event.text;
+            event.accepted = true;
+            return;
+        }
+        if (event.key !== Qt.Key_Menu && !(event.key === Qt.Key_F10 && event.modifiers & Qt.ShiftModifier))
             return;
         openMenu();
         event.accepted = true;
@@ -197,7 +237,7 @@ FocusScope {
 
     // Within the page only, so a view that changes behind a dialog, settings or a search leaves them the keyboard.
     function preferView() {
-        if (!toolbar.searchFocused() && !bar.activeFocus && !sidebar.activeFocus)
+        if (!toolbar.searchFocused() && !bar.activeFocus)
             (immersive ? carousel : grid).focus = true;
     }
 
@@ -251,7 +291,7 @@ FocusScope {
             onSelected: index => root.selected = Math.max(0, index)
             onOpened: id => root.gameOpened(id)
             onSearchRequested: root.focusAbove()
-            onMenuRequested: (game, at) => root.showMenu(game, at)
+            onMenuRequested: (game, card) => root.showMenu(game, card)
         }
     }
 
@@ -266,18 +306,14 @@ FocusScope {
         anchors.rightMargin: Theme.spacingL
         views: root.views
         view: root.view
-        canShowSidebar: root.view.key !== "carousel"
+        onAppMenuRequested: root.appMenuRequested()
         gameCount: root.searched.length
-        canShowHidden: root.hiddenCount > 0
-        showingHidden: root.showingHidden
-        onHiddenToggled: root.showHidden = !root.showingHidden
         onLeaveRequested: bar.visible ? root.focusAbove() : root.focusGrid()
         onSearchEnded: root.endSearch()
         onSearchAccepted: {
             if (root.shown.length > 0)
                 root.gameOpened(root.shown[0].id);
         }
-        onSettingsRequested: root.settingsRequested()
         onImportRequested: root.importRequested()
         onInstallRequested: root.installRequested()
         onAddRequested: platform => root.addRequested(platform)
@@ -297,7 +333,7 @@ FocusScope {
         anchors.left: toolbar.left
         anchors.right: toolbar.right
         height: visible ? implicitHeight : 0
-        visible: root.groups.length > 0 && !root.sidebarShown
+        visible: root.groups.length > 0
         entries: root.groups
         current: root.group
         overArtwork: root.immersive
@@ -319,35 +355,6 @@ FocusScope {
         value: Artwork.total > 0 ? Artwork.done / Artwork.total : 0
     }
 
-    LibrarySidebar {
-        id: sidebar
-
-        anchors.top: progress.bottom
-        anchors.topMargin: Theme.spacingS
-        anchors.left: toolbar.left
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: Theme.spacingL
-        width: Theme.sidebarWidth
-        visible: root.sidebarShown && !root.asleep
-        entries: root.groups.length > 0 ? root.groups : [
-            {
-                "key": "",
-                "label": I18n.tr("All"),
-                "count": root.here.length
-            }
-        ]
-        current: root.group
-        onChosen: key => root.wantedGroup = key
-        onUpRequested: toolbar.focusSearch()
-        onRightRequested: root.focusGrid()
-        onRenameRequested: collection => root.renameRequested(collection)
-        onDeleteRequested: collection => root.deleteRequested(collection)
-        onVisibleChanged: {
-            if (!visible && activeFocus)
-                root.focusGrid();
-        }
-    }
-
     DGridView {
         id: grid
 
@@ -367,6 +374,12 @@ FocusScope {
                     "scale": 0.65,
                     "ratio": 1
                 };
+            case "list":
+                return {
+                    "kind": "list",
+                    "scale": 1,
+                    "ratio": 1
+                };
             default:
                 return {
                     "kind": "grid",
@@ -375,16 +388,38 @@ FocusScope {
                 };
             }
         }
-        readonly property int columns: Math.max(layout.scale > 1 ? 1 : 2, Math.floor(width / (SettingsData.coverWidth * layout.scale + Theme.spacingL)))
+        readonly property bool listed: layout.kind === "list"
+        readonly property int columns: listed ? 1 : Math.max(layout.scale > 1 ? 1 : 2, Math.floor(width / (SettingsData.coverWidth * layout.scale + Theme.spacingL)))
+        // The columns after the name in the list, which a narrow window leaves out.
+        readonly property bool wideList: width > 640
+        readonly property real listColumn: Math.round(Math.max(110, Math.min(170, width * 0.14)))
 
         anchors.top: progress.bottom
         anchors.topMargin: Theme.spacingS
-        anchors.left: sidebar.visible ? sidebar.right : parent.left
+        anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.leftMargin: Theme.spacingS
         anchors.rightMargin: Theme.spacingS
+        bottomMargin: Gamepad.hintsHeight
         visible: !root.immersive && !root.asleep
+
+        Behavior on cellWidth {
+            enabled: Theme.animationsEnabled && zooming.running
+            NumberAnimation {
+                duration: Theme.expressiveDurations.expressiveDefaultSpatial
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        Behavior on cellHeight {
+            enabled: Theme.animationsEnabled && zooming.running
+            NumberAnimation {
+                duration: Theme.expressiveDurations.expressiveDefaultSpatial
+                easing.type: Easing.OutCubic
+            }
+        }
+
         focus: true
         clip: true
         onCurrentIndexChanged: {
@@ -403,7 +438,7 @@ FocusScope {
         }
         keyNavigationEnabled: true
         cellWidth: Math.floor(width / columns)
-        cellHeight: Math.round((cellWidth - Theme.spacingL) * layout.ratio) + Theme.spacingL * 2 + Theme.fontSizeMedium * 2
+        cellHeight: listed ? Theme.listItemHeight : Math.round((cellWidth - Theme.spacingL) * layout.ratio) + Theme.spacingL * 2 + Theme.fontSizeMedium * 2
         model: ScriptModel {
             values: grid.used ? root.shown : []
             objectProp: "id"
@@ -414,36 +449,103 @@ FocusScope {
             if (event.accepted)
                 root.focusAbove();
         }
-        Keys.onLeftPressed: event => {
-            event.accepted = sidebar.visible && currentIndex % columns === 0;
-            if (event.accepted)
-                sidebar.forceActiveFocus(Qt.TabFocusReason);
-        }
+
         Keys.onReturnPressed: {
             if (currentIndex >= 0 && currentIndex < root.shown.length)
                 root.gameOpened(root.shown[currentIndex].id);
         }
 
-        delegate: GameTile {
-            id: tile
+        header: listed ? listHeader : null
+        delegate: listed ? gameRow : gameTile
 
-            required property var modelData
-            required property int index
+        Component {
+            id: gameTile
 
-            width: grid.cellWidth
-            height: grid.cellHeight
-            game: Games.find(modelData.id) ?? modelData
-            kind: grid.layout.kind
-            ratio: grid.layout.ratio
-            current: grid.activeFocus && grid.currentIndex === index
-            onOpened: {
-                grid.currentIndex = tile.index;
-                root.gameOpened(tile.game.id);
+            GameTile {
+                id: tile
+
+                required property var modelData
+                required property int index
+
+                width: grid.cellWidth
+                height: grid.cellHeight
+                game: Games.find(modelData.id) ?? modelData
+                kind: grid.layout.kind
+                ratio: grid.layout.ratio
+                current: grid.activeFocus && grid.currentIndex === index
+                onOpened: {
+                    grid.currentIndex = tile.index;
+                    root.gameOpened(tile.game.id);
+                }
+                onMenuRequested: () => {
+                    root.focusGrid();
+                    grid.currentIndex = tile.index;
+                    root.showMenu(tile.game, tile.coverItem);
+                }
             }
-            onMenuRequested: at => {
-                root.focusGrid();
-                grid.currentIndex = tile.index;
-                root.showMenu(tile.game, at);
+        }
+
+        Component {
+            id: gameRow
+
+            GameRow {
+                id: row
+
+                required property var modelData
+                required property int index
+
+                width: grid.cellWidth
+                height: grid.cellHeight
+                game: Games.find(modelData.id) ?? modelData
+                columnWidth: grid.listColumn
+                wide: grid.wideList
+                current: grid.activeFocus && grid.currentIndex === index
+                onOpened: {
+                    grid.currentIndex = row.index;
+                    root.gameOpened(row.game.id);
+                }
+                onMenuRequested: () => {
+                    root.focusGrid();
+                    grid.currentIndex = row.index;
+                    root.showMenu(row.game, row);
+                }
+            }
+        }
+
+        // Each heading sorts by its column.
+        Component {
+            id: listHeader
+
+            Item {
+                width: grid.width
+                height: Theme.buttonHeightS + Theme.spacingS
+
+                Row {
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.iconButtonSize + Theme.spacingM + Theme.spacingS
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    Repeater {
+                        model: grid.wideList ? [[I18n.tr("From"), ""], [I18n.tr("Playtime"), "playtime"], [I18n.tr("Last played"), "recent"]] : [[I18n.tr("Playtime"), "playtime"]]
+
+                        SortHeading {
+                            required property var modelData
+
+                            width: grid.listColumn
+                            text: modelData[0]
+                            sortKey: modelData[1]
+                        }
+                    }
+                }
+
+                SortHeading {
+                    anchors.left: parent.left
+                    anchors.leftMargin: Theme.spacingM + Theme.iconSizeLarge + Theme.spacingS + Theme.spacingM
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: implicitWidth
+                    text: I18n.tr("Name")
+                    sortKey: "name"
+                }
             }
         }
     }
@@ -491,6 +593,27 @@ FocusScope {
             text: I18n.tr("Import games")
             iconName: "create_new_folder"
             onClicked: root.importRequested()
+        }
+    }
+
+    // Over the views, so Ctrl with the wheel reaches it before they scroll. It takes no clicks, and without Ctrl the
+    // wheel goes on to them.
+    MouseArea {
+        anchors.fill: parent
+        anchors.topMargin: root.topInset
+        // Fine wheels and touchpads send small turns, which add up to a step a notch at a time.
+        property real turned: 0
+
+        acceptedButtons: Qt.NoButton
+        onWheel: wheel => {
+            wheel.accepted = (wheel.modifiers & Qt.ControlModifier) !== 0;
+            if (!wheel.accepted)
+                return;
+            turned += wheel.angleDelta.y;
+            if (Math.abs(turned) < 120)
+                return;
+            root.resize(turned > 0 ? 1 : -1);
+            turned = 0;
         }
     }
 }

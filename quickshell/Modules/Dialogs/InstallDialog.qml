@@ -48,6 +48,13 @@ OverlayDialog {
             pathField.forceActiveFocus();
     }
 
+    // Starts over with this installer, unless one is already being set up.
+    function showFor(path) {
+        show();
+        if (asking && pathField.text.trim() === "")
+            pathField.text = path;
+    }
+
     function reset() {
         info = null;
         needsExecutable = false;

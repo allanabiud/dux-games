@@ -206,6 +206,11 @@ OverlayDialog {
         execField.forceActiveFocus();
     }
 
+    function createFrom(platform, path) {
+        create(platform);
+        execField.text = path;
+    }
+
     function edit(existing) {
         load(existing);
         nameField.forceActiveFocus();

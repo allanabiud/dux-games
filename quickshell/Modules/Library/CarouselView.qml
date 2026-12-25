@@ -24,12 +24,12 @@ FocusScope {
     signal searchRequested
     signal opened(string id)
     signal selected(int index)
-    signal menuRequested(var game, point at)
+    signal menuRequested(var game, Item card)
 
     function openMenu() {
         const card = list.currentItem;
         if (card)
-            menuRequested(game, card.mapToItem(null, card.width / 2, card.height / 2));
+            menuRequested(game, card);
     }
 
     function select(index) {
@@ -116,7 +116,7 @@ FocusScope {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: Theme.spacingL
+        anchors.bottomMargin: Theme.spacingL + Gamepad.hintsHeight
         height: root.coverHeight + Theme.spacingL
         orientation: ListView.Horizontal
         spacing: Theme.spacingM
@@ -222,10 +222,10 @@ FocusScope {
 
             TapHandler {
                 acceptedButtons: Qt.RightButton
-                onTapped: point => {
+                onTapped: {
                     list.forceActiveFocus();
                     list.currentIndex = slot.index;
-                    root.menuRequested(slot.modelData, slot.mapToItem(null, point.position));
+                    root.menuRequested(slot.modelData, slot);
                 }
             }
 

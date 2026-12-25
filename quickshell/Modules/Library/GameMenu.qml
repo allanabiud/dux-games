@@ -19,9 +19,40 @@ DMenu {
     signal componentsRequested(var game)
     signal collectionRequested(var game)
 
-    function show(target, at) {
+    // Where the game's artwork is, which the menu stays beside.
+    property rect art
+
+    function showBeside(target, rect) {
         gameId = target.id;
-        openAt(at.x, at.y);
+        art = rect;
+        place();
+        open();
+    }
+
+    // A gap away and never over the artwork: after it, before it, or else under or above it.
+    function place() {
+        const gap = Theme.spacingM;
+        const right = parent.width - Theme.spacingS;
+        const bottom = parent.height - Gamepad.bottomInset - Theme.spacingS;
+        const after = art.x + art.width + gap;
+        const before = art.x - gap - width;
+        const fitsAfter = after + width <= right;
+        const fitsBefore = before >= Theme.spacingS;
+        let atX = I18n.isRtl && fitsBefore || !fitsAfter ? before : after;
+        let atY = art.y;
+        if (!fitsAfter && !fitsBefore) {
+            atX = art.x + (art.width - width) / 2;
+            atY = art.y + art.height + gap + height <= bottom ? art.y + art.height + gap : art.y - gap - height;
+        }
+        x = Math.max(Theme.spacingS, Math.min(atX, right - width));
+        y = Math.max(Theme.spacingS, Math.min(atY, bottom - height));
+    }
+
+    // Its size is known once it is open, and changes with what the game can do.
+    onOpened: place()
+    onHeightChanged: {
+        if (visible)
+            place();
     }
 
     readonly property DMenu tools: DMenu {

@@ -12,9 +12,6 @@ Item {
 
     required property var views
     required property var view
-    property bool canShowHidden: false
-    property bool canShowSidebar: false
-    property bool showingHidden: false
     // Empty for every game. Only there to choose while the library has both kinds.
     property string platform: ""
     property bool canChoosePlatform: false
@@ -26,11 +23,10 @@ Item {
     readonly property real room: width - actions.width - search.x - search.width - Theme.spacingL * 2
     readonly property real middle: x + search.x + search.width + (width - actions.width - search.x - search.width) / 2
 
-    signal hiddenToggled
+    signal appMenuRequested
     signal leaveRequested
     signal searchEnded
     signal searchAccepted
-    signal settingsRequested
     signal importRequested
     signal installRequested
     signal addRequested(string platform)
@@ -53,17 +49,15 @@ Item {
     height: Theme.fieldHeightLarge
 
     DActionButton {
-        id: sidebarButton
+        id: menuButton
 
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
-        visible: root.canShowSidebar
         buttonSize: Theme.iconButtonSize
         iconName: "menu"
-        iconColor: SettingsData.librarySidebar ? Theme.primary : Theme.surfaceVariantText
-        tooltipText: SettingsData.librarySidebar ? I18n.tr("Hide the sidebar") : I18n.tr("Show the sidebar")
+        tooltipText: I18n.tr("Menu")
         Accessible.name: tooltipText
-        onClicked: SettingsData.set("librarySidebar", !SettingsData.librarySidebar)
+        onClicked: root.appMenuRequested()
     }
 
     DSearchField {
@@ -71,8 +65,8 @@ Item {
 
         readonly property int padDoneKey: Qt.Key_Down
 
-        anchors.left: sidebarButton.visible ? sidebarButton.right : parent.left
-        anchors.leftMargin: sidebarButton.visible ? Theme.spacingXS : 0
+        anchors.left: menuButton.right
+        anchors.leftMargin: Theme.spacingXS
         anchors.verticalCenter: parent.verticalCenter
         width: Math.min(360, root.width - actions.width - x - Theme.spacingM)
         placeholderText: root.gameCount === 0 ? I18n.tr("Search games") : root.gameCount === 1 ? I18n.tr("Search 1 game") : I18n.tr("Search %1 games").arg(root.gameCount)
@@ -86,7 +80,8 @@ Item {
             anchors.rightMargin: Theme.spacingM
             anchors.verticalCenter: parent.verticalCenter
             visible: Gamepad.hinting && search.text === ""
-            text: Gamepad.labels.search
+            button: "search"
+            tint: Theme.surfaceVariantText
         }
     }
 
@@ -119,41 +114,15 @@ Item {
         }
 
         DActionButton {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: root.canShowHidden
-            buttonSize: Theme.iconButtonSize
-            iconName: root.showingHidden ? "visibility" : "visibility_off"
-            tooltipText: root.showingHidden ? I18n.tr("Show the library") : I18n.tr("Show hidden games")
-            onClicked: root.hiddenToggled()
-        }
-
-        DActionButton {
             id: viewButton
 
             anchors.verticalCenter: parent.verticalCenter
             buttonSize: Theme.iconButtonSize
             iconName: root.view.icon
-            tooltipText: I18n.tr("View")
-            onClicked: viewMenu.get().openAt(0, height)
-        }
-
-        DActionButton {
-            id: sortButton
-
-            anchors.verticalCenter: parent.verticalCenter
-            buttonSize: Theme.iconButtonSize
-            iconName: "sort"
             iconColor: root.platform ? Theme.primary : Theme.surfaceVariantText
-            tooltipText: root.canChoosePlatform ? I18n.tr("Sort and filter") : I18n.tr("Sort")
-            onClicked: sortMenu.get().openAt(0, height)
-        }
-
-        DActionButton {
-            anchors.verticalCenter: parent.verticalCenter
-            buttonSize: Theme.iconButtonSize
-            iconName: "settings"
-            tooltipText: I18n.tr("Settings")
-            onClicked: root.settingsRequested()
+            tooltipText: I18n.tr("View and sort")
+            Accessible.name: tooltipText
+            onClicked: viewMenu.get().openAt(0, height)
         }
 
         DButton {
@@ -178,6 +147,8 @@ Item {
         id: viewMenu
 
         sourceComponent: DMenu {
+            id: menu
+
             parent: viewButton
 
             Repeater {
@@ -193,48 +164,25 @@ Item {
                     checked: root.view === modelData
                     onClicked: {
                         SettingsData.viewMode = modelData.key;
-                        viewMenu.item.close();
+                        menu.close();
                         root.leaveRequested();
                     }
                 }
             }
-        }
-    }
 
-    OnDemand {
-        id: sortMenu
-
-        sourceComponent: DMenu {
-            parent: sortButton
+            DMenuDivider {}
 
             Repeater {
-                model: [
-                    {
-                        "key": "name",
-                        "label": I18n.tr("Name")
-                    },
-                    {
-                        "key": "recent",
-                        "label": I18n.tr("Last played")
-                    },
-                    {
-                        "key": "playtime",
-                        "label": I18n.tr("Playtime")
-                    },
-                    {
-                        "key": "added",
-                        "label": I18n.tr("Recently added")
-                    }
-                ]
+                model: [["name", I18n.tr("Sort by name")], ["recent", I18n.tr("Sort by last played")], ["playtime", I18n.tr("Sort by playtime")], ["added", I18n.tr("Sort by recently added")]]
 
                 MenuAction {
                     required property var modelData
 
-                    text: modelData.label
-                    checked: SettingsData.sortBy === modelData.key
+                    text: modelData[1]
+                    checked: SettingsData.sortBy === modelData[0]
                     onClicked: {
-                        SettingsData.sortBy = modelData.key;
-                        sortMenu.item.close();
+                        SettingsData.sortBy = modelData[0];
+                        menu.close();
                     }
                 }
             }
@@ -244,7 +192,7 @@ Item {
             }
 
             Repeater {
-                model: root.canChoosePlatform ? [["", I18n.tr("All games")], ["linux", I18n.tr("Linux")], ["windows", I18n.tr("Windows")]] : []
+                model: root.canChoosePlatform ? [["", I18n.tr("Linux and Windows")], ["linux", I18n.tr("Only Linux")], ["windows", I18n.tr("Only Windows")]] : []
 
                 MenuAction {
                     required property var modelData
@@ -253,7 +201,7 @@ Item {
                     checked: root.platform === modelData[0]
                     onClicked: {
                         root.platformChosen(modelData[0]);
-                        sortMenu.item.close();
+                        menu.close();
                     }
                 }
             }

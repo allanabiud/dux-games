@@ -3,11 +3,10 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Common
 import qs.DCommon.Widgets
-import qs.Modules.Gamepad
 import qs.Services
 import qs.Widgets
 
-// Every game, the favorites and each collection next to each other. The library shows the marked one.
+// The library's tabs: every game, the favorites, each collection and the hidden games. The library shows the marked one.
 FocusScope {
     id: root
 
@@ -34,6 +33,14 @@ FocusScope {
         }
         if (next >= 0)
             chosen(entries[next].key);
+    }
+
+    // False when the marked tab is no collection.
+    function openOptions() {
+        if (!collection || !list.currentItem)
+            return false;
+        showOptions(list.currentItem, 0, list.currentItem.height);
+        return true;
     }
 
     function showOptions(item, x, y) {
@@ -79,16 +86,24 @@ FocusScope {
             required property int index
             readonly property var entry: root.entries[index] ?? {}
             readonly property bool marked: index === root.currentIndex
-            readonly property color contentColor: marked ? Theme.onSecondaryContainer : Theme.surfaceText
+            readonly property color contentColor: marked ? Theme.primary : root.overArtwork ? Theme.surfaceText : Theme.surfaceVariantText
 
             width: Math.min(row.implicitWidth + Theme.spacingL * 2, 260)
             anchors.verticalCenter: parent?.verticalCenter
             height: Theme.buttonHeightS
-            radius: height / 2
+            radius: Theme.cornerRadiusM
             focusPolicy: Qt.NoFocus
-            color: marked ? Theme.secondaryContainer : root.overArtwork ? Theme.withAlpha(Theme.hostSurface, 0.6) : "transparent"
-            border.width: marked || root.overArtwork ? 0 : Theme.outlineWidth
-            border.color: Theme.outlineVariant
+            color: root.overArtwork ? Theme.withAlpha(Theme.hostSurface, 0.6) : "transparent"
+
+            Rectangle {
+                anchors.bottom: parent.bottom
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: row.width
+                height: Theme.spacingXXS + 1
+                radius: height / 2
+                color: Theme.primary
+                visible: chip.marked
+            }
             Accessible.role: Accessible.PageTab
             Accessible.name: I18n.tr("%1, %2 games").arg(entry.label).arg(entry.count)
             onClicked: root.chosen(entry.key)
@@ -123,7 +138,7 @@ FocusScope {
                     name: chip.entry.icon ?? ""
                     filled: true
                     size: Theme.iconSizeSmall
-                    color: chip.marked ? chip.contentColor : Theme.primary
+                    color: chip.contentColor
                 }
 
                 StyledText {
@@ -166,13 +181,6 @@ FocusScope {
                 list.forceActiveFocus(Qt.TabFocusReason);
         }
         onClicked: options.get().openAt(0, height)
-    }
-
-    PadHints {
-        anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
-        visible: Gamepad.hinting && root.width - list.contentWidth > width + more.width + Theme.spacingXL
-        hints: [[Gamepad.labels.previousGroup + " " + Gamepad.labels.nextGroup, I18n.tr("Collection")]]
     }
 
     OnDemand {
