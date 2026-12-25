@@ -149,6 +149,6 @@ jobs:
           (cd packages && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
           if ! gh release view "$TAG" > /dev/null 2>&1; then
             awk -v tag="$TAG" '/^## /{on = $2 == tag; next} on' CHANGELOG.md > notes.md
-            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md
+            gh release create "$TAG" --verify-tag --prerelease --title "$TAG" --notes-file notes.md
           fi
           gh release upload "$TAG" packages/* --clobber
