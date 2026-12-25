@@ -5,6 +5,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.Common
+import qs.DCommon.FileBrowser
 import qs.Services
 
 Singleton {
@@ -243,18 +244,49 @@ Singleton {
         return duration(game.playtime);
     }
 
-    function lastPlayed(game) {
-        if (!game.lastPlayed)
-            return I18n.tr("Never");
-        const played = new Date(game.lastPlayed * 1000);
-        const midnight = new Date(now);
-        midnight.setHours(0, 0, 0, 0);
-        const days = Math.ceil((midnight.getTime() - played.getTime()) / 86400000);
-        if (days <= 0)
+    // A time of day in the time format of the settings.
+    function time(date) {
+        switch (SettingsData.clockFormat) {
+        case "24h":
+            return Qt.formatTime(date, "HH:mm");
+        case "12h":
+            return Qt.formatTime(date, "h:mm AP");
+        }
+        return date.toLocaleTimeString(Qt.locale(), Locale.ShortFormat);
+    }
+
+    // A day in the date format of the settings.
+    function day(date) {
+        date = new Date(date);
+        const format = SettingsData.dateFormat;
+        const days = format === "relative" ? FileFormat.daysBefore(date, new Date(now)) : -1;
+        switch (true) {
+        case format === "iso" || format === "isoSeconds":
+            return Qt.formatDate(date, "yyyy-MM-dd");
+        case days === 0:
             return I18n.tr("Today");
-        if (days === 1)
+        case days === 1:
             return I18n.tr("Yesterday");
-        return Qt.formatDate(played, Qt.locale().dateFormat(Locale.ShortFormat));
+        case days > 1 && days < 7:
+            return date.toLocaleDateString(Qt.locale(), "dddd");
+        }
+        return date.toLocaleDateString(Qt.locale(), Locale.ShortFormat);
+    }
+
+    // A day and time in the formats of the settings.
+    function dateTime(date) {
+        date = new Date(date);
+        switch (SettingsData.dateFormat) {
+        case "iso":
+            return Qt.formatDateTime(date, "yyyy-MM-dd HH:mm");
+        case "isoSeconds":
+            return Qt.formatDateTime(date, "yyyy-MM-dd HH:mm:ss");
+        }
+        return I18n.tr("%1, %2", "a day and a time of day").arg(day(date)).arg(time(date));
+    }
+
+    function lastPlayed(game) {
+        return game.lastPlayed ? day(game.lastPlayed * 1000) : I18n.tr("Never");
     }
 
     function summary(game) {

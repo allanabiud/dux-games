@@ -29,6 +29,8 @@ var DEFAULTS = {
     themeMode: "auto",
     colorSource: "auto",
     density: "comfortable",
+    dateFormat: "locale",
+    clockFormat: "auto",
     fontSource: "auto",
     springBounce: 1,
     enableRippleEffects: true,

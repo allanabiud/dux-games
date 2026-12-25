@@ -26,10 +26,12 @@ Singleton {
     property alias presetTheme: adapter.presetTheme
     property alias customThemeFile: adapter.customThemeFile
     // These follow Dux Shell, which has the same ones, until they are changed here.
-    readonly property var shellKeys: ["radiusStrength", "density", "motionDuration", "reduceMotion", "springBounce", "enableRippleEffects"]
+    readonly property var shellKeys: ["radiusStrength", "density", "motionDuration", "reduceMotion", "springBounce", "enableRippleEffects", "dateFormat", "clockFormat"]
     property var shellValues: ({})
     readonly property int radiusStrength: follows("radiusStrength") ? shellValues.radiusStrength : adapter.radiusStrength
     readonly property string density: follows("density") ? shellValues.density : adapter.density
+    readonly property string dateFormat: follows("dateFormat") ? shellValues.dateFormat : adapter.dateFormat
+    readonly property string clockFormat: follows("clockFormat") ? shellValues.clockFormat : adapter.clockFormat
     readonly property int motionDuration: follows("motionDuration") ? shellValues.motionDuration : adapter.motionDuration
     readonly property bool reduceMotion: follows("reduceMotion") ? shellValues.reduceMotion : adapter.reduceMotion
     readonly property int springBounce: follows("springBounce") ? shellValues.springBounce : adapter.springBounce
@@ -115,6 +117,8 @@ Singleton {
         const fits = {
             "radiusStrength": value => Number.isInteger(value) && value >= 0 && value <= 100,
             "density": value => ["spacious", "comfortable", "compact", "dense"].includes(value),
+            "dateFormat": value => ["locale", "relative", "iso", "isoSeconds"].includes(value),
+            "clockFormat": value => ["auto", "24h", "12h"].includes(value),
             "motionDuration": value => Number.isInteger(value) && value >= -1 && value <= 4,
             "reduceMotion": value => typeof value === "boolean",
             "springBounce": value => Number.isInteger(value) && value >= 0 && value <= 2,
@@ -198,6 +202,8 @@ Singleton {
             property string customThemeFile: ""
             property int radiusStrength: 50
             property string density: "comfortable"
+            property string dateFormat: "locale"
+            property string clockFormat: "auto"
             property int motionDuration: 2
             property bool reduceMotion: false
             property int springBounce: 1
