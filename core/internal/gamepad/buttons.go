@@ -58,6 +58,8 @@ const (
 	vendorSony      = "054c"
 	vendorNintendo  = "057e"
 	vendorValve     = "28de"
+
+	productSteamVirtual = "11ff"
 )
 
 func layoutOf(vendor string) string {

@@ -60,6 +60,8 @@ type device struct {
 	hidraw  string
 	actions map[uint16]string
 	file    *os.File
+	// virtual is the copy of a pad that Steam Input makes, which sends each press again.
+	virtual bool
 }
 
 type Watcher struct {
@@ -99,8 +101,9 @@ func (w *Watcher) Pads() []Pad {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	names := make([]string, 0, len(w.devices))
+	real := w.hasReal()
 	for name, d := range w.devices {
-		if d != nil {
+		if d != nil && (!d.virtual || !real) {
 			names = append(names, name)
 		}
 	}
@@ -197,15 +200,31 @@ func (w *Watcher) sync(gone []string) bool {
 		changed = changed || d != nil
 	}
 	for name := range present {
-		d, known := w.devices[name]
-		if !known {
-			d = probe(name)
+		if _, known := w.devices[name]; !known {
+			d := probe(name)
 			w.devices[name] = d
 			changed = changed || d != nil
+		}
+	}
+	real := w.hasReal()
+	for _, d := range w.devices {
+		if d != nil && d.virtual && real {
+			w.release(d)
+			continue
 		}
 		w.open(d)
 	}
 	return changed
+}
+
+// hasReal tells whether a pad other than Steam's copies is connected.
+func (w *Watcher) hasReal() bool {
+	for _, d := range w.devices {
+		if d != nil && !d.virtual {
+			return true
+		}
+	}
+	return false
 }
 
 // probe reads what the kernel publishes about a device, without opening it. Nil when it is no gamepad.
@@ -221,6 +240,7 @@ func probe(name string) *device {
 		pad:     Pad{Name: readText(filepath.Join(dir, "name")), Layout: layout},
 		hidraw:  hidrawOf(dir),
 		actions: actionsOf(layout, vendor, filepath.Base(driver)),
+		virtual: vendor == vendorValve && readText(filepath.Join(dir, "id", "product")) == productSteamVirtual,
 	}
 }
 
