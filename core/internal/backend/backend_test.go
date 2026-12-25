@@ -320,3 +320,29 @@ func TestUpdatedRunnerTakesOverItsGames(t *testing.T) {
 	assert.Equal(t, updated, b.library.List()[0].Runner)
 	assert.DirExists(t, old, "only builds downloaded here are removed")
 }
+
+func TestDropped(t *testing.T) {
+	b := startBackend(t)
+	root, exe := makeGame(t, 0o755)
+	write := func(name, content string) string {
+		path := filepath.Join(root, name)
+		require.NoError(t, os.WriteFile(path, []byte(content), 0o644))
+		return path
+	}
+	cases := map[string][2]string{
+		root:                                  {"folder", ""},
+		exe:                                   {"game", ""},
+		write("Game.exe", "MZ"):               {"game", "windows"},
+		write("setup_game.exe", "MZ"):         {"installer", "windows"},
+		write("Tool.exe", "MZ Inno Setup"):    {"installer", "windows"},
+		write("game.msi", "msi"):              {"installer", "windows"},
+		write("install-game.sh", "#!/bin/sh"): {"installer", ""},
+	}
+	for path, want := range cases {
+		result := call(t, b, "files.dropped", map[string]any{"path": path})
+		assert.Equal(t, want[0], result["kind"], path)
+		assert.Equal(t, want[1], result["platform"], path)
+	}
+	_, failure := request(t, b, "files.dropped", map[string]any{"path": filepath.Join(root, "gone")})
+	assert.NotEmpty(t, failure)
+}

@@ -247,6 +247,7 @@ func (b *Backend) routes() *ipc.Mux {
 	mux.Handle("import.scan", b.handleScan)
 	mux.Handle("import.playtime", b.handlePlaytime)
 	mux.Handle("dialog.open", b.handleDialog)
+	mux.Handle("files.dropped", b.handleDropped)
 	mux.Handle("backup.create", b.handleBackupCreate)
 	mux.Handle("backup.restore", b.handleBackupRestore)
 	mux.Handle("art.setKey", b.handleArtKey)

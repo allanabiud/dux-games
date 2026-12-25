@@ -343,6 +343,29 @@ func scanFolder(path string) (string, []scan.Found, error) {
 }
 
 // handleDialog answers when the user is done with the desktop's file chooser.
+// handleDropped tells what a file dropped on the window is: a folder of games, an installer or a game.
+func (b *Backend) handleDropped(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	path := params.StringOpt(req.Params, "path", "")
+	info, err := os.Stat(path)
+	if err != nil {
+		respond(w, req, nil, err)
+		return
+	}
+	kind := "game"
+	switch {
+	case info.IsDir():
+		kind = "folder"
+	case install.Installer(path):
+		kind = "installer"
+	}
+	platform := ""
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".exe", ".msi", ".bat":
+		platform = library.Windows
+	}
+	respond(w, req, map[string]any{"kind": kind, "platform": platform}, nil)
+}
+
 func (b *Backend) handleDialog(ctx context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
 	conn, err := dbus.ConnectSessionBus()
 	if err != nil {

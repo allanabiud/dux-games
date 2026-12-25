@@ -105,6 +105,15 @@ func programsIn(dir string) []string {
 	return programs
 }
 
+// Installer says whether a file sets a game up rather than being the game.
+func Installer(path string) bool {
+	if strings.EqualFold(filepath.Ext(path), ".msi") || isInstaller(path) {
+		return true
+	}
+	_, gog := inspectGOG(path)
+	return gog
+}
+
 func isInstaller(path string) bool {
 	name := strings.ToLower(filepath.Base(path))
 	return strings.Contains(name, "setup") || strings.Contains(name, "install") || kindOf(path) != ""
