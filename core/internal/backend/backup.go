@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"slices"
 	"time"
 
 	"github.com/duxlabs-dev/dux-go/atomicfile"
@@ -163,15 +162,26 @@ func (b *Backend) handleBackupRestore(_ context.Context, w *ipc.ConnWriter, req 
 		respond(w, req, nil, err)
 		return
 	}
+	if result.Parts.Saves {
+		if err := b.saves.Rematch(); err != nil {
+			slog.Warn("save matches not forgotten", "error", err)
+		}
+	}
 	respond(w, req, map[string]any{"games": result.Games, "app": result.Parts.App, "saves": result.Parts.Saves, "saved": b.withSaves(result.Saved)}, nil)
 }
 
-// withSaves are the games of the library, of those given, whose saves can be put back.
-func (b *Backend) withSaves(ids []string) []string {
-	var kept []string
+// broughtSaves is a backup of a game's saves that a restore brought.
+type broughtSaves struct {
+	ID   string `json:"id"`
+	File string `json:"file"`
+}
+
+// withSaves are the games of the library, of those given, whose saves can be put back, each with its backup.
+func (b *Backend) withSaves(saved map[string]string) []broughtSaves {
+	kept := []broughtSaves{}
 	for _, g := range b.library.List() {
-		if g.Launcher == "" && slices.Contains(ids, g.ID) {
-			kept = append(kept, g.ID)
+		if file, ok := saved[g.ID]; ok && g.Launcher == "" {
+			kept = append(kept, broughtSaves{ID: g.ID, File: file})
 		}
 	}
 	return kept

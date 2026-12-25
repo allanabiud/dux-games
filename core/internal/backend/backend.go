@@ -270,7 +270,7 @@ func (b *Backend) routes() *ipc.Mux {
 	mux.Handle("saves.addFolder", b.handleSavesAddFolder)
 	mux.Handle("saves.removeFolder", b.handleSavesRemoveFolder)
 	mux.Handle("saves.backupAll", b.handleSavesBackupAll)
-	mux.Handle("saves.restoreLatest", b.handleSavesRestoreLatest)
+	mux.Handle("saves.putBack", b.handleSavesPutBack)
 	mux.Handle("saves.delete", b.handleSavesDelete)
 	mux.Handle("art.setKey", b.handleArtKey)
 	mux.Handle("art.search", b.handleArtSearch)

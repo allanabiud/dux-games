@@ -122,10 +122,11 @@ SettingsPage {
         }, () => root.working = false);
     }
 
-    function offerSaves(ids) {
-        confirming.get().ask(ids.length === 1 ? I18n.tr("Put back the newest saves of 1 game?") : I18n.tr("Put back the newest saves of %1 games?").arg(ids.length), I18n.tr("Their saves are copied into the games' save folders. The saves there now are backed up first."), I18n.tr("Put back"), false, () => {
-            Games.call("saves.restoreLatest", {
-                "ids": ids
+    // The backups of saves the restore brought, the newest of each game.
+    function offerSaves(backups) {
+        confirming.get().ask(backups.length === 1 ? I18n.tr("Put back the saves of 1 game?") : I18n.tr("Put back the saves of %1 games?").arg(backups.length), I18n.tr("The newest saves in the backup are copied into the games' save folders. The saves there now are backed up first."), I18n.tr("Put back"), false, () => {
+            Games.call("saves.putBack", {
+                "backups": backups
             }, result => ToastService.info(result.restored === 1 ? I18n.tr("Put back the saves of 1 game") : I18n.tr("Put back the saves of %1 games").arg(result.restored)));
         });
     }
