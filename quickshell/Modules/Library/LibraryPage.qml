@@ -406,8 +406,9 @@ FocusScope {
         bottomMargin: Gamepad.hintsHeight
         // A lifted cover and its ring reach past the cell, so the first row and the side columns get room.
         readonly property real across: width / columns
-        readonly property real reach: Theme.currentRingRoom * 1.04 + 0.02 * across
-        topMargin: listed ? 0 : Math.max(0, Math.ceil(Theme.currentRingRoom * 1.04 + 0.02 * across * layout.ratio - Theme.spacingS))
+        readonly property real grown: (Theme.coverLift - 1) / 2
+        readonly property real reach: Theme.currentRingRoom * Theme.coverLift + grown * across
+        topMargin: listed ? 0 : Math.max(0, Math.ceil(Theme.currentRingRoom * Theme.coverLift + grown * across * layout.ratio - Theme.spacingS))
         leftMargin: listed ? 0 : Math.max(0, Math.ceil(reach - Theme.spacingL / 2))
         rightMargin: leftMargin
         visible: !root.immersive && !root.asleep
@@ -575,9 +576,12 @@ FocusScope {
         }
     }
 
+    // With no games yet, the ways to bring some in. Importing finds those of Steam, Lutris, Heroic and folders.
     Column {
+        readonly property bool welcoming: !toolbar.searchText && Games.games.length === 0
+
         anchors.centerIn: parent
-        width: Math.min(parent.width - Theme.spacingXL * 2, 420)
+        width: Math.min(parent.width - Theme.spacingXL * 2, 520)
         spacing: Theme.spacingM
         visible: Games.loaded && root.shown.length === 0
 
@@ -585,14 +589,15 @@ FocusScope {
             anchors.horizontalCenter: parent.horizontalCenter
             name: toolbar.searchText ? "search_off" : "stadia_controller"
             size: 56
-            color: Theme.surfaceVariantText
+            color: parent.welcoming ? Theme.primary : Theme.surfaceVariantText
         }
 
         StyledText {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
-            text: toolbar.searchText ? I18n.tr("No game matches \"%1\"").arg(toolbar.searchText) : I18n.tr("No games yet")
+            text: toolbar.searchText ? I18n.tr("No game matches \"%1\"").arg(toolbar.searchText) : parent.welcoming ? I18n.tr("Welcome to Dux Games") : I18n.tr("No games here")
             font.pixelSize: Theme.fontSizeXLarge
+            font.weight: Theme.fontWeightMedium
             wrapMode: Text.Wrap
         }
 
@@ -600,9 +605,14 @@ FocusScope {
             width: parent.width
             visible: !toolbar.searchText
             horizontalAlignment: Text.AlignHCenter
-            text: I18n.tr("Pick the folder you keep your games in, and choose which ones to add.")
+            text: I18n.tr("Bring in your games from Steam, Lutris, Heroic or a folder.")
             color: Theme.surfaceVariantText
             wrapMode: Text.Wrap
+        }
+
+        Item {
+            width: 1
+            height: Theme.spacingS
         }
 
         DButton {
@@ -618,6 +628,43 @@ FocusScope {
             text: I18n.tr("Import games")
             iconName: "create_new_folder"
             onClicked: root.importRequested()
+        }
+
+        StyledText {
+            width: parent.width
+            visible: parent.welcoming
+            horizontalAlignment: Text.AlignHCenter
+            topPadding: Theme.spacingM
+            text: I18n.tr("Or add one yourself")
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.surfaceVariantText
+        }
+
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: parent.welcoming
+            spacing: Theme.spacingS
+
+            DButton {
+                variant: "tonal"
+                text: I18n.tr("Linux game")
+                iconName: "add"
+                onClicked: root.addRequested("")
+            }
+
+            DButton {
+                variant: "tonal"
+                text: I18n.tr("Windows game")
+                iconName: "add"
+                onClicked: root.addRequested("windows")
+            }
+
+            DButton {
+                variant: "tonal"
+                text: I18n.tr("Game installer")
+                iconName: "install_desktop"
+                onClicked: root.installRequested()
+            }
         }
     }
 
