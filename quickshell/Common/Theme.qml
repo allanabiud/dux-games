@@ -477,6 +477,8 @@ Singleton {
     // The library always marks its current game, even with the focus ring turned off.
     readonly property real currentRingWidth: Math.max(2, focusRingWidth)
     readonly property real currentRingRoom: focusRingOffset + currentRingWidth
+    // How much a hovered or chosen cover grows in the library.
+    readonly property real coverLift: reduceMotion ? 1 : 1.04
     // Behind a focused control that has no fill of its own, so it reads as chosen beside a filled one.
     readonly property color focusFill: withAlpha(focusRingColor, 0.18)
     readonly property color focusRingColor: {
