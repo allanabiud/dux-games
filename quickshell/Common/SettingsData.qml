@@ -78,6 +78,7 @@ Singleton {
     property alias windowWidth: adapter.windowWidth
     property alias windowHeight: adapter.windowHeight
     property alias windowMaximized: adapter.windowMaximized
+    property alias runnerUpdates: adapter.runnerUpdates
 
     function hasSetting(key) {
         return key in Defaults.DEFAULTS;
@@ -251,6 +252,7 @@ Singleton {
             property int windowWidth: 1080
             property int windowHeight: 720
             property bool windowMaximized: true
+            property bool runnerUpdates: true
         }
     }
 }
