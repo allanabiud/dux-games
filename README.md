@@ -34,7 +34,7 @@ Runs Windows and Linux installers and adds the game they leave behind.
 Add any game to Steam, with its artwork.
 
 **Saves**
-Backs up the saves of a game when it ends and puts them back when asked, for games it starts itself. Where games save comes from the [Ludusavi manifest](https://github.com/mtkennerly/ludusavi-manifest).
+Backs up the saves of a game when it ends and puts them back when asked, for games it starts itself. Where games save comes from the [Ludusavi manifest](https://github.com/mtkennerly/ludusavi-manifest), and you can add the folder of any game it misses.
 
 **Gamepad support**
 Browse and play with Xbox, PlayStation and Nintendo controllers.
