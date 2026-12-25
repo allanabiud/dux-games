@@ -253,6 +253,26 @@ SettingsPage {
     }
 
     SettingsCard {
+        title: I18n.tr("Dates and times")
+
+        OptionDropdownRow {
+            text: I18n.tr("Date format")
+            description: SettingsData.follows(settingKey) ? I18n.tr("Follows Dux Shell") : ""
+            keywords: "date time format clock"
+            settingKey: "dateFormat"
+            choices: [["locale", I18n.tr("Language default")], ["relative", I18n.tr("Relative")], ["iso", I18n.tr("ISO 8601")], ["isoSeconds", I18n.tr("ISO 8601 with seconds")]]
+        }
+
+        OptionDropdownRow {
+            text: I18n.tr("Time format")
+            description: SettingsData.follows(settingKey) ? I18n.tr("Follows Dux Shell") : I18n.tr("ISO dates are always 24-hour")
+            keywords: "time clock 24 12 hour am pm"
+            settingKey: "clockFormat"
+            choices: [["auto", I18n.tr("Language default")], ["24h", I18n.tr("24-hour")], ["12h", I18n.tr("12-hour")]]
+        }
+    }
+
+    SettingsCard {
         title: I18n.tr("Focus ring")
 
         ToggleRow {
