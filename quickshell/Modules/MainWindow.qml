@@ -460,14 +460,14 @@ FloatingWindow {
             inSettings: window.settingsOpen
             hints: {
                 if (window.menuOpen)
-                    return [select, ["back", I18n.tr("Close")]];
+                    return [select, ["menu", I18n.tr("Library")], ["settings", I18n.tr("Settings")], ["play", window.fullscreen ? I18n.tr("Leave fullscreen") : I18n.tr("Fullscreen")], ["back", I18n.tr("Close")]];
                 switch (navigator.where) {
                 case "form":
                     return [select, ["back", I18n.tr("Cancel")]];
                 case "menu":
                     return [select, ["back", I18n.tr("Close")]];
                 case "settings":
-                    return [select, ["back", I18n.tr("Back")]];
+                    return [select, [["previous", "next"], I18n.tr("Pages")], ["back", I18n.tr("Back")]];
                 }
                 if (window.game)
                     return [select, ["play", I18n.tr("Play")], ["back", I18n.tr("Back")]];
