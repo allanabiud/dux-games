@@ -245,14 +245,27 @@ Singleton {
     }
 
     // A time of day in the time format of the settings.
+    // The patterns of the date and time formats in the settings. Language default and relative are left out.
+    readonly property var datePatterns: ({
+            "dmy": "dd/MM/yyyy",
+            "mdy": "MM/dd/yyyy",
+            "iso": "yyyy-MM-dd",
+            "isoSeconds": "yyyy-MM-dd",
+            "dMonY": "d MMM yyyy",
+            "monDY": "MMM d, yyyy"
+        })
+    readonly property var timePatterns: ({
+            "24h": "HH:mm",
+            "12h": "h:mm AP",
+            "24hSeconds": "HH:mm:ss",
+            "12hSeconds": "h:mm:ss AP"
+        })
+
+    // A time of day in the time format of the settings.
     function time(date) {
-        switch (SettingsData.clockFormat) {
-        case "24h":
-            return Qt.formatTime(date, "HH:mm");
-        case "12h":
-            return Qt.formatTime(date, "h:mm AP");
-        }
-        return date.toLocaleTimeString(Qt.locale(), Locale.ShortFormat);
+        date = new Date(date);
+        const pattern = timePatterns[SettingsData.clockFormat];
+        return pattern ? date.toLocaleTimeString(Qt.locale(), pattern) : date.toLocaleTimeString(Qt.locale(), Locale.ShortFormat);
     }
 
     // A day in the date format of the settings.
@@ -261,8 +274,8 @@ Singleton {
         const format = SettingsData.dateFormat;
         const days = format === "relative" ? FileFormat.daysBefore(date, new Date(now)) : -1;
         switch (true) {
-        case format === "iso" || format === "isoSeconds":
-            return Qt.formatDate(date, "yyyy-MM-dd");
+        case datePatterns[format] !== undefined:
+            return date.toLocaleDateString(Qt.locale(), datePatterns[format]);
         case days === 0:
             return I18n.tr("Today");
         case days === 1:
@@ -273,7 +286,7 @@ Singleton {
         return date.toLocaleDateString(Qt.locale(), Locale.ShortFormat);
     }
 
-    // A day and time in the formats of the settings.
+    // A day and time in the formats of the settings. ISO dates go with 24-hour times.
     function dateTime(date) {
         date = new Date(date);
         switch (SettingsData.dateFormat) {
