@@ -81,6 +81,13 @@ Singleton {
         return newest && newest.name !== runner.name ? newest : null;
     }
 
+    // updateLatest gets the newest build of a project for its latest runner, which follows it from then on.
+    function updateLatest(project) {
+        Games.call("runners.updateLatest", {
+            "project": project
+        });
+    }
+
     function update(runner) {
         Games.call("runners.update", {
             "id": runner.id

@@ -46,6 +46,10 @@ SettingsPage {
         const all = [...listed, ...extra.sort((a, b) => newerFirst(a.runner.name, b.runner.name))];
         return installedOnly ? all.filter(entry => entry.runner || Downloads.names.includes(entry.build.name)) : all;
     }
+    // The family's latest runner: the build it runs with now, and the newest there is.
+    readonly property var latest: Runners.latest.find(entry => entry.project === family?.key) ?? null
+    readonly property var newest: Runners.builds.find(build => build.newest && build.project === family?.key) ?? null
+    readonly property bool outdated: newest !== null && !Runners.runners.some(runner => runner.name === newest.name)
     // For the gamepad, which follows open dialogs.
     readonly property var dialog: removal.item
 
@@ -100,6 +104,14 @@ SettingsPage {
             onValueChanged: id => root.choose(id === automatic ? "" : id)
         }
 
+        ToggleRow {
+            visible: Runners.runners.length > 0
+            text: I18n.tr("Update Latest runners")
+            description: I18n.tr("Checked weekly, when the app starts or a game ends")
+            keywords: "runner latest update automatic newest"
+            settingKey: "runnerUpdates"
+        }
+
         SettingsRow {
             visible: Runners.loaded && Runners.runners.length === 0
             iconName: "info"
@@ -135,6 +147,27 @@ SettingsPage {
             text: I18n.tr("Installed only")
             keywords: "runner filter installed downloaded"
             settingKey: "runnersInstalledOnly"
+        }
+
+        SettingsRow {
+            visible: root.family !== null
+            iconName: "update"
+            title: I18n.tr("%1 (Latest)").arg(root.family?.key ?? "")
+            subtitle: {
+                if (!root.latest)
+                    return I18n.tr("The newest build, kept up to date");
+                const now = Runners.label(root.latest.runs);
+                return root.outdated ? I18n.tr("%1 now, %2 is out").arg(now).arg(root.newest.name) : I18n.tr("%1, the newest").arg(now);
+            }
+
+            DButton {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.newest !== null && (!root.latest || root.outdated) && !Downloads.names.includes(root.newest.name)
+                variant: "tonal"
+                iconName: "download"
+                text: root.latest ? I18n.tr("Update") : I18n.tr("Download")
+                onClicked: Runners.updateLatest(root.family.key)
+            }
         }
 
         SettingsRow {
