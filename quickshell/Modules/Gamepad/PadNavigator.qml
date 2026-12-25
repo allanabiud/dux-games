@@ -40,6 +40,18 @@ Item {
         return null;
     }
 
+    // Left on something no longer shown, such as a button of a closed dialog, which would take the presses.
+    readonly property bool lost: focusItem !== null && !focusItem.visible
+
+    // Puts the focus back where it can be seen: on the open dialog, or on the page.
+    function refocus() {
+        const dialog = dialogs.find(dialog => dialog.visible);
+        if (dialog)
+            step(dialog.contentItem, "down");
+        else
+            hostWindow.focusContent();
+    }
+
     function within(item, ancestor) {
         return ancestor !== null && find(item, at => at === ancestor) !== null;
     }
@@ -220,6 +232,10 @@ Item {
         }
         if (repeated && action === "play")
             return;
+        if (lost && ["up", "down", "left", "right", "accept"].includes(action)) {
+            refocus();
+            return;
+        }
         switch (action) {
         case "up":
         case "down":
