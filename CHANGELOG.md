@@ -2,10 +2,16 @@
 
 ## Unreleased
 
+### New Features
+
+- A game, or the default, can run with the newest GE-Proton or Proton-CachyOS, whichever build of it is installed when the game starts.
+
 ### Fixes
 
 - The screen no longer dims while the app is used with a gamepad, until 5 minutes after the last press. On GNOME, keeping the screen on is now asked of its session manager, which it listens to, also while a game runs.
 - The window opens maximised on desktops that float windows, such as GNOME and KDE, and remembers when it was not. Tiling desktops place it as before.
+- A game whose Proton build was removed, by Dux Games or by another launcher, starts with the newest build of the same project.
+- Switching a game between Proton and Wine keeps its saves and settings, since both now use the same Windows profile in its prefix.
 
 ## v0.3.1 (2026-12-26)
 
