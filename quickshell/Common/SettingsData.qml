@@ -120,8 +120,8 @@ Singleton {
         const fits = {
             "radiusStrength": value => Number.isInteger(value) && value >= 0 && value <= 100,
             "density": value => ["spacious", "comfortable", "compact", "dense"].includes(value),
-            "dateFormat": value => ["locale", "relative", "iso", "isoSeconds"].includes(value),
-            "clockFormat": value => ["auto", "24h", "12h"].includes(value),
+            "dateFormat": value => ["locale", "relative", "dmy", "mdy", "iso", "isoSeconds", "dMonY", "monDY"].includes(value),
+            "clockFormat": value => ["auto", "24h", "12h", "24hSeconds", "12hSeconds"].includes(value),
             "motionDuration": value => Number.isInteger(value) && value >= -1 && value <= 4,
             "reduceMotion": value => typeof value === "boolean",
             "springBounce": value => Number.isInteger(value) && value >= 0 && value <= 2,
