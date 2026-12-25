@@ -537,3 +537,54 @@ func TestBackUpAllAndDelete(t *testing.T) {
 	assert.Empty(t, backups)
 	assert.ErrorIs(t, m.Delete(celeste.ID, "../../library.json"), ErrNoBackup)
 }
+
+func TestRestoringTheOldestBackupKeepsIt(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(sample))
+	}))
+	defer server.Close()
+	data := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", data)
+	m := New(t.TempDir(), t.TempDir())
+	m.URL, m.Client = server.URL, server.Client()
+	ctx := context.Background()
+	save := filepath.Join(data, "Celeste", "Saves", "0.celeste")
+	exe := filepath.Join(t.TempDir(), "Celeste", "Celeste")
+	put(t, exe, "")
+	celeste := library.Game{ID: "ce", Name: "Celeste", Exec: exe}
+
+	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	for i, content := range []string{"first", "second", "third"} {
+		put(t, save, content)
+		report, err := m.Find(ctx, celeste)
+		require.NoError(t, err)
+		_, made, err := m.Save(celeste.ID, celeste.Name, report.Entry, report.Files, 5, at.Add(time.Duration(i)*time.Hour))
+		require.NoError(t, err)
+		require.True(t, made)
+	}
+	backups, err := m.List(celeste.ID)
+	require.NoError(t, err)
+	require.Len(t, backups, 3)
+
+	put(t, save, "now")
+	_, err = m.Restore(ctx, celeste, backups[2].File, 2)
+	require.NoError(t, err, "the picked backup is not pruned away first")
+	got, err := os.ReadFile(save)
+	require.NoError(t, err)
+	assert.Equal(t, "first", string(got))
+}
+
+func TestTheStoreStaysInItsFolder(t *testing.T) {
+	root := t.TempDir()
+	outside := filepath.Join(root, "x.zip")
+	put(t, outside, "not a backup of saves")
+	s := Store{Dir: filepath.Join(root, "store", "saves")}
+	for _, id := range []string{"..", "../..", "a/../..", `..\..`, ""} {
+		assert.ErrorIs(t, s.Delete(id, "x.zip"), ErrNoBackup, id)
+		_, err := s.List(id)
+		assert.ErrorIs(t, err, ErrNoBackup, id)
+		_, err = s.Restore(id, "x.zip", nil)
+		assert.ErrorIs(t, err, ErrNoBackup, id)
+	}
+	assert.FileExists(t, outside)
+}

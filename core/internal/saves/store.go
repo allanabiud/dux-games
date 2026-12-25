@@ -58,9 +58,20 @@ func (s Store) gameDir(id string) string {
 	return filepath.Join(s.Dir, id)
 }
 
+// known refuses an id that is no folder of its own in the store, so a request can't reach outside it.
+func known(id string) error {
+	if id == "" || id == "." || id == ".." || strings.ContainsAny(id, `/\`) {
+		return ErrNoBackup
+	}
+	return nil
+}
+
 // Save backs the files up, unless they are the same as in the last backup. It keeps the newest ones and reports the
 // backup made, or false when nothing changed.
 func (s Store) Save(id, name, entry string, files []File, keep int, now time.Time) (Backup, bool, error) {
+	if err := known(id); err != nil {
+		return Backup{}, false, err
+	}
 	if len(files) == 0 {
 		return Backup{}, false, ErrNoSaves
 	}
@@ -169,7 +180,7 @@ func summary(file string, m meta) Backup {
 // Delete removes one of a game's backups.
 func (s Store) Delete(id, file string) error {
 	name := filepath.Base(file)
-	if !strings.HasSuffix(name, ".zip") || strings.HasPrefix(name, ".") {
+	if known(id) != nil || !strings.HasSuffix(name, ".zip") || strings.HasPrefix(name, ".") {
 		return ErrNoBackup
 	}
 	err := os.Remove(filepath.Join(s.gameDir(id), name))
@@ -181,6 +192,9 @@ func (s Store) Delete(id, file string) error {
 
 // List gives a game's backups, the newest first.
 func (s Store) List(id string) ([]Backup, error) {
+	if err := known(id); err != nil {
+		return nil, err
+	}
 	entries, err := os.ReadDir(s.gameDir(id))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
@@ -241,6 +255,9 @@ func (s Store) prune(id string, keep int) error {
 // Restore puts a backup's files back where the placeholders stand now, which may be a new prefix. Files that are
 // there and not in the backup stay.
 func (s Store) Restore(id, file string, places map[string]string) (int, error) {
+	if err := known(id); err != nil {
+		return 0, err
+	}
 	name := filepath.Base(file)
 	zr, err := zip.OpenReader(filepath.Join(s.gameDir(id), name))
 	if errors.Is(err, os.ErrNotExist) {

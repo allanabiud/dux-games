@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"maps"
+	"math"
 	"net/http"
 	"os"
 	"os/user"
@@ -208,7 +209,8 @@ func (m *Manager) Restore(ctx context.Context, g library.Game, file string, keep
 	if !supported(g) {
 		return 0, ErrNotSupported
 	}
-	if _, err := m.BackUp(ctx, g, keep+1); err != nil && !errors.Is(err, ErrNoSaves) {
+	// Pruning now could take the backup being put back; the next backup prunes.
+	if _, err := m.BackUp(ctx, g, math.MaxInt); err != nil && !errors.Is(err, ErrNoSaves) {
 		return 0, err
 	}
 	return m.Store.Restore(g.ID, file, GameOf(g).Places(m.home, m.user))
@@ -294,6 +296,13 @@ func (m *Manager) Forget(id string) {
 		delete(folders, id)
 		_ = m.writeFolders(folders)
 	}
+}
+
+// Rematch forgets every game's match, after the chosen entries changed from elsewhere, such as a restored backup.
+func (m *Manager) Rematch() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.writeIndex(index{})
 }
 
 func (m *Manager) readFolders() map[string][]string {
