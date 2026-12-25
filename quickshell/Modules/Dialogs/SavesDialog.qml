@@ -94,7 +94,12 @@ OverlayDialog {
             }));
     }
 
+    // The manifest's match is not used when the folders added by hand are the only places looked in.
+    readonly property bool ownFolders: (report?.folders.length ?? 0) > 0 && !report.covered
+
     function matchedBy() {
+        if (ownFolders)
+            return report.folders.length === 1 ? I18n.tr("Using the folder you added") : I18n.tr("Using the folders you added");
         switch (report?.by) {
         case "gog":
             return I18n.tr("Matched by its GOG ID");
@@ -169,8 +174,7 @@ OverlayDialog {
     }
 
     function when(created) {
-        const date = new Date(created);
-        return Qt.formatDateTime(date, Qt.locale().dateTimeFormat(Locale.ShortFormat));
+        return Games.dateTime(created);
     }
 
     function size(bytes) {
@@ -230,7 +234,7 @@ OverlayDialog {
 
     Row {
         width: parent.width
-        visible: !root.choosing && (root.report?.entry ?? "") !== ""
+        visible: !root.choosing && ((root.report?.entry ?? "") !== "" || root.ownFolders)
         spacing: Theme.spacingS
 
         StyledText {
@@ -242,6 +246,7 @@ OverlayDialog {
 
         TextButton {
             anchors.verticalCenter: parent.verticalCenter
+            visible: !root.ownFolders
             text: I18n.tr("Check on PCGamingWiki")
             onClicked: Qt.openUrlExternally(root.wikiUrl())
         }
@@ -482,7 +487,7 @@ OverlayDialog {
 
     actions: [
         TextButton {
-            visible: !root.loading && root.report !== null
+            visible: !root.loading && root.report !== null && (root.choosing || !root.ownFolders)
             text: root.choosing ? I18n.tr("Back") : I18n.tr("Not this game?")
             onClicked: {
                 if (root.choosing)
