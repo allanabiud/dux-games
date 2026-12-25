@@ -23,6 +23,9 @@
 - A game's Saves can take folders of its own, for games whose saves the manifest doesn't know.
 - A game's Saves shows the folders it looks in and what they hold, how the game was matched, with a link to its PCGamingWiki page, and deletes backups.
 - Back up all saves now, in the Backups settings.
+- The Backups settings show when the last automatic backup was made, why it failed, when the next is due, and which games' saves were left out.
+- A game's Saves says when only the folders you added are used.
+- Date and time formats in the Appearance settings, used for every date in the app. They follow Dux Shell until changed.
 - Deleting a game's prefix backs up its saves first.
 - The runner settings have a tab for each Proton project with its installed and downloadable builds, and an Installed only switch. Other runners have a tab of their own.
 
