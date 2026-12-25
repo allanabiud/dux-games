@@ -10,6 +10,12 @@
 
 ### Fixes
 
+- The name under a game in covers and banners is no longer covered by its ring when the game is chosen or hovered.
+
+## Unreleased
+
+### Fixes
+
 - The focus ring in the settings sidebar and the menu goes around the button and follows its corners, as everywhere else.
 
 ## v0.3.2 (2026-12-26)
