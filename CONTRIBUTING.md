@@ -63,4 +63,3 @@ scan: read game names from gog installs
 ```
 
 Add a description only when it is needed, in simple language. Keep one change to a commit, so a pull request reads as a list of steps.
-
