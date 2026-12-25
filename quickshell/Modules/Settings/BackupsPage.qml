@@ -14,6 +14,14 @@ SettingsPage {
     property bool working: false
     property string folder: ""
     property var backups: []
+    property string folderError: ""
+    // How the last automatic backup went.
+    property var last: null
+    readonly property var days: ({
+            "daily": 1,
+            "weekly": 7,
+            "monthly": 30
+        })
     // For the gamepad, which follows open dialogs.
     readonly property var dialog: confirming.item
 
@@ -21,7 +29,33 @@ SettingsPage {
         Backend.call("backup.list", {}, result => {
             root.folder = result.folder || "";
             root.backups = result.backups || [];
+            root.folderError = result.folderError || "";
+            root.last = result.last || null;
         });
+    }
+
+    // The games whose saves could not go into a backup, for a toast.
+    function leftOut(failed) {
+        const names = (failed || []).map(f => f.game || f.error);
+        return names.length === 0 ? "" : I18n.tr("Saves left out: %1").arg(names.join(", "));
+    }
+
+    function nextStatus() {
+        const newest = backups.find(b => b.auto);
+        if (!newest)
+            return I18n.tr("Next when the app starts or a game ends");
+        const due = new Date(new Date(newest.created).getTime() + (days[SettingsData.backupFrequency] || 7) * 86400000);
+        return due <= new Date() ? I18n.tr("Next when the app starts or a game ends") : I18n.tr("Next due %1").arg(when(due));
+    }
+
+    function lastStatus() {
+        if (!last)
+            return I18n.tr("None made yet");
+        if (last.error)
+            return I18n.tr("Failed %1: %2").arg(when(last.at)).arg(last.error);
+        const made = I18n.tr("Last made %1").arg(when(last.at));
+        const missing = leftOut(last.failed);
+        return missing ? made + " · " + missing : made;
     }
 
     function create(app, saves) {
@@ -30,14 +64,19 @@ SettingsPage {
             "app": app,
             "saves": saves
         }, result => {
-            ToastService.info(I18n.tr("Saved to %1").arg(Paths.shortenHome(result.path)));
+            const missing = root.leftOut(result.failed);
+            ToastService.info(I18n.tr("Saved to %1").arg(Paths.shortenHome(result.path)) + (missing ? ". " + missing : ""));
             root.load();
         }, () => root.working = false);
     }
 
     function backUpAllSaves() {
         working = true;
-        Games.call("saves.backupAll", {}, result => ToastService.info(result.made === 0 ? I18n.tr("No saves changed since their last backup") : result.made === 1 ? I18n.tr("Backed up the saves of 1 game") : I18n.tr("Backed up the saves of %1 games").arg(result.made)), () => root.working = false);
+        Games.call("saves.backupAll", {}, result => {
+            const made = result.made === 0 ? I18n.tr("No saves changed since their last backup") : result.made === 1 ? I18n.tr("Backed up the saves of 1 game") : I18n.tr("Backed up the saves of %1 games").arg(result.made);
+            const missing = root.leftOut(result.failed);
+            ToastService.info(missing ? made + ". " + missing : made);
+        }, () => root.working = false);
     }
 
     function pickFile() {
@@ -63,7 +102,7 @@ SettingsPage {
     }
 
     function when(created) {
-        return Qt.formatDateTime(new Date(created), Qt.locale().dateTimeFormat(Locale.ShortFormat));
+        return Games.dateTime(created);
     }
 
     function askRestore(entry) {
@@ -98,6 +137,10 @@ SettingsPage {
     }
 
     Component.onCompleted: load()
+    onVisibleChanged: {
+        if (visible)
+            load();
+    }
 
     SettingsCard {
         title: I18n.tr("Back up now")
@@ -170,6 +213,26 @@ SettingsPage {
             usual: Paths.strip(Paths.home) + "/Backups/Dux Games"
             onSubtitleChanged: Qt.callLater(root.load)
         }
+
+        StyledText {
+            width: parent.width
+            visible: SettingsData.autoBackup
+            leftPadding: Theme.spacingM
+            rightPadding: Theme.spacingM
+            wrapMode: Text.Wrap
+            text: root.lastStatus()
+            color: root.last?.error || root.last?.failed?.length ? Theme.error : Theme.surfaceVariantText
+        }
+
+        StyledText {
+            width: parent.width
+            visible: SettingsData.autoBackup
+            leftPadding: Theme.spacingM
+            rightPadding: Theme.spacingM
+            bottomPadding: Theme.spacingS
+            text: root.nextStatus()
+            color: Theme.surfaceVariantText
+        }
     }
 
     SettingsCard {
@@ -179,8 +242,10 @@ SettingsPage {
             width: parent.width
             visible: root.backups.length === 0
             leftPadding: Theme.spacingM
-            text: I18n.tr("None in the backup folder yet")
-            color: Theme.surfaceVariantText
+            rightPadding: Theme.spacingM
+            wrapMode: Text.Wrap
+            text: root.folderError ? I18n.tr("The backup folder can't be read: %1").arg(root.folderError) : I18n.tr("None in the backup folder yet")
+            color: root.folderError ? Theme.error : Theme.surfaceVariantText
         }
 
         Repeater {
