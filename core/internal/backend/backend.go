@@ -38,6 +38,8 @@ const (
 	topicInstall    = "install"
 	topicComponents = "components"
 	topicBackup     = "backup"
+	// topicQuickEnd tells of a game that ended right after it started, which most likely failed to.
+	topicQuickEnd = "quickEnd"
 
 	playtimeInterval = time.Minute
 
@@ -386,9 +388,14 @@ func (b *Backend) recordPlaytime(ctx context.Context) {
 	}
 }
 
+const quickEnd = 10 * time.Second
+
 func (b *Backend) played(id string, seconds int64, ended bool) {
 	if seconds > 0 {
 		_ = b.library.Update(id, func(g *library.Game) { g.Playtime += seconds })
+	}
+	if ran := b.runner.Ran(id); ended && ran < quickEnd {
+		b.bus.Publish(topicQuickEnd, map[string]any{"id": id, "seconds": int(ran.Seconds())})
 	}
 	if ended || seconds > 0 {
 		b.publishGames()
