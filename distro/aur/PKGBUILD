@@ -1,7 +1,7 @@
 # Maintainer: allanabiud <https://github.com/allanabiud>
 # The AUR's copy of this file builds a release from GitHub. distro/arch builds the checkout it is in instead.
 pkgname=dux-games
-pkgver=0.6.0
+pkgver=0.6.5
 pkgrel=1
 pkgdesc="Launcher for Linux and Windows games"
 arch=(x86_64 aarch64)

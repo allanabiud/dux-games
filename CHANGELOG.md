@@ -1,12 +1,16 @@
 # Changelog
 
-## Unreleased
+## v0.6.5 (2026-12-26)
 
 ### Changes
 
 - On a gamepad, left and right go to what sits right beside a dropdown, which A then changes, so a dropdown no longer blocks the way. The migrate tool's From and To are one above the other.
 - Dropdowns in the install and import dialogs widen to show the whole program name.
 - The saves dialog says what a backup or restore did in a toast, where it can't be missed.
+
+### Fixes
+
+- A backup started right after another one ended is no longer turned away as if one were still being made.
 
 ## v0.6.0 (2026-12-26)
 
