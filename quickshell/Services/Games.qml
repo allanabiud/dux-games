@@ -299,7 +299,7 @@ Singleton {
     }
 
     function lastPlayed(game) {
-        return game.lastPlayed ? day(game.lastPlayed * 1000) : I18n.tr("Never");
+        return game.lastPlayed ? dateTime(game.lastPlayed * 1000) : I18n.tr("Never");
     }
 
     function summary(game) {
