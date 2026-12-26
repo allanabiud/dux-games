@@ -18,7 +18,6 @@ OverlayDialog {
     property bool downloading: false
     property bool working: false
     property string failure: ""
-    property string notice: ""
     // Picking the game's entry in the list of save locations, when the one found is wrong.
     property alias confirming: confirming
     property bool choosing: false
@@ -38,7 +37,6 @@ OverlayDialog {
         game = target;
         report = null;
         failure = "";
-        notice = "";
         choosing = false;
         chosenFile = "";
         open();
@@ -61,31 +59,35 @@ OverlayDialog {
         });
     }
 
+    // What an action did, in a toast, since the dialog's lists may hide a line about it.
+    function tell(result, done) {
+        if (result.error)
+            ToastService.show(result.error, {
+                "duration": 6000
+            });
+        else if (done)
+            ToastService.info(done);
+    }
+
     function backUp() {
         working = true;
-        notice = "";
         Backend.call("saves.backup", {
             "id": game.id
         }, result => {
             root.working = false;
-            root.failure = result.error || "";
-            if (!result.error)
-                root.notice = result.made ? I18n.tr("Backed up") : I18n.tr("Nothing changed since the last backup");
+            root.tell(result, result.made ? I18n.tr("Backed up") : I18n.tr("Nothing changed since the last backup"));
             root.load();
         });
     }
 
     function putBack(backup) {
         working = true;
-        notice = "";
         Backend.call("saves.restore", {
             "id": game.id,
             "file": backup.file
         }, result => {
             root.working = false;
-            root.failure = result.error || "";
-            if (!result.error)
-                root.notice = I18n.tr("The saves of %1 are back").arg(root.when(backup.created));
+            root.tell(result, I18n.tr("The saves of %1 are back").arg(root.when(backup.created)));
             root.load();
         });
     }
@@ -99,7 +101,7 @@ OverlayDialog {
                 "id": root.game.id,
                 "file": backup.file
             }, result => {
-                root.failure = result.error || "";
+                root.tell(result, I18n.tr("Deleted the backup"));
                 root.load();
             }));
     }
@@ -152,7 +154,7 @@ OverlayDialog {
                 "id": root.game.id,
                 "path": result.path
             }, added => {
-                root.failure = added.error || "";
+                root.tell(added);
                 root.load();
             });
         });
@@ -163,7 +165,7 @@ OverlayDialog {
             "id": game.id,
             "folder": folder.logical
         }, result => {
-            root.failure = result.error || "";
+            root.tell(result);
             root.load();
         });
     }
@@ -182,7 +184,7 @@ OverlayDialog {
             "id": game.id,
             "entry": entry
         }, result => {
-            root.failure = result.error || "";
+            root.tell(result);
             root.choosing = false;
             root.load();
         });
@@ -487,8 +489,8 @@ OverlayDialog {
     StyledText {
         width: parent.width
         visible: text !== ""
-        text: root.failure || root.notice
-        color: root.failure ? Theme.error : Theme.primary
+        text: root.failure
+        color: Theme.error
         wrapMode: Text.Wrap
     }
 
