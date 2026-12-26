@@ -48,6 +48,10 @@ Arguments and environment variables for each game, with MangoHud, GameMode, game
 **Backup**
 Keep your library, collections, settings and game saves in one file, by hand or every day, week or month, and restore them.
 
+## Not planned
+
+Dux Games is a launcher for the games you already have, not a store client. It won't sign in to stores, list or download the games you own on them, or set up store launchers like Battle.net, the EA app or Ubisoft Connect.
+
 ## Screenshots
 
 | Covers | Banners |
