@@ -161,3 +161,11 @@ func TestLogsStopAtTheirLimit(t *testing.T) {
 	require.NoError(t, err)
 	assert.Same(t, null, out, "only files are capped")
 }
+
+func TestRanIsHowLongTheRunLasted(t *testing.T) {
+	r, g, ended := setup(t, "#!/bin/sh\nsleep 1\n", 0o755)
+	assert.Zero(t, r.Ran("g"))
+	require.NoError(t, r.Launch(g))
+	waitEnd(t, ended)
+	assert.InDelta(t, time.Second, r.Ran("g"), float64(900*time.Millisecond))
+}

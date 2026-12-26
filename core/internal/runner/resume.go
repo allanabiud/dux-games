@@ -52,6 +52,7 @@ func (r *Runner) Resume() {
 		if end, waited, ok := readEnd(r.endFile(id), rec.Boot); ok {
 			missed[id] = max(0, int64((end - waited - rec.Counted).Seconds()))
 		}
+		r.ran[id] = time.Since(time.Unix(rec.Started, 0))
 		_ = os.Remove(r.endFile(id))
 	}
 	r.save()

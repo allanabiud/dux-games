@@ -42,6 +42,8 @@ type Runner struct {
 
 	mu       sync.Mutex
 	sessions map[string]*session
+	// ran is how long the last run of each game that ended lasted.
+	ran map[string]time.Duration
 }
 
 func New(stateDir string, played func(id string, seconds int64, ended bool)) *Runner {
@@ -52,7 +54,15 @@ func New(stateDir string, played func(id string, seconds int64, ended bool)) *Ru
 		endDir:    filepath.Join(stateDir, "ended"),
 		played:    played,
 		sessions:  map[string]*session{},
+		ran:       map[string]time.Duration{},
 	}
+}
+
+// Ran is how long the last run of a game lasted, once it ended.
+func (r *Runner) Ran(id string) time.Duration {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.ran[id]
 }
 
 // Launch starts the game itself, or the command that runs it when there is one.
@@ -187,9 +197,12 @@ func (r *Runner) ended(id string) {
 	s := r.sessions[id]
 	delete(r.sessions, id)
 	seconds := s.take()
+	ran := time.Since(s.started)
 	if _, waited, ok := readEnd(r.endFile(id), bootID()); ok {
 		seconds = max(0, seconds-int64(waited.Seconds()))
+		ran -= waited
 	}
+	r.ran[id] = ran
 	r.save()
 	_ = os.Remove(r.endFile(id))
 	r.mu.Unlock()
