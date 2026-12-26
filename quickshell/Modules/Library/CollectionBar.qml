@@ -53,8 +53,16 @@ FocusScope {
 
     implicitHeight: Theme.buttonHeightS + ringRoom * 2
 
-    Keys.onUpPressed: upRequested()
-    Keys.onDownPressed: downRequested()
+    Keys.onUpPressed: event => {
+        event.accepted = Gamepad.sending;
+        if (event.accepted)
+            upRequested();
+    }
+    Keys.onDownPressed: event => {
+        event.accepted = Gamepad.sending;
+        if (event.accepted)
+            downRequested();
+    }
 
     DHorizontalList {
         id: list
