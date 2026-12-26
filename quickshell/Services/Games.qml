@@ -24,6 +24,8 @@ Singleton {
     // A fullscreen launcher keeps the focus on some compositors, so new windows get it handed over for a while.
     property double focusUntil: 0
     property double launchedAt: 0
+    // The games asked to start that the backend has not answered for yet, which can take a while the first time.
+    property var launching: ({})
     // The game the window was closed for, when it opens again.
     readonly property string selected: Quickshell.env("DGAMES_SELECTED") ?? ""
 
@@ -106,10 +108,15 @@ Singleton {
             return;
         }
         launchedAt = Date.now();
+        launching = Object.assign({}, launching, {
+            [game.id]: true
+        });
         call("games.launch", {
             "id": game.id,
             "makeExecutable": makeExecutable === true
         }, result => {
+            if (game.launcher && !result.needsExecutable)
+                ToastService.info(I18n.tr("Asked %1 to start %2").arg(root.launcherName(game)).arg(game.name));
             if (result.missing32)
                 ToastService.show(I18n.tr("%1 is a 32-bit game, and the 32-bit graphics drivers are missing").arg(game.name), {
                     "duration": 8000,
@@ -128,6 +135,27 @@ Singleton {
                 "actionLabel": I18n.tr("Allow and play"),
                 "action": () => root.launch(game, true)
             });
+        }, () => {
+            const left = Object.assign({}, root.launching);
+            delete left[game.id];
+            root.launching = left;
+        });
+    }
+
+    function isLaunching(id) {
+        return launching[id] === true;
+    }
+
+    // Says so when a game ends right after it started, unless it was asked to stop. The ones of other launchers end
+    // as soon as the launcher has them.
+    function noteQuickEnd(id) {
+        const game = find(id);
+        if (!game || game.launcher || stopAsked[id] !== undefined)
+            return;
+        ToastService.show(I18n.tr("%1 closed right after it started").arg(game.name), {
+            "duration": 8000,
+            "actionLabel": I18n.tr("Logs"),
+            "action": () => root.systemAsked()
         });
     }
 
@@ -151,6 +179,8 @@ Singleton {
     }
 
     function toggle(game) {
+        if (isLaunching(game.id))
+            return;
         if (!isRunning(game.id))
             launch(game);
         else if (!isStopping(game.id))
@@ -306,17 +336,20 @@ Singleton {
         return game.lastPlayed ? I18n.tr("%1 played · %2").arg(playtime(game)).arg(lastPlayed(game)) : playtime(game);
     }
 
-    Component.onCompleted: Backend.subscribe("games", state => {
-        root.now = Date.now();
-        root.games = state.games || [];
-        root.running = state.running || {};
-        root.hasSteam = state.steam === true;
-        const asked = Object.assign({}, root.stopAsked);
-        for (const id in asked) {
-            if (root.running[id] === undefined)
-                delete asked[id];
-        }
-        root.stopAsked = asked;
-        root.loaded = true;
-    })
+    Component.onCompleted: {
+        Backend.subscribe("quickEnd", ended => root.noteQuickEnd(ended.id));
+        Backend.subscribe("games", state => {
+            root.now = Date.now();
+            root.games = state.games || [];
+            root.running = state.running || {};
+            root.hasSteam = state.steam === true;
+            const asked = Object.assign({}, root.stopAsked);
+            for (const id in asked) {
+                if (root.running[id] === undefined)
+                    delete asked[id];
+            }
+            root.stopAsked = asked;
+            root.loaded = true;
+        });
+    }
 }

@@ -567,6 +567,7 @@ FloatingWindow {
             sourceComponent: SavesDialog {}
         }
 
+
         OnDemand {
             id: importer
 
@@ -636,18 +637,26 @@ FloatingWindow {
 
                 message: I18n.tr("Its playtime, artwork and logs are deleted. The game's own files stay where they are.")
                 confirmText: deletePrefix ? I18n.tr("Remove and delete prefix") : I18n.tr("Remove")
-                onConfirmed: Games.call("games.remove", {
-                    "id": game.id,
-                    "deletePrefix": deletePrefix,
-                    "backUp": backUp
-                }, result => {
-                    if (result.leftInSteam)
-                        ToastService.show(I18n.tr("Steam still lists this game. Remove it there too."), {
-                            "duration": 6000
+                onConfirmed: {
+                    const name = game.name;
+                    if (deletePrefix)
+                        ToastService.show(I18n.tr("Removing %1 and deleting its prefix…").arg(name), {
+                            "duration": 600000
                         });
-                    if (window.gameId)
-                        window.goBack();
-                })
+                    Games.call("games.remove", {
+                        "id": game.id,
+                        "deletePrefix": deletePrefix,
+                        "backUp": backUp
+                    }, result => {
+                        ToastService.info(I18n.tr("Removed %1").arg(name));
+                        if (result.leftInSteam)
+                            ToastService.show(I18n.tr("Steam still lists this game. Remove it there too."), {
+                                "duration": 6000
+                            });
+                        if (window.gameId)
+                            window.goBack();
+                    });
+                }
 
                 PrefixChoices {
                     game: removal.item?.game ?? null
@@ -676,10 +685,16 @@ FloatingWindow {
 
                 message: I18n.tr("The game stays. Its next start makes a new prefix, as on a first start.")
                 confirmText: I18n.tr("Delete prefix")
-                onConfirmed: Games.call("games.deletePrefix", {
-                    "id": game.id,
-                    "backUp": backUp
-                })
+                onConfirmed: {
+                    const name = game.name;
+                    ToastService.show(I18n.tr("Deleting the prefix of %1…").arg(name), {
+                        "duration": 600000
+                    });
+                    Games.call("games.deletePrefix", {
+                        "id": game.id,
+                        "backUp": backUp
+                    }, () => ToastService.info(I18n.tr("Deleted the prefix of %1").arg(name)));
+                }
 
                 PrefixChoices {
                     game: prefixDeletion.item?.game ?? null
@@ -730,6 +745,7 @@ FloatingWindow {
         Toast {
             anchors.fill: parent
         }
+
         // Starts following backups, which show in the toast while they are made.
         Connections {
             target: Backups

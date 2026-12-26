@@ -9,6 +9,7 @@ DButton {
     property var game: null
     readonly property string gameId: game?.id ?? ""
     readonly property bool running: Games.isRunning(gameId)
+    readonly property bool starting: !running && Games.isLaunching(gameId)
     readonly property bool stopping: running && Games.isStopping(gameId)
     readonly property bool stuck: running && Games.canForce(gameId)
 
@@ -17,6 +18,8 @@ DButton {
     readonly property string label: {
         if (gone)
             return I18n.tr("Not installed");
+        if (starting)
+            return I18n.tr("Starting…");
         if (!running)
             return I18n.tr("Play");
         if (stopping)
@@ -26,7 +29,7 @@ DButton {
 
     buttonHeight: Theme.buttonHeightM
     minimumWidth: compact ? buttonHeight : 148
-    busy: stopping
+    busy: stopping || starting
     readonly property bool gone: game?.gone === true && !running
 
     iconName: running ? "stop" : gone ? "error" : "play_arrow"
