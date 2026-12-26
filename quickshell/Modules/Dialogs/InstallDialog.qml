@@ -349,7 +349,7 @@ OverlayDialog {
         SettingsDropdownRow {
             text: I18n.tr("Starts with")
             description: Paths.shortenHome(root.choices[root.chosen]?.exec ?? "")
-            dropdownWidth: 260
+            dropdownWidth: Theme.dropdownWidthFor(root.choices[root.chosen]?.name ?? "", width * 0.7)
             optionValues: root.choices.map((choice, index) => String(index))
             options: root.choices.map(choice => choice.name)
             currentValue: String(root.chosen)
