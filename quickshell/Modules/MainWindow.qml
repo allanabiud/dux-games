@@ -26,7 +26,7 @@ FloatingWindow {
     readonly property int runnersSettings: 3
     readonly property int systemSettings: 5
     // The gamepad moves in the first one open, so one that opens over another comes before it.
-    readonly property var dialogs: [artwork.item, editor.item, discarding.item, installer.item, importer.item, components.item, collection.item, ungrouping.item, removal.item, steamClosing.item, savesDialog.item?.confirmItem, savesDialog.item, library.toolbar.downloadsPopup, settings.item?.page?.dialog].filter(dialog => !!dialog)
+    readonly property var dialogs: [artwork.item, editor.item, discarding.item, installer.item, importer.item, components.item, collection.item, ungrouping.item, prefixDeletion.item, removal.item, steamClosing.item, savesDialog.item?.confirmItem, savesDialog.item, library.toolbar.downloadsPopup, settings.item?.page?.dialog].filter(dialog => !!dialog)
     readonly property var game: gameId ? Games.find(gameId) : null
     readonly property bool onLibrary: !settingsOpen && !game
     // The game page stays until it has shrunk back into the library.
@@ -376,6 +376,7 @@ FloatingWindow {
             onComponentsRequested: game => components.get().show(game)
             onCollectionRequested: game => collection.get().create(game)
             onSavesRequested: game => savesDialog.get().show(game)
+            onPrefixDeletionRequested: game => prefixDeletion.get().ask(game)
             onRenameRequested: name => collection.get().rename(name)
             onDeleteRequested: name => ungrouping.get().ask(name)
         }
@@ -610,25 +611,24 @@ FloatingWindow {
             id: removal
 
             sourceComponent: ConfirmDialog {
-                property string removedId: ""
-                property string prefix: ""
-                property bool insidePrefix: false
+                property var game: null
                 property bool deletePrefix: false
+                property bool backUp: true
 
-                function ask(game) {
-                    removedId = game.id;
-                    prefix = game.ownsPrefix ? game.prefix : "";
-                    insidePrefix = prefix !== "" && game.exec.startsWith(prefix + "/");
+                function ask(target) {
+                    game = target;
                     deletePrefix = false;
-                    title = I18n.tr("Remove %1?").arg(game.name);
+                    backUp = true;
+                    title = I18n.tr("Remove %1?").arg(target.name);
                     open();
                 }
 
                 message: I18n.tr("Its playtime, artwork and logs are deleted. The game's own files stay where they are.")
-                confirmText: I18n.tr("Remove")
+                confirmText: deletePrefix ? I18n.tr("Remove and delete prefix") : I18n.tr("Remove")
                 onConfirmed: Games.call("games.remove", {
-                    "id": removedId,
-                    "deletePrefix": deletePrefix
+                    "id": game.id,
+                    "deletePrefix": deletePrefix,
+                    "backUp": backUp
                 }, result => {
                     if (result.leftInSteam)
                         ToastService.show(I18n.tr("Steam still lists this game. Remove it there too."), {
@@ -638,15 +638,43 @@ FloatingWindow {
                         window.goBack();
                 })
 
-                SettingsGroup {
-                    visible: removal.item?.prefix !== ""
+                PrefixChoices {
+                    game: removal.item?.game ?? null
+                    asking: true
+                    deleting: removal.item?.deletePrefix ?? false
+                    backUp: removal.item?.backUp ?? true
+                    onDeletingToggled: checked => removal.item.deletePrefix = checked
+                    onBackUpToggled: checked => removal.item.backUp = checked
+                }
+            }
+        }
 
-                    SettingsToggleRow {
-                        text: I18n.tr("Delete its Windows prefix too")
-                        description: removal.item?.insidePrefix ? I18n.tr("The game itself and its saves are in there") : I18n.tr("Saves are often in there. The known ones are backed up first.")
-                        checked: removal.item?.deletePrefix ?? false
-                        onToggled: checked => removal.item.deletePrefix = checked
-                    }
+        OnDemand {
+            id: prefixDeletion
+
+            sourceComponent: ConfirmDialog {
+                property var game: null
+                property bool backUp: true
+
+                function ask(target) {
+                    game = target;
+                    backUp = true;
+                    title = I18n.tr("Delete the prefix of %1?").arg(target.name);
+                    open();
+                }
+
+                message: I18n.tr("The game stays. Its next start makes a new prefix, as on a first start.")
+                confirmText: I18n.tr("Delete prefix")
+                onConfirmed: Games.call("games.deletePrefix", {
+                    "id": game.id,
+                    "backUp": backUp
+                })
+
+                PrefixChoices {
+                    game: prefixDeletion.item?.game ?? null
+                    deleting: true
+                    backUp: prefixDeletion.item?.backUp ?? true
+                    onBackUpToggled: checked => prefixDeletion.item.backUp = checked
                 }
             }
         }

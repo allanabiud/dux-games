@@ -19,6 +19,7 @@ DMenu {
     signal componentsRequested(var game)
     signal collectionRequested(var game)
     signal savesRequested(var game)
+    signal prefixDeletionRequested(var game)
 
     // Where the game's artwork is, which the menu stays beside.
     property rect art
@@ -200,6 +201,15 @@ DMenu {
         iconName: root.game?.hidden ? "visibility" : "visibility_off"
         text: root.game?.hidden ? I18n.tr("Unhide") : I18n.tr("Hide")
         run: game => Games.setHidden(game, !game.hidden)
+    }
+
+    Action {
+        visible: root.game?.hasPrefix === true && !root.game?.launcher
+        enabled: !root.running
+        danger: true
+        iconName: "folder_delete"
+        text: I18n.tr("Delete prefix")
+        run: game => root.prefixDeletionRequested(game)
     }
 
     Action {
