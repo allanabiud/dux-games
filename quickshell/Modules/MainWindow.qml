@@ -476,7 +476,10 @@ FloatingWindow {
                     return [select, ["menu", I18n.tr("Library")], ["settings", I18n.tr("Settings")], ["play", window.fullscreen ? I18n.tr("Leave fullscreen") : I18n.tr("Fullscreen")], ["back", I18n.tr("Close")]];
                 switch (navigator.where) {
                 case "form":
-                    const main = window.dialogs.find(dialog => dialog.visible)?.mainAction;
+                    const dialog = window.dialogs.find(dialog => dialog.visible);
+                    if (dialog?.padHints)
+                        return dialog.padHints;
+                    const main = dialog?.mainAction;
                     return [select, ...(main ? [["settings", main.text]] : []), ["back", I18n.tr("Cancel")]];
                 case "menu":
                     return [select, ["back", I18n.tr("Close")]];

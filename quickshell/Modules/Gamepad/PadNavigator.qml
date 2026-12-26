@@ -81,16 +81,35 @@ Item {
         };
     }
 
+    // What scrolls holds the item, short of the scope.
+    function scroller(item, scope) {
+        for (let parent = item.parent; parent && parent !== scope; parent = parent.parent) {
+            if (parent instanceof Flickable)
+                return parent;
+        }
+        return null;
+    }
+
+    // What lies below a scrolling area, such as a dialog's buttons, comes after all of it, also the part scrolled
+    // out of sight below them.
     function stops(scope) {
-        return FocusNavigation.tabStops(scope).filter(item => item.width > 0 && item.height > 0).map(item => {
+        const all = FocusNavigation.tabStops(scope).filter(item => item.width > 0 && item.height > 0).map(item => {
             const at = item.mapToItem(scope, item.width / 2, item.height / 2);
             return {
                 "item": item,
                 "x": at.x,
                 "y": at.y,
-                "row": Math.round(at.y / 16)
+                "row": Math.round(at.y / 16),
+                "scroller": scroller(item, scope)
             };
-        }).sort((a, b) => a.row - b.row || a.x - b.x);
+        });
+        const bottoms = all.filter(stop => stop.scroller).map(stop => stop.scroller.mapToItem(scope, 0, stop.scroller.height).y);
+        const below = bottoms.length > 0 ? Math.min(...bottoms) : Infinity;
+        for (const stop of all) {
+            if (!stop.scroller && stop.y > below)
+                stop.row += 1e6;
+        }
+        return all.sort((a, b) => a.row - b.row || a.x - b.x);
     }
 
     // Next to each other, though their middles are at different heights.
@@ -260,6 +279,8 @@ Item {
         const name = place().name;
         if (name === "form") {
             const dialog = dialogs.find(dialog => dialog.visible);
+            if (typeof dialog.padAction === "function" && dialog.padAction(action))
+                return;
             if (typeof dialog.turnPage === "function" && (action === "next" || action === "previous"))
                 dialog.turnPage(action === "next" ? 1 : -1);
             else if (action === "settings" && dialog.mainAction)
