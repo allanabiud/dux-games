@@ -183,12 +183,8 @@ func (b *Backend) handleRemove(_ context.Context, w *ipc.ConnWriter, req ipc.Req
 		return
 	}
 	deletePrefix := params.BoolOpt(req.Params, "deletePrefix", false)
-	if deletePrefix && !b.library.OwnsPrefix(id) {
-		respond(w, req, nil, errors.New("the prefix was not made for this game alone, so it is not deleted"))
-		return
-	}
 	if deletePrefix {
-		if err := b.backUpBeforeRemoving(game); err != nil {
+		if err := b.prefixDeletable(game, params.BoolOpt(req.Params, "backUp", true)); err != nil {
 			respond(w, req, nil, err)
 			return
 		}
@@ -205,6 +201,40 @@ func (b *Backend) handleRemove(_ context.Context, w *ipc.ConnWriter, req ipc.Req
 		err = os.RemoveAll(game.Prefix)
 	}
 	respond(w, req, map[string]any{"leftInSteam": leftInSteam}, err)
+}
+
+// handleDeletePrefix deletes a Windows game's prefix and keeps the game, so the next start makes a new one.
+func (b *Backend) handleDeletePrefix(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	game, err := b.library.Get(params.StringOpt(req.Params, "id", ""))
+	if err == nil {
+		err = b.prefixDeletable(game, params.BoolOpt(req.Params, "backUp", true))
+	}
+	if err == nil {
+		err = os.RemoveAll(game.Prefix)
+	}
+	b.publishGames()
+	respond(w, req, nil, err)
+}
+
+// prefixDeletable checks that a game's prefix is one, and that no game using it runs, and backs up the saves in it
+// when asked. Failing to back them up keeps the prefix.
+func (b *Backend) prefixDeletable(game library.Game, backUp bool) error {
+	if game.Prefix == "" || !compat.IsPrefix(game.Prefix) {
+		return errors.New("there is no Windows prefix to delete")
+	}
+	running := b.runner.Running()
+	for _, g := range append(b.library.SharingPrefix(game.ID), game) {
+		if _, is := running[g.ID]; is {
+			return fmt.Errorf("%s is running in this prefix", g.Name)
+		}
+		if _, is := running[toolKey(g.ID)]; is {
+			return errToolRunning
+		}
+	}
+	if !backUp {
+		return nil
+	}
+	return b.backUpBeforeRemoving(game)
 }
 
 func (b *Backend) handleLaunch(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {

@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/allanabiud/dux-games/core/internal/library"
+	"github.com/allanabiud/dux-games/core/internal/saves"
 )
 
 const locations = `---
@@ -110,6 +111,8 @@ func TestSavesFromAFolderAddedByHand(t *testing.T) {
 }
 
 func TestSavesBackedUpWhenTheGameEnds(t *testing.T) {
+	shortRun = 0
+	t.Cleanup(func() { shortRun = time.Minute })
 	b := startBackend(t)
 	require.NoError(t, os.WriteFile(b.settingsPath, []byte(`{"autoBackup": false}`), 0o644))
 	id, _ := addSaver(t, b, "#!/bin/sh\nexit 0\n")
@@ -118,6 +121,18 @@ func TestSavesBackedUpWhenTheGameEnds(t *testing.T) {
 		backups, err := b.saves.List(id)
 		return err == nil && len(backups) == 1
 	}, 10*time.Second, 50*time.Millisecond)
+}
+
+func TestNoSavesBackupAfterAShortRun(t *testing.T) {
+	b := startBackend(t)
+	require.NoError(t, os.WriteFile(b.settingsPath, []byte(`{"autoBackup": false}`), 0o644))
+	id, _ := addSaver(t, b, "#!/bin/sh\nexit 0\n")
+	call(t, b, "games.launch", map[string]any{"id": id})
+	require.Eventually(t, func() bool { return len(b.runner.Running()) == 0 }, 5*time.Second, 20*time.Millisecond)
+	time.Sleep(300 * time.Millisecond)
+	backups, err := b.saves.List(id)
+	require.NoError(t, err)
+	assert.Empty(t, backups, "a game that failed to start has nothing better to keep")
 }
 
 func TestNoSavesBackupWhenTurnedOff(t *testing.T) {
@@ -150,6 +165,7 @@ func TestSavesKeptBeforeThePrefixIsDeleted(t *testing.T) {
 	save := filepath.Join(game.Prefix, "drive_c", "users", "steamuser", "AppData", "Roaming", "Prefixed", "save.dat")
 	require.NoError(t, os.MkdirAll(filepath.Dir(save), 0o755))
 	require.NoError(t, os.WriteFile(save, []byte("hours of play"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(game.Prefix, "system.reg"), nil, 0o644))
 
 	call(t, b, "games.remove", map[string]any{"id": id, "deletePrefix": true})
 	assert.NoDirExists(t, game.Prefix)
@@ -157,4 +173,26 @@ func TestSavesKeptBeforeThePrefixIsDeleted(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, backups, 1)
 	assert.Equal(t, 1, backups[0].Files)
+	assert.Equal(t, saves.KindPrefix, backups[0].Kind)
+}
+
+func TestPrefixDeletedWithoutTheGame(t *testing.T) {
+	b := startBackend(t)
+	exe, prefix := filepath.Join(t.TempDir(), "Kept.exe"), filepath.Join(t.TempDir(), "lutris-prefix")
+	require.NoError(t, os.WriteFile(exe, []byte("MZ"), 0o644))
+	save := filepath.Join(prefix, "drive_c", "users", "steamuser", "AppData", "Roaming", "Kept", "save.dat")
+	require.NoError(t, os.MkdirAll(filepath.Dir(save), 0o755))
+	require.NoError(t, os.WriteFile(save, []byte("level 9"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(prefix, "system.reg"), nil, 0o644))
+	id := call(t, b, "games.save", map[string]any{"game": map[string]any{"name": "Kept", "exec": exe, "platform": "windows", "prefix": prefix}})["id"].(string)
+
+	call(t, b, "games.deletePrefix", map[string]any{"id": id, "backUp": false})
+	assert.NoDirExists(t, prefix)
+	assert.FileExists(t, exe)
+	backups, err := b.saves.List(id)
+	require.NoError(t, err)
+	assert.Empty(t, backups, "not backed up when asked not to")
+	game, err := b.library.Get(id)
+	require.NoError(t, err)
+	assert.Equal(t, prefix, game.Prefix, "the next start makes it again")
 }

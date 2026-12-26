@@ -251,10 +251,11 @@ func TestWindowsGameRunsThroughWineInItsPrefix(t *testing.T) {
 		data, _ := os.ReadFile(started)
 		return string(data) == exe+"|-w\n"
 	}, 5*time.Second, 20*time.Millisecond)
+	require.NoError(t, os.WriteFile(filepath.Join(game.Prefix, "system.reg"), nil, 0o644))
 
 	listed := call(t, b, "games.list", nil)["games"].([]any)[0].(map[string]any)
 	assert.Equal(t, "Game", listed["name"])
-	assert.Equal(t, true, listed["ownsPrefix"])
+	assert.Equal(t, true, listed["hasPrefix"])
 
 	_, failure := request(t, b, "games.remove", map[string]any{"id": id, "deletePrefix": true})
 	assert.Contains(t, failure, "running")
@@ -284,13 +285,13 @@ func TestLinuxGameRunsInTheSteamRuntime(t *testing.T) {
 	require.Eventually(t, func() bool { return len(b.runner.Running()) == 0 }, 5*time.Second, 20*time.Millisecond)
 }
 
-func TestSharedPrefixIsNotDeleted(t *testing.T) {
+func TestOnlyAWinePrefixIsDeleted(t *testing.T) {
 	b := startBackend(t)
 	exe, prefix := filepath.Join(t.TempDir(), "Game.exe"), t.TempDir()
 	require.NoError(t, os.WriteFile(exe, []byte("MZ"), 0o644))
 	id := call(t, b, "games.save", map[string]any{"game": map[string]any{"name": "Game", "exec": exe, "platform": "windows", "prefix": prefix}})["id"]
 	_, failure := request(t, b, "games.remove", map[string]any{"id": id, "deletePrefix": true})
-	assert.Contains(t, failure, "not deleted")
+	assert.Contains(t, failure, "no Windows prefix")
 	assert.Len(t, b.library.List(), 1)
 	call(t, b, "games.remove", map[string]any{"id": id})
 	assert.DirExists(t, prefix)
