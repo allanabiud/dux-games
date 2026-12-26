@@ -47,27 +47,82 @@ func (b *Backend) backupFolder() string {
 	return filepath.Join(home, "Backups", "Dux Games")
 }
 
+// backupState is what the window shows of a backup being made. Ended is only in the message that says it finished.
+type backupState struct {
+	Running bool `json:"running"`
+	Auto    bool `json:"auto"`
+	// What is everything, app, saves, or gameSaves for the saves kept with each game.
+	What    string `json:"what"`
+	Done    int    `json:"done"`
+	Total   int    `json:"total"`
+	Writing bool   `json:"writing,omitempty"`
+	Ended   bool   `json:"ended,omitempty"`
+	File    string `json:"file,omitempty"`
+	Failed  int    `json:"failed,omitempty"`
+	Error   string `json:"error,omitempty"`
+}
+
+func (b *Backend) publishBackup(state backupState) {
+	b.mu.Lock()
+	b.backupNow = state
+	b.backupNow.Ended = false
+	b.mu.Unlock()
+	b.bus.Publish(topicBackup, state)
+}
+
+func backupWhat(parts backup.Parts) string {
+	switch {
+	case !parts.Saves:
+		return "app"
+	case !parts.App:
+		return "saves"
+	}
+	return "everything"
+}
+
+// backUpAllSaves backs up each game's saves, telling the window how far it got.
+func (b *Backend) backUpAllSaves(ctx context.Context, state backupState, kind string) (int, []saves.Failure, error) {
+	return b.saves.BackUpAll(ctx, b.library.List(), kind, b.savesKept(), func(done, total int) {
+		state.Done, state.Total = done, total
+		b.publishBackup(state)
+	})
+}
+
 // makeBackup writes a backup into the backup folder. With the saves, every game's are backed up first, so it has the
-// ones of now; the games it could not back up are left out and returned.
-func (b *Backend) makeBackup(ctx context.Context, parts backup.Parts, auto bool) (string, []saves.Failure, error) {
+// ones of now; the games it could not back up are left out and returned. Only those with saves are shown while they
+// are made, the others take no time.
+func (b *Backend) makeBackup(ctx context.Context, parts backup.Parts, auto bool) (dest string, failed []saves.Failure, err error) {
 	if !b.backingUp.TryLock() {
 		return "", nil, errBackingUp
 	}
 	defer b.backingUp.Unlock()
-	failed := []saves.Failure{}
+	state := backupState{Running: true, Auto: auto, What: backupWhat(parts)}
+	if parts.Saves {
+		b.publishBackup(state)
+		defer func() {
+			ended := backupState{Auto: auto, What: state.What, Ended: true, File: dest, Failed: len(failed)}
+			if err != nil {
+				ended.Error = err.Error()
+			}
+			b.publishBackup(ended)
+		}()
+	}
+	failed = []saves.Failure{}
 	if parts.Saves {
 		kind := saves.KindYou
 		if auto {
 			kind = saves.KindAuto
 		}
-		var err error
-		if _, failed, err = b.saves.BackUpAll(ctx, b.library.List(), kind, b.savesKept()); err != nil {
+		var savesErr error
+		if _, failed, savesErr = b.backUpAllSaves(ctx, state, kind); savesErr != nil {
 			// The backups of saves made before still go in.
-			failed = []saves.Failure{{Error: err.Error()}}
+			failed = []saves.Failure{{Error: savesErr.Error()}}
 		}
+		state.Writing = true
+		b.publishBackup(state)
 	}
 	now := time.Now()
-	dest := filepath.Join(b.backupFolder(), backup.Name(parts, auto, now))
+	dest = filepath.Join(b.backupFolder(), backup.Name(parts, auto, now))
 	return dest, failed, backup.Create(dest, b.dirs, parts, now)
 }
 

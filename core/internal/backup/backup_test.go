@@ -325,8 +325,8 @@ func TestTheBackupFolder(t *testing.T) {
 	libraryWith(t, d, "Celeste")
 	folder := filepath.Join(t.TempDir(), "Backups", "Dux Games")
 	now := time.Date(2026, 12, 25, 21, 0, 0, 0, time.Local)
-	assert.Equal(t, "dux-games-2026-12-25-210000-auto-everything.zip", Name(Everything, true, now))
-	assert.Equal(t, "dux-games-2026-12-25-210000-saves.zip", Name(Parts{Saves: true}, false, now))
+	assert.Equal(t, "dux-games-auto-2026-12-25-210000-everything.zip", Name(Everything, true, now))
+	assert.Equal(t, "dux-games-manual-2026-12-25-210000-saves.zip", Name(Parts{Saves: true}, false, now))
 
 	due, err := Due(folder, 7*24*time.Hour, now)
 	require.NoError(t, err)
@@ -362,4 +362,20 @@ func TestTheBackupFolder(t *testing.T) {
 	assert.ErrorIs(t, Delete(folder, "notes.zip"), ErrNotBackup)
 	require.NoError(t, Delete(folder, files[2].Name))
 	assert.FileExists(t, filepath.Join(folder, "notes.zip"))
+}
+
+// Backups named before the kind came first are still told apart.
+func TestOldBackupNamesKeepTheirKind(t *testing.T) {
+	d := dirs(t)
+	libraryWith(t, d, "Celeste")
+	folder := t.TempDir()
+	at := time.Date(2026, 12, 20, 9, 0, 0, 0, time.Local)
+	require.NoError(t, Create(filepath.Join(folder, "dux-games-2026-12-20-090000-auto-everything.zip"), d, Everything, at))
+	require.NoError(t, Create(filepath.Join(folder, "dux-games-2026-12-19-090000-everything.zip"), d, Everything, at.AddDate(0, 0, -1)))
+
+	files, err := List(folder)
+	require.NoError(t, err)
+	require.Len(t, files, 2)
+	assert.True(t, files[0].Auto)
+	assert.False(t, files[1].Auto)
 }

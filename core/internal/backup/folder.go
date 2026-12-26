@@ -12,6 +12,7 @@ import (
 const (
 	filePrefix = "dux-games-"
 	autoMark   = "-auto"
+	manualMark = "-manual"
 	stampForm  = "2006-01-02-150405"
 )
 
@@ -27,7 +28,8 @@ type File struct {
 	Auto bool `json:"auto"`
 }
 
-// Name is the file a backup made now goes in, such as dux-games-2026-12-25-210400-auto-everything.zip.
+// Name is the file a backup made now goes in, such as dux-games-auto-2026-12-25-210400-everything.zip. Whether it was
+// made by itself comes first, so the two kinds sort apart in a file manager.
 func Name(parts Parts, auto bool, now time.Time) string {
 	kind := "everything"
 	switch {
@@ -36,11 +38,11 @@ func Name(parts Parts, auto bool, now time.Time) string {
 	case !parts.App:
 		kind = "saves"
 	}
-	name := filePrefix + now.Format(stampForm)
+	mark := manualMark
 	if auto {
-		name += autoMark
+		mark = autoMark
 	}
-	return name + "-" + kind + ".zip"
+	return filePrefix + mark[1:] + "-" + now.Format(stampForm) + "-" + kind + ".zip"
 }
 
 // List gives the backups in dir, the newest first. Other files are left out.

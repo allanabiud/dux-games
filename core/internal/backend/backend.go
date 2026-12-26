@@ -37,6 +37,7 @@ const (
 	topicDownloads  = "downloads"
 	topicInstall    = "install"
 	topicComponents = "components"
+	topicBackup     = "backup"
 
 	playtimeInterval = time.Minute
 
@@ -76,8 +77,10 @@ type Backend struct {
 	saves        *saves.Manager
 	settingsPath string
 
-	mu            sync.Mutex
-	window        window
+	mu     sync.Mutex
+	window window
+	// backupNow is the backup being made, or how the last one ended.
+	backupNow     backupState
 	launcherGames launcherGames
 	// steamList is held while Steam's list of games is changed.
 	steamList sync.Mutex
@@ -214,6 +217,12 @@ func (b *Backend) replayState(topics []string, _ *ipc.Subscriber) {
 	}
 	if slices.Contains(topics, topicRunners) {
 		b.publishRunners()
+	}
+	if slices.Contains(topics, topicBackup) {
+		b.mu.Lock()
+		state := b.backupNow
+		b.mu.Unlock()
+		b.bus.Publish(topicBackup, state)
 	}
 	if slices.Contains(topics, colorscheme.Topic) {
 		b.bus.Publish(colorscheme.Topic, b.scheme.State())

@@ -730,5 +730,9 @@ FloatingWindow {
         Toast {
             anchors.fill: parent
         }
+        // Starts following backups, which show in the toast while they are made.
+        Connections {
+            target: Backups
+        }
     }
 }

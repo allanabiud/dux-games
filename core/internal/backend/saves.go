@@ -90,7 +90,19 @@ func (b *Backend) handleSavesStatus(_ context.Context, w *ipc.ConnWriter, req ip
 }
 
 func (b *Backend) handleSavesBackupAll(ctx context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
-	made, failed, err := b.saves.BackUpAll(ctx, b.library.List(), saves.KindYou, b.savesKept())
+	if !b.backingUp.TryLock() {
+		respond(w, req, nil, errBackingUp)
+		return
+	}
+	defer b.backingUp.Unlock()
+	state := backupState{Running: true, What: "gameSaves"}
+	b.publishBackup(state)
+	made, failed, err := b.backUpAllSaves(ctx, state, saves.KindYou)
+	ended := backupState{What: state.What, Ended: true, Failed: len(failed)}
+	if err != nil {
+		ended.Error = err.Error()
+	}
+	b.publishBackup(ended)
 	respond(w, req, map[string]any{"made": made, "failed": failed}, err)
 }
 
