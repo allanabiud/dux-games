@@ -6,11 +6,14 @@ import qs.DCommon.Settings
 import qs.DCommon.Widgets
 import qs.Services
 import qs.Widgets
+import qs.Modules.Dialogs
 
 SettingsPage {
     id: root
 
     property bool choosing: false
+    // For the gamepad, which follows open dialogs.
+    readonly property var dialog: migrating.item
 
     function chooseFolder() {
         choosing = true;
@@ -112,5 +115,25 @@ SettingsPage {
             settingKey: "runnersDir"
             usual: Paths.dataDir + "/runners"
         }
+    }
+
+    SettingsCard {
+        title: I18n.tr("Migrate")
+
+        SettingsRow {
+            clickable: true
+            showChevron: true
+            iconName: "drive_file_move"
+            title: I18n.tr("Migrate games")
+            subtitle: I18n.tr("After moving their folders, or to change their runner")
+            keywords: "migrate move folder prefix runner relocate path"
+            onClicked: migrating.get().start()
+        }
+    }
+
+    OnDemand {
+        id: migrating
+
+        sourceComponent: MigrateDialog {}
     }
 }
