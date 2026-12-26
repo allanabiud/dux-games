@@ -25,6 +25,9 @@ OverlayDialog {
     property string failure: ""
     property var skipped: ({})
     property var chosenExec: ({})
+    // Windows games from another launcher can leave its Wine for the runner games here start with.
+    property bool ownRunner: true
+    readonly property bool bringsRunners: selected.some(item => item.game?.platform === "windows" && !!item.game.runner)
 
     function keyOf(item) {
         return item.game?.launcher || item.dir + item.exec;
@@ -148,7 +151,8 @@ OverlayDialog {
             };
         });
         Games.call("games.import", {
-            "games": games
+            "games": games,
+            "ownRunner": ownRunner
         }, result => {
             // The other sources are still to be looked at.
             const next = root.sources.find(source => source.new > 0 && source.path !== root.place);
@@ -331,13 +335,30 @@ OverlayDialog {
             }
         }
 
+        DToggle {
+            id: runnerChoice
+
+            anchors.top: header.bottom
+            anchors.topMargin: visible ? Theme.spacingS : 0
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: Theme.spacingL
+            anchors.rightMargin: Theme.spacingM
+            visible: header.visible && root.bringsRunners
+            height: visible ? implicitHeight : 0
+            text: I18n.tr("Use the default runner for Windows games")
+            description: I18n.tr("Instead of the Wine they ran with in their launcher")
+            checked: root.ownRunner
+            onToggled: checked => root.ownRunner = checked
+        }
+
         DListView {
             id: list
 
             // Rows with a choice of files need the whole width.
             readonly property int columns: width > 560 && !root.shown.some(item => item.alternatives.length > 1) ? 2 : 1
 
-            anchors.top: header.bottom
+            anchors.top: runnerChoice.bottom
             anchors.topMargin: Theme.spacingS
             anchors.left: parent.left
             anchors.right: parent.right

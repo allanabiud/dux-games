@@ -83,3 +83,19 @@ func TestImportFromSteam(t *testing.T) {
 	assert.Equal(t, ".png", filepath.Ext(saved.Art["grid"]))
 	assert.NotContains(t, saved.Art["grid"], root)
 }
+
+func TestImportCanUseTheDefaultRunner(t *testing.T) {
+	b := startBackend(t)
+	exe, prefix := filepath.Join(t.TempDir(), "Game.exe"), t.TempDir()
+	require.NoError(t, os.WriteFile(exe, []byte("MZ"), 0o644))
+	game := func(name string) map[string]any {
+		return map[string]any{"name": name, "exec": exe, "platform": "windows", "prefix": prefix, "runner": "wine-ge-8-26-x86_64"}
+	}
+	call(t, b, "games.import", map[string]any{"games": []any{game("Kept")}})
+	call(t, b, "games.import", map[string]any{"games": []any{game("Ours")}, "ownRunner": true})
+	runners := map[string]string{}
+	for _, g := range b.library.List() {
+		runners[g.Name] = g.Runner
+	}
+	assert.Equal(t, map[string]string{"Kept": "wine-ge-8-26-x86_64", "Ours": ""}, runners)
+}
