@@ -60,18 +60,21 @@ Keep your library, collections, settings and game saves in one file, by hand or 
 
 ## Installation
 
-> [!NOTE]
-> Dux Games is in beta. Expect bugs, and please [report them](https://github.com/allanabiud/dux-games/issues/new/choose).
+On Arch, install [dux-games](https://aur.archlinux.org/packages/dux-games) from the AUR with any AUR helper:
 
-Download the package for your distro from the newest [release](https://github.com/allanabiud/dux-games/releases), then install it from the folder it is in:
+```bash
+yay -S dux-games
+```
+
+On other distros, download the package from the newest [release](https://github.com/allanabiud/dux-games/releases), then install it from the folder it is in:
 
 | Distro | Command |
 | --- | --- |
-| Arch | `sudo pacman -U ./dux-games-*.pkg.tar.zst` |
 | Fedora | `sudo dnf install ./dux-games-*.rpm` |
 | Debian 13, Ubuntu 26.04 | `sudo apt install ./dux-games_*.deb` |
 
-### From source
+<details>
+<summary><b>Build from source</b></summary>
 
 You need Go and dux-qt-runtime (the `dux-qt-runtime` package, `libdux-qt-runtime0` on Debian and Ubuntu).
 
@@ -90,6 +93,8 @@ On Debian and Ubuntu, gamepads also need `qml6-module-qttest`.
 
 Proton needs Python, for [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher).
 
+</details>
+
 ## Usage
 
 ```bash
@@ -101,7 +106,8 @@ dgames ipc games.launch id=<id> # Start a game
 dgames ipc games.stop id=<id>   # Stop it
 ```
 
-### Keyboard
+<details>
+<summary><b>Keyboard</b></summary>
 
 | Key | Action |
 | --- | --- |
@@ -118,7 +124,10 @@ dgames ipc games.stop id=<id>   # Stop it
 | `F11` | Fullscreen |
 | `Ctrl+Q` | Close the window |
 
-### Gamepad
+</details>
+
+<details>
+<summary><b>Gamepad</b></summary>
 
 | Xbox | PlayStation | Nintendo | Action |
 | --- | --- | --- | --- |
@@ -135,7 +144,12 @@ dgames ipc games.stop id=<id>   # Stop it
 
 A on a text field opens an on-screen keyboard. Picking files needs a keyboard or mouse.
 
-## Files
+</details>
+
+## More
+
+<details>
+<summary><b>Files</b></summary>
 
 | Path | Content |
 | --- | --- |
@@ -145,7 +159,10 @@ A on a text field opens an on-screen keyboard. Picking files needs a keyboard or
 | `~/Backups/Dux Games` | Backups, unless another folder is chosen |
 | `~/.cache/dgames` | Thumbnails, unfinished downloads and the list of save locations |
 
-## Repository Structure
+</details>
+
+<details>
+<summary><b>Repository structure</b></summary>
 
 ```
 dux-games/
@@ -163,7 +180,10 @@ dux-games/
 └── assets/             # Icons, desktop entry and screenshots
 ```
 
-## Development
+</details>
+
+<details>
+<summary><b>Development</b></summary>
 
 ```bash
 make run    # Build and run against the repo's QML, with hot reload
@@ -171,6 +191,8 @@ make test   # Go tests
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and [CHANGELOG.md](CHANGELOG.md) for what changed.
+
+</details>
 
 ## Credits
 
