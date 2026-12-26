@@ -215,10 +215,71 @@ OverlayDialog {
         return report.covered ? I18n.tr("Known as %1: %2.").arg(report.entry).arg(found) : found + ".";
     }
 
-    title: I18n.tr("Saves")
-    supportingText: game?.name ?? ""
-    maximumWidth: 560
+    // Why a backup was made, as the backend records it.
+    function kindLabel(kind) {
+        switch (kind) {
+        case "you":
+            return I18n.tr("By you");
+        case "restore":
+            return I18n.tr("Before putting one back");
+        case "prefix":
+            return I18n.tr("Before deleting the prefix");
+        case "auto":
+            return I18n.tr("Automatic backup");
+        }
+        return I18n.tr("After playing");
+    }
+
+    title: game ? I18n.tr("Saves of %1").arg(game.name) : I18n.tr("Saves")
+    maximumWidth: 680
     cancelText: I18n.tr("Close")
+
+    component Heading: Item {
+        id: heading
+
+        property string text: ""
+        property string note: ""
+        default property alias trailing: trailingRow.data
+
+        width: parent?.width ?? 0
+        height: Math.max(headingText.implicitHeight, trailingRow.implicitHeight)
+        Accessible.role: Accessible.Heading
+        Accessible.name: text
+
+        Column {
+            id: headingText
+
+            anchors.left: parent.left
+            anchors.right: trailingRow.left
+            anchors.rightMargin: Theme.spacingM
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.spacingXXS
+
+            StyledText {
+                width: parent.width
+                text: heading.text
+                font.weight: Theme.fontWeightMedium
+                color: Theme.primary
+            }
+
+            StyledText {
+                width: parent.width
+                visible: heading.note !== ""
+                text: heading.note
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.surfaceVariantText
+                wrapMode: Text.Wrap
+            }
+        }
+
+        Row {
+            id: trailingRow
+
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.spacingXS
+        }
+    }
 
     Row {
         width: parent.width
@@ -249,6 +310,13 @@ OverlayDialog {
             text: I18n.tr("Open its page")
             onClicked: Qt.openUrlExternally(root.wikiUrl())
         }
+
+        TextButton {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !root.ownFolders
+            text: I18n.tr("Not this game?")
+            onClicked: root.startChoosing()
+        }
     }
 
     StyledText {
@@ -260,19 +328,21 @@ OverlayDialog {
 
     StyledText {
         width: parent.width
-        visible: root.report?.registry === true && !root.choosing
-        text: I18n.tr("Some of its data is in the registry, which is not backed up.")
-        font.pixelSize: Theme.fontSizeSmall
-        color: Theme.surfaceVariantText
-        wrapMode: Text.Wrap
-    }
-
-    StyledText {
-        width: parent.width
         visible: text !== ""
         text: root.failure || root.notice
         color: root.failure ? Theme.error : Theme.primary
         wrapMode: Text.Wrap
+    }
+
+    Heading {
+        visible: !root.choosing && root.report !== null && !root.report.waiting
+        text: I18n.tr("Where its saves are")
+
+        TextButton {
+            text: I18n.tr("Add a folder")
+            iconName: "add"
+            onClicked: root.addFolder()
+        }
     }
 
     Column {
@@ -323,7 +393,7 @@ OverlayDialog {
 
                     StyledText {
                         width: parent.width
-                        text: (placeRow.modelData.files > 0 ? root.filesAndSize(placeRow.modelData.files, placeRow.modelData.bytes) : placeRow.modelData.exists ? I18n.tr("No saves in it") : I18n.tr("Not there")) + (placeRow.added ? " · " + I18n.tr("Added by you") : "")
+                        text: (placeRow.modelData.files > 0 ? I18n.tr("Now: %1").arg(root.filesAndSize(placeRow.modelData.files, placeRow.modelData.bytes)) : placeRow.modelData.exists ? I18n.tr("No saves in it") : I18n.tr("Not there")) + (placeRow.added ? " · " + I18n.tr("Added by you") : "")
                         font.pixelSize: Theme.fontSizeSmall
                         color: Theme.surfaceVariantText
                         elide: Text.ElideRight
@@ -357,18 +427,19 @@ OverlayDialog {
                 }
             }
         }
-
-        TextButton {
-            text: I18n.tr("Add a folder")
-            onClicked: root.addFolder()
-        }
     }
 
-    StyledText {
-        width: parent.width
-        visible: !root.choosing && root.report !== null && root.backups.length === 0
-        text: I18n.tr("No backups yet")
-        color: Theme.surfaceVariantText
+    Heading {
+        visible: !root.choosing && root.report !== null
+        text: I18n.tr("Backups")
+        note: root.backups.length === 0 ? I18n.tr("None yet") : I18n.tr("The last %1 made after playing are kept. The others stay until you delete them.").arg(SettingsData.savesKept)
+
+        DButton {
+            variant: "tonal"
+            text: I18n.tr("Back up now")
+            enabled: !root.loading && !root.working && (root.report?.files.length ?? 0) > 0
+            onClicked: root.backUp()
+        }
     }
 
     Column {
@@ -399,16 +470,37 @@ OverlayDialog {
                     anchors.rightMargin: Theme.spacingS
                     anchors.verticalCenter: parent.verticalCenter
 
-                    StyledText {
+                    Row {
                         width: parent.width
-                        text: root.when(row.modelData.created) + (row.index === 0 ? " · " + I18n.tr("Latest") : "")
-                        elide: Text.ElideRight
-                        wrapMode: Text.NoWrap
+                        spacing: Theme.spacingS
+
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.when(row.modelData.created)
+                            wrapMode: Text.NoWrap
+                        }
+
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: kindText.implicitWidth + Theme.spacingS * 2
+                            height: kindText.implicitHeight + Theme.spacingXXS * 2
+                            radius: height / 2
+                            color: row.modelData.kind === "you" || row.modelData.kind === "restore" || row.modelData.kind === "prefix" ? Theme.secondaryContainer : Theme.surfaceContainerHighest
+
+                            StyledText {
+                                id: kindText
+                                anchors.centerIn: parent
+                                text: root.kindLabel(row.modelData.kind ?? "")
+                                font.pixelSize: Theme.fontSizeSmall
+                                font.weight: Theme.fontWeightMedium
+                                color: row.modelData.kind === "you" || row.modelData.kind === "restore" || row.modelData.kind === "prefix" ? Theme.onSecondaryContainer : Theme.surfaceVariantText
+                            }
+                        }
                     }
 
                     StyledText {
                         width: parent.width
-                        text: root.filesAndSize(row.modelData.files, row.modelData.bytes)
+                        text: root.filesAndSize(row.modelData.files, row.modelData.bytes) + (row.index === 0 ? " · " + I18n.tr("Latest") : "")
                         font.pixelSize: Theme.fontSizeSmall
                         color: Theme.surfaceVariantText
                         elide: Text.ElideRight
@@ -442,6 +534,16 @@ OverlayDialog {
                 }
             }
         }
+    }
+
+    StyledText {
+        width: parent.width
+        visible: root.report?.registry === true && !root.choosing
+        text: I18n.tr("Some of its data is in the registry, which is not backed up.")
+        topPadding: Theme.spacingS
+        font.pixelSize: Theme.fontSizeSmall
+        color: Theme.surfaceVariantText
+        wrapMode: Text.Wrap
     }
 
     DSearchField {
@@ -510,20 +612,9 @@ OverlayDialog {
 
     actions: [
         TextButton {
-            visible: !root.loading && root.report !== null && (root.choosing || !root.ownFolders)
-            text: root.choosing ? I18n.tr("Back") : I18n.tr("Not this game?")
-            onClicked: {
-                if (root.choosing)
-                    root.choosing = false;
-                else
-                    root.startChoosing();
-            }
-        },
-        DButton {
-            visible: !root.choosing
-            text: I18n.tr("Back up now")
-            enabled: !root.loading && !root.working && (root.report?.files.length ?? 0) > 0
-            onClicked: root.backUp()
+            visible: root.choosing
+            text: I18n.tr("Back")
+            onClicked: root.choosing = false
         }
     ]
 }
