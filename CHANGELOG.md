@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### New Features
+
+- On the desktop, a bar along the bottom of the library shows the chosen game, over the covers so they never move. F9 or the toolbar button hides it until a game is opened again. Double-clicking a game plays it, and so does Enter once the bar shows it. The gamepad still opens the game's page.
+- F2 edits the chosen game and Delete removes it.
+- The keyboard's arrows stay in the list they are in, and Tab moves between the parts of the window. The gamepad still moves everywhere.
+- The keyboard and the gamepad show their focus ring and hide the pointer; moving the mouse brings the pointer and its hover back and hides the ring, so the two never show at once.
+
+### Fixes
+
+- The covers show only the day a game was last played, which fits, rather than a cut-off date and time.
+- Scrolling with the wheel no longer moves the room kept above the first row of covers, so the ring of a game in it stays whole.
+
 ## v0.3.6 (2026-12-26)
 
 ### New Features
