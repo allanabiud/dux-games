@@ -41,7 +41,7 @@ SettingsPage {
         title: I18n.tr("Keyboard shortcuts")
 
         Repeater {
-            model: [[I18n.tr("Search games"), "Ctrl+F"], [I18n.tr("Switch view"), "Ctrl+1 – 5"], [I18n.tr("Artwork size"), "Ctrl+ + −"], [I18n.tr("Open the selected game"), "Enter"], [I18n.tr("Go back"), "Esc"], [I18n.tr("Fullscreen"), "F11"], [I18n.tr("Close the window"), "Ctrl+Q"]]
+            model: [[I18n.tr("Search games"), "Ctrl+F"], [I18n.tr("Switch view"), "Ctrl+1 – 5"], [I18n.tr("Artwork size"), "Ctrl+ + −"], [I18n.tr("Move between parts of the window"), "Tab"], [I18n.tr("Show the selected game, then play it"), "Enter"], [I18n.tr("Edit the selected game"), "F2"], [I18n.tr("Remove the selected game"), I18n.tr("Del")], [I18n.tr("Show or hide the game's details"), "F9"], [I18n.tr("Go back"), "Esc"], [I18n.tr("Fullscreen"), "F11"], [I18n.tr("Close the window"), "Ctrl+Q"]]
 
             SettingsRow {
                 id: shortcut
