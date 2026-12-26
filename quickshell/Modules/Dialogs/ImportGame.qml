@@ -119,7 +119,7 @@ Rectangle {
         anchors.rightMargin: Theme.spacingS
         anchors.verticalCenter: parent.verticalCenter
         visible: root.found.alternatives.length > 1
-        dropdownWidth: Math.min(240, root.width * 0.38)
+        dropdownWidth: Theme.dropdownWidthFor(currentValue, root.width * 0.5, 160)
         enabled: root.picked
         options: root.found.alternatives.map(path => root.shorten(path))
         currentValue: root.shorten(root.exec)

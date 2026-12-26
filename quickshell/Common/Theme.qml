@@ -565,6 +565,16 @@ Singleton {
     readonly property string displayFontFamily: typography.displayFontFamily
     readonly property int fontWeight: typography.fontWeight
     readonly property int fontWeightMedium: shiftedFontWeight(Font.Medium)
+
+    // Wide enough for the whole of what a dropdown shows, beside its arrow, within the room it has.
+    function dropdownWidthFor(text: string, room: real, least: real): real {
+        return Math.min(Math.max(least ?? 260, Math.ceil(dropdownText.advanceWidth(text)) + spacingL * 2 + iconSize), room);
+    }
+
+    readonly property FontMetrics dropdownText: FontMetrics {
+        font.pixelSize: Theme.fontSizeMedium
+        font.weight: Theme.fontWeightMedium
+    }
     readonly property int fontWeightBold: shiftedFontWeight(Font.Bold)
 
     function shiftedFontWeight(weight) {
