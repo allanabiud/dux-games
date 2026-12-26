@@ -112,9 +112,14 @@ func (b *Backend) handleImport(_ context.Context, w *ipc.ConnWriter, req ipc.Req
 		respond(w, req, nil, err)
 		return
 	}
+	// Windows games can leave the runner of the launcher they came from for the default one.
+	ownRunner := params.BoolOpt(req.Params, "ownRunner", false)
 	var ids []string
 	failed := []string{}
 	for _, game := range games {
+		if ownRunner && game.Platform == library.Windows {
+			game.Runner = ""
+		}
 		b.mu.Lock()
 		art := b.foundArt[game.Exec+game.Launcher]
 		b.mu.Unlock()
