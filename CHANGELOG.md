@@ -8,6 +8,7 @@
 - Removing a Windows game offers to delete its prefix whichever app made it, and says when the game itself or other games are in there.
 - Both ask whether to back up the game's saves first.
 - Importing from another launcher can give Windows games the default runner instead of the Wine they ran with there.
+- The gamepad's X or Square button stops the chosen game while it runs, and the button hints say so.
 - The saves dialog is laid out in sections: which game the saves were matched to, where they are now, and the backups, each saying why it was made.
 
 ### Fixes
