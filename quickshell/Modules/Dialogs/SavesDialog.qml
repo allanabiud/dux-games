@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "../../DCommon/Common/FocusNavigation.js" as FocusNavigation
 import qs.Common
 import qs.DCommon.Widgets
 import qs.Services
@@ -23,9 +24,12 @@ OverlayDialog {
     property bool choosing: false
     property var names: []
     readonly property var backups: report?.backups ?? []
-    property int chosenIndex: 0
-    readonly property var chosenBackup: backups[Math.min(chosenIndex, backups.length - 1)] ?? null
-    readonly property bool onBackup: contentItem.Window.activeFocusItem?.parent === backupList
+    // The automatic ones make way for newer ones; the others stay until deleted.
+    readonly property var automatic: backups.filter(backup => rotates(backup.kind ?? ""))
+    readonly property var kept: backups.filter(backup => !rotates(backup.kind ?? ""))
+    property string chosenFile: ""
+    readonly property var chosenBackup: backups.find(backup => backup.file === chosenFile) ?? backups[0] ?? null
+    readonly property bool onBackup: contentItem.Window.activeFocusItem?.backupRow === true
     // The gamepad's buttons while a backup is chosen; MainWindow shows them in the hints.
     readonly property var padHints: onBackup ? [["accept", I18n.tr("Put back")], ["menu", I18n.tr("Delete")], ["settings", I18n.tr("Back up now")], ["back", I18n.tr("Close")]] : [["accept", I18n.tr("Select")], ["settings", I18n.tr("Back up now")], ["back", I18n.tr("Close")]]
     readonly property alias confirmItem: confirming.item
@@ -36,7 +40,7 @@ OverlayDialog {
         failure = "";
         notice = "";
         choosing = false;
-        chosenIndex = 0;
+        chosenFile = "";
         open();
         load();
     }
@@ -244,6 +248,33 @@ OverlayDialog {
         return false;
     }
 
+    function holds(area, item) {
+        for (let at = item; at; at = at.parent) {
+            if (at === area)
+                return true;
+        }
+        return false;
+    }
+
+    // Up and down stay in the folders or the backups, and left and right go across to the other.
+    function padMove(action, within) {
+        const focused = contentItem.Window.activeFocusItem;
+        const area = [placesArea, backupsArea].find(area => holds(area, focused));
+        if (!area || !panes.sideBySide)
+            return false;
+        if (within(area))
+            return true;
+        const across = area === placesArea ? action === "right" : action === "left";
+        // Below the folders lie only backups, which are reached across.
+        if (!across)
+            return area === placesArea && action === "down";
+        const stops = FocusNavigation.tabStops(area === placesArea ? backupsArea : placesArea);
+        const middle = item => item.mapToItem(panes, 0, item.height / 2).y;
+        const here = middle(focused);
+        const target = stops.find(item => item.backupRow && item.modelData.file === chosenBackup?.file) ?? stops.sort((a, b) => Math.abs(middle(a) - here) - Math.abs(middle(b) - here))[0];
+        return FocusNavigation.focusItem(target, action === "left");
+    }
+
     // Why a backup was made, as the backend records it.
     function kindLabel(kind) {
         switch (kind) {
@@ -260,7 +291,7 @@ OverlayDialog {
     }
 
     title: game ? I18n.tr("Saves of %1").arg(game.name) : I18n.tr("Saves")
-    maximumWidth: 820
+    maximumWidth: 1000
     cancelText: I18n.tr("Close")
 
     component Heading: Item {
@@ -307,6 +338,104 @@ OverlayDialog {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.spacingXS
+        }
+    }
+
+    // A backup. Return and the gamepad's A put it back, Delete and Y delete it; a click only chooses it, and the
+    // chosen one shows its buttons for the mouse.
+    component BackupRow: StyledButton {
+        id: row
+
+        required property var modelData
+        readonly property bool backupRow: true
+        readonly property bool chosen: modelData.file === root.chosenBackup?.file
+
+        width: parent?.width ?? 0
+        height: Theme.listItemTwoLineHeight
+        radius: Theme.groupedListInnerRadius
+        color: chosen ? Theme.selectedContainer : Theme.floatingWindowNestedSurface
+        Accessible.name: root.when(modelData.created) + ", " + root.kindLabel(modelData.kind ?? "")
+        onActiveFocusChanged: {
+            if (activeFocus)
+                root.chosenFile = modelData.file;
+        }
+        onClicked: root.askPutBack(modelData)
+        Keys.onDeletePressed: root.askDelete(modelData)
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: root.chosenFile = row.modelData.file
+        }
+
+        DIcon {
+            id: rowIcon
+
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.spacingM
+            anchors.verticalCenter: parent.verticalCenter
+            name: "history"
+            size: Theme.iconSizeMedium
+            color: row.chosen ? Theme.primary : Theme.surfaceVariantText
+        }
+
+        Column {
+            anchors.left: rowIcon.right
+            anchors.leftMargin: Theme.spacingM
+            anchors.right: rowButtons.visible ? rowButtons.left : parent.right
+            anchors.rightMargin: Theme.spacingM
+            anchors.verticalCenter: parent.verticalCenter
+
+            StyledText {
+                width: parent.width
+                text: root.when(row.modelData.created)
+                elide: Text.ElideRight
+                wrapMode: Text.NoWrap
+            }
+
+            StyledText {
+                width: parent.width
+                text: [root.kindLabel(row.modelData.kind ?? ""), root.filesAndSize(row.modelData.files, row.modelData.bytes), row.modelData.file === root.backups[0]?.file ? I18n.tr("Latest") : ""].filter(part => part !== "").join(" · ")
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.surfaceVariantText
+                elide: Text.ElideRight
+                wrapMode: Text.NoWrap
+            }
+        }
+
+        // The row takes the keys and the gamepad's presses, so these are for the mouse.
+        Row {
+            id: rowButtons
+
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.spacingS
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.spacingXS
+            visible: row.chosen
+
+            DButton {
+                anchors.verticalCenter: parent.verticalCenter
+                activeFocusOnTab: false
+                focusPolicy: Qt.NoFocus
+                variant: "tonal"
+                text: I18n.tr("Put back")
+                enabled: !root.working && !Games.isRunning(root.game?.id ?? "")
+                onClicked: root.askPutBack(row.modelData)
+            }
+
+            DActionButton {
+                anchors.verticalCenter: parent.verticalCenter
+                focusPolicy: Qt.NoFocus
+                iconName: "delete"
+                iconColor: Theme.error
+                enabled: !root.working
+                tooltipText: I18n.tr("Delete")
+                Accessible.name: tooltipText
+                onClicked: root.askDelete(row.modelData)
+            }
+        }
+
+        FocusRing {
+            visible: row.visualFocus
         }
     }
 
@@ -363,306 +492,170 @@ OverlayDialog {
         wrapMode: Text.Wrap
     }
 
-    Heading {
-        visible: !root.choosing && root.report !== null && !root.report.waiting
-        text: I18n.tr("Where its saves are")
+    // Where it saves on one side, its backups on the other; one above the other in a narrow window.
+    Grid {
+        id: panes
 
-        TextButton {
-            text: I18n.tr("Add a folder")
-            iconName: "add"
-            onClicked: root.addFolder()
-        }
-    }
+        readonly property bool sideBySide: width >= 680
+        readonly property real placesWidth: sideBySide ? Math.round(width * 0.38) : width
 
-    Column {
         width: parent.width
-        visible: !root.choosing && root.report !== null && !root.report.waiting
-        spacing: Theme.groupedListGap
-
-        Repeater {
-            model: root.choosing ? [] : root.report?.where ?? []
-
-            Rectangle {
-                id: placeRow
-
-                required property var modelData
-                readonly property var added: root.report?.folders.find(folder => folder.path === modelData.path) ?? null
-
-                width: parent.width
-                height: Theme.listItemTwoLineHeight
-                radius: Theme.groupedListInnerRadius
-                color: Theme.floatingWindowNestedSurface
-                Accessible.role: Accessible.ListItem
-                Accessible.name: modelData.path
-
-                DIcon {
-                    id: placeIcon
-
-                    anchors.left: parent.left
-                    anchors.leftMargin: Theme.spacingM
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: placeRow.added ? "create_new_folder" : "folder"
-                    size: Theme.iconSizeMedium
-                    color: placeRow.modelData.files > 0 ? Theme.primary : Theme.surfaceVariantText
-                }
-
-                Column {
-                    anchors.left: placeIcon.right
-                    anchors.leftMargin: Theme.spacingM
-                    anchors.right: placeButtons.left
-                    anchors.rightMargin: Theme.spacingS
-                    anchors.verticalCenter: parent.verticalCenter
-
-                    StyledText {
-                        width: parent.width
-                        text: Paths.shortenHome(placeRow.modelData.path)
-                        elide: Text.ElideMiddle
-                        wrapMode: Text.NoWrap
-                    }
-
-                    StyledText {
-                        width: parent.width
-                        text: (placeRow.modelData.files > 0 ? I18n.tr("Now: %1").arg(root.filesAndSize(placeRow.modelData.files, placeRow.modelData.bytes)) : placeRow.modelData.exists ? I18n.tr("No saves in it") : I18n.tr("Not there")) + (placeRow.added ? " · " + I18n.tr("Added by you") : "")
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.surfaceVariantText
-                        elide: Text.ElideRight
-                        wrapMode: Text.NoWrap
-                    }
-                }
-
-                Row {
-                    id: placeButtons
-
-                    anchors.right: parent.right
-                    anchors.rightMargin: Theme.spacingS
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Theme.spacingXS
-
-                    DActionButton {
-                        visible: placeRow.modelData.exists
-                        iconName: "folder_open"
-                        tooltipText: I18n.tr("Open folder")
-                        Accessible.name: tooltipText
-                        onClicked: Qt.openUrlExternally(Paths.fileUrl(placeRow.modelData.path))
-                    }
-
-                    DActionButton {
-                        visible: placeRow.added !== null
-                        iconName: "close"
-                        tooltipText: I18n.tr("Stop backing up this folder")
-                        Accessible.name: tooltipText
-                        onClicked: root.removeFolder(placeRow.added)
-                    }
-                }
-            }
-        }
-    }
-
-    StyledText {
-        width: parent.width
-        visible: root.report?.registry === true && !root.choosing
-        text: I18n.tr("Some of its data is in the registry, which is not backed up.")
-        font.pixelSize: Theme.fontSizeSmall
-        color: Theme.surfaceVariantText
-        wrapMode: Text.Wrap
-    }
-
-    Rectangle {
-        width: parent.width
-        height: 1
-        visible: !root.choosing && root.report !== null && !root.report.waiting
-        color: Theme.outlineVariant
-    }
-
-    Heading {
         visible: !root.choosing && root.report !== null
-        text: I18n.tr("Backups")
-        note: root.backups.length === 0 ? I18n.tr("None yet") : I18n.tr("The last %1 made after playing are kept. The others stay until you delete them.").arg(SettingsData.savesKept)
-
-        DButton {
-            variant: "tonal"
-            text: I18n.tr("Back up now")
-            enabled: root.canBackUp
-            onClicked: root.backUp()
-        }
-    }
-
-    Item {
-        id: backupsArea
-
-        readonly property real rowHeight: Theme.listItemTwoLineHeight
-        readonly property real cardWidth: Math.min(300, width * 0.4)
-
-        width: parent.width
-        height: Math.max(backupList.implicitHeight, root.chosenBackup ? card.implicitHeight : 0)
-        visible: !root.choosing && root.backups.length > 0
+        columns: sideBySide ? 2 : 1
+        columnSpacing: Theme.spacingL
+        rowSpacing: Theme.spacingL
 
         Column {
-            id: backupList
+            id: placesArea
 
-            width: parent.width - backupsArea.cardWidth - Theme.spacingM
-            spacing: Theme.groupedListGap
+            width: panes.placesWidth
+            visible: !root.report?.waiting
+            spacing: Theme.spacingS
 
-            Repeater {
-                model: root.choosing ? [] : root.backups
+            Heading {
+                text: I18n.tr("Where its saves are")
 
-                StyledButton {
-                    id: row
-
-                    required property var modelData
-                    required property int index
-                    readonly property bool chosen: index === root.chosenIndex
-
-                    width: parent.width
-                    height: backupsArea.rowHeight
-                    radius: Theme.groupedListInnerRadius
-                    color: chosen ? Theme.selectedContainer : Theme.floatingWindowNestedSurface
-                    Accessible.name: root.when(modelData.created) + ", " + root.kindLabel(modelData.kind ?? "")
-                    onActiveFocusChanged: {
-                        if (activeFocus)
-                            root.chosenIndex = index;
-                    }
-                    // Return and the gamepad's A put it back; a click only chooses it.
-                    onClicked: root.askPutBack(modelData)
-                    Keys.onDeletePressed: root.askDelete(modelData)
-
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: root.chosenIndex = row.index
-                    }
-
-                    DIcon {
-                        id: rowIcon
-
-                        anchors.left: parent.left
-                        anchors.leftMargin: Theme.spacingM
-                        anchors.verticalCenter: parent.verticalCenter
-                        name: "history"
-                        size: Theme.iconSizeMedium
-                        color: row.chosen ? Theme.primary : Theme.surfaceVariantText
-                    }
-
-                    Column {
-                        anchors.left: rowIcon.right
-                        anchors.leftMargin: Theme.spacingM
-                        anchors.right: parent.right
-                        anchors.rightMargin: Theme.spacingM
-                        anchors.verticalCenter: parent.verticalCenter
-
-                        StyledText {
-                            width: parent.width
-                            text: root.when(row.modelData.created)
-                            elide: Text.ElideRight
-                            wrapMode: Text.NoWrap
-                        }
-
-                        StyledText {
-                            width: parent.width
-                            text: root.kindLabel(row.modelData.kind ?? "") + (row.index === 0 ? " · " + I18n.tr("Latest") : "")
-                            font.pixelSize: Theme.fontSizeSmall
-                            color: Theme.surfaceVariantText
-                            elide: Text.ElideRight
-                            wrapMode: Text.NoWrap
-                        }
-                    }
-
-                    FocusRing {
-                        visible: row.visualFocus
-                    }
-                }
-            }
-        }
-
-        // The chosen backup, beside its row.
-        Rectangle {
-            id: card
-
-            readonly property real rowTop: root.chosenIndex * (backupsArea.rowHeight + backupList.spacing)
-
-            anchors.right: parent.right
-            width: backupsArea.cardWidth
-            implicitHeight: cardColumn.implicitHeight + Theme.spacingL * 2
-            height: implicitHeight
-            y: Math.max(0, Math.min(rowTop + backupsArea.rowHeight / 2 - height / 2, backupsArea.height - height))
-            visible: root.chosenBackup !== null
-            radius: Theme.cornerRadiusL
-            color: Theme.floatingWindowNestedSurface
-
-            Behavior on y {
-                NumberAnimation {
-                    duration: Theme.shortDuration
-                    easing.type: Easing.OutCubic
+                TextButton {
+                    text: I18n.tr("Add a folder")
+                    iconName: "add"
+                    onClicked: root.addFolder()
                 }
             }
 
             Column {
-                id: cardColumn
+                width: parent.width
+                visible: !root.choosing && root.report !== null && !root.report.waiting
+                spacing: Theme.groupedListGap
 
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: Theme.spacingL
-                spacing: Theme.spacingS
+                Repeater {
+                    model: root.choosing ? [] : root.report?.where ?? []
 
-                StyledText {
-                    width: parent.width
-                    text: root.chosenBackup ? root.when(root.chosenBackup.created) : ""
-                    font.pixelSize: Theme.fontSizeLarge
-                    wrapMode: Text.Wrap
-                }
+                    Rectangle {
+                        id: placeRow
 
-                Rectangle {
-                    readonly property bool lasting: !root.rotates(root.chosenBackup?.kind ?? "")
+                        required property var modelData
+                        readonly property var added: root.report?.folders.find(folder => folder.path === modelData.path) ?? null
 
-                    width: kindText.implicitWidth + Theme.spacingS * 2
-                    height: kindText.implicitHeight + Theme.spacingXXS * 2
-                    radius: height / 2
-                    color: lasting ? Theme.secondaryContainer : Theme.surfaceContainerHighest
+                        width: parent.width
+                        height: Theme.listItemTwoLineHeight
+                        radius: Theme.groupedListInnerRadius
+                        color: Theme.floatingWindowNestedSurface
+                        Accessible.role: Accessible.ListItem
+                        Accessible.name: modelData.path
 
-                    StyledText {
-                        id: kindText
+                        DIcon {
+                            id: placeIcon
 
-                        anchors.centerIn: parent
-                        text: root.kindLabel(root.chosenBackup?.kind ?? "")
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.weight: Theme.fontWeightMedium
-                        color: parent.lasting ? Theme.onSecondaryContainer : Theme.surfaceVariantText
+                            anchors.left: parent.left
+                            anchors.leftMargin: Theme.spacingM
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: placeRow.added ? "create_new_folder" : "folder"
+                            size: Theme.iconSizeMedium
+                            color: placeRow.modelData.files > 0 ? Theme.primary : Theme.surfaceVariantText
+                        }
+
+                        Column {
+                            anchors.left: placeIcon.right
+                            anchors.leftMargin: Theme.spacingM
+                            anchors.right: placeButtons.left
+                            anchors.rightMargin: Theme.spacingS
+                            anchors.verticalCenter: parent.verticalCenter
+
+                            StyledText {
+                                width: parent.width
+                                text: Paths.shortenHome(placeRow.modelData.path)
+                                elide: Text.ElideMiddle
+                                wrapMode: Text.NoWrap
+                            }
+
+                            StyledText {
+                                width: parent.width
+                                text: (placeRow.modelData.files > 0 ? I18n.tr("Now: %1").arg(root.filesAndSize(placeRow.modelData.files, placeRow.modelData.bytes)) : placeRow.modelData.exists ? I18n.tr("No saves in it") : I18n.tr("Not there")) + (placeRow.added ? " · " + I18n.tr("Added by you") : "")
+                                font.pixelSize: Theme.fontSizeSmall
+                                color: Theme.surfaceVariantText
+                                elide: Text.ElideRight
+                                wrapMode: Text.NoWrap
+                            }
+                        }
+
+                        Row {
+                            id: placeButtons
+
+                            anchors.right: parent.right
+                            anchors.rightMargin: Theme.spacingS
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: Theme.spacingXS
+
+                            DActionButton {
+                                visible: placeRow.modelData.exists
+                                iconName: "folder_open"
+                                tooltipText: I18n.tr("Open folder")
+                                Accessible.name: tooltipText
+                                onClicked: Qt.openUrlExternally(Paths.fileUrl(placeRow.modelData.path))
+                            }
+
+                            DActionButton {
+                                visible: placeRow.added !== null
+                                iconName: "close"
+                                tooltipText: I18n.tr("Stop backing up this folder")
+                                Accessible.name: tooltipText
+                                onClicked: root.removeFolder(placeRow.added)
+                            }
+                        }
                     }
                 }
+            }
 
-                StyledText {
-                    width: parent.width
-                    text: root.chosenBackup ? root.filesAndSize(root.chosenBackup.files, root.chosenBackup.bytes) + "\n" + (root.rotates(root.chosenBackup.kind ?? "") ? I18n.tr("Gives way to newer ones") : I18n.tr("Kept until you delete it")) : ""
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.surfaceVariantText
-                    wrapMode: Text.Wrap
-                }
+            StyledText {
+                width: parent.width
+                visible: root.report?.registry === true
+                text: I18n.tr("Some of its data is in the registry, which is not backed up.")
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.surfaceVariantText
+                wrapMode: Text.Wrap
+            }
+        }
 
-                Item {
-                    width: 1
-                    height: Theme.spacingS
-                }
+        Column {
+            id: backupsArea
 
-                // The rows take the gamepad's presses, so these are for the mouse.
-                DButton {
-                    width: parent.width
-                    activeFocusOnTab: false
-                    text: I18n.tr("Put this back")
-                    iconName: "settings_backup_restore"
-                    enabled: !root.working && !Games.isRunning(root.game?.id ?? "")
-                    onClicked: root.askPutBack(root.chosenBackup)
-                }
+            width: panes.sideBySide && !root.report?.waiting ? panes.width - panes.placesWidth - panes.columnSpacing : panes.width
+            spacing: Theme.spacingS
+
+            Heading {
+                text: I18n.tr("Backups")
+                note: root.backups.length === 0 ? I18n.tr("None yet") : ""
 
                 DButton {
-                    width: parent.width
-                    activeFocusOnTab: false
                     variant: "tonal"
-                    danger: true
-                    text: I18n.tr("Delete")
-                    iconName: "delete"
-                    enabled: !root.working
-                    onClicked: root.askDelete(root.chosenBackup)
+                    text: I18n.tr("Back up now")
+                    enabled: root.canBackUp
+                    onClicked: root.backUp()
                 }
+            }
+
+            Heading {
+                visible: root.automatic.length > 0
+                text: I18n.tr("Automatic")
+                note: I18n.tr("After playing and on the schedule · the last %1 are kept").arg(SettingsData.savesKept)
+            }
+
+            Repeater {
+                model: root.choosing ? [] : root.automatic
+
+                BackupRow {}
+            }
+
+            Heading {
+                visible: root.kept.length > 0
+                text: I18n.tr("Kept")
+                note: I18n.tr("Stay until you delete them")
+            }
+
+            Repeater {
+                model: root.choosing ? [] : root.kept
+
+                BackupRow {}
             }
         }
     }
