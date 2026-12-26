@@ -90,9 +90,14 @@ func (b *Backend) handleSavesStatus(_ context.Context, w *ipc.ConnWriter, req ip
 }
 
 func (b *Backend) handleSavesBackupAll(ctx context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	made, failed, err := b.backUpAllSavesNow(ctx)
+	respond(w, req, map[string]any{"made": made, "failed": failed}, err)
+}
+
+// backUpAllSavesNow lets go of the backup before the answer goes, so a request right after it is not turned away.
+func (b *Backend) backUpAllSavesNow(ctx context.Context) (int, []saves.Failure, error) {
 	if !b.backingUp.TryLock() {
-		respond(w, req, nil, errBackingUp)
-		return
+		return 0, nil, errBackingUp
 	}
 	defer b.backingUp.Unlock()
 	state := backupState{Running: true, What: "gameSaves"}
@@ -103,7 +108,7 @@ func (b *Backend) handleSavesBackupAll(ctx context.Context, w *ipc.ConnWriter, r
 		ended.Error = err.Error()
 	}
 	b.publishBackup(ended)
-	respond(w, req, map[string]any{"made": made, "failed": failed}, err)
+	return made, failed, err
 }
 
 // handleSavesPutBack puts back the backups of games' saves that a restore brought from elsewhere.
