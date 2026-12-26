@@ -48,6 +48,8 @@ SettingsPage {
             settingKey: "coverWidth"
             minimum: Theme.coverWidthMin
             maximum: Theme.coverWidthMax
+            step: Theme.coverWidthStep
+            showStops: true
             unit: "px"
         }
     }

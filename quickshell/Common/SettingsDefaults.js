@@ -9,7 +9,7 @@ var DEFAULTS = {
     installDir: "",
     prefixesDir: "",
     runnersDir: "",
-    coverWidth: 176,
+    coverWidth: 180,
     sortBy: "name",
     viewMode: "cover",
     startFullscreen: false,
