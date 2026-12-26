@@ -26,7 +26,7 @@ FloatingWindow {
     readonly property int runnersSettings: 3
     readonly property int systemSettings: 5
     // The gamepad moves in the first one open, so one that opens over another comes before it.
-    readonly property var dialogs: [artwork.item, editor.item, discarding.item, installer.item, importer.item, components.item, collection.item, ungrouping.item, prefixDeletion.item, removal.item, steamClosing.item, savesDialog.item?.confirmItem, savesDialog.item, library.toolbar.downloadsPopup, settings.item?.page?.dialog].filter(dialog => !!dialog)
+    readonly property var dialogs: [artwork.item, editor.item, discarding.item, installer.item, importer.item, components.item, collection.item, ungrouping.item, prefixDeletion.item, removal.item, steamClosing.item, savesDialog.item?.confirmItem, savesDialog.item, logDialog.item, library.toolbar.downloadsPopup, settings.item?.page?.dialog].filter(dialog => !!dialog)
     readonly property var game: gameId ? Games.find(gameId) : null
     readonly property bool onLibrary: !settingsOpen && !game
     // The game page stays until it has shrunk back into the library.
@@ -382,6 +382,7 @@ FloatingWindow {
             onComponentsRequested: game => components.get().show(game)
             onCollectionRequested: game => collection.get().create(game)
             onSavesRequested: game => savesDialog.get().show(game)
+            onLogsRequested: game => logDialog.get().show(game)
             onPrefixDeletionRequested: game => prefixDeletion.get().ask(game)
             onRenameRequested: name => collection.get().rename(name)
             onDeleteRequested: name => ungrouping.get().ask(name)
@@ -428,6 +429,7 @@ FloatingWindow {
                     onRemoveRequested: removal.get().ask(window.game)
                     onCollectionRequested: collection.get().create(window.game)
                     onSavesRequested: savesDialog.get().show(window.game)
+                    onLogsRequested: logDialog.get().show(window.game)
                     onSettingsRequested: window.openSettings(window.artworkSettings)
                 }
             }
@@ -567,6 +569,11 @@ FloatingWindow {
             sourceComponent: SavesDialog {}
         }
 
+        OnDemand {
+            id: logDialog
+
+            sourceComponent: LogDialog {}
+        }
 
         OnDemand {
             id: importer

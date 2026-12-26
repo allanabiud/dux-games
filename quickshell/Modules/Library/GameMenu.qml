@@ -21,6 +21,7 @@ DMenu {
     signal componentsRequested(var game)
     signal collectionRequested(var game)
     signal savesRequested(var game)
+    signal logsRequested(var game)
     signal prefixDeletionRequested(var game)
 
     // Where the game's artwork is, which the menu stays beside.
@@ -88,6 +89,22 @@ DMenu {
             iconName: "folder_open"
             text: I18n.tr("Open prefix folder")
             run: game => Qt.openUrlExternally(Paths.fileUrl(game.prefix))
+        }
+    }
+
+    readonly property DMenu logs: DMenu {
+        parent: root.parent
+
+        Action {
+            iconName: "folder_open"
+            text: I18n.tr("Open logs")
+            run: game => Qt.openUrlExternally(Paths.fileUrl(game.logs))
+        }
+
+        Action {
+            iconName: "subject"
+            text: root.running ? I18n.tr("Live logs") : I18n.tr("Last run's log")
+            run: game => root.logsRequested(game)
         }
     }
 
@@ -168,11 +185,14 @@ DMenu {
         run: game => Qt.openUrlExternally(Paths.fileUrl(game.dir || game.exec.replace(/\/[^\/]*$/, "")))
     }
 
-    Action {
+    MenuAction {
+        id: logsRow
+
         visible: !!root.game?.logs
         iconName: "description"
-        text: I18n.tr("Open logs")
-        run: game => Qt.openUrlExternally(Paths.fileUrl(game.logs))
+        text: I18n.tr("Logs")
+        submenu: true
+        onClicked: root.openSubmenu(root.logs, logsRow)
     }
 
     MenuAction {
