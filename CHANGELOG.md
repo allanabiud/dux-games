@@ -5,6 +5,12 @@
 ### New Features
 
 - Last played shows the time as well as the day.
+- The saves dialog lists the backups with the chosen one beside them. With a gamepad, A puts it back, Y deletes it and Start backs up now.
+
+### Fixes
+
+- The gamepad reaches every row of a long dialog, before the buttons at its bottom.
+- Deleting a prefix with read-only folders in it, as some games and installers leave, deletes all of it instead of stopping halfway, so the next start makes the prefix again.
 
 ## v0.3.5 (2026-12-26)
 
