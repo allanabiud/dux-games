@@ -23,6 +23,11 @@ OverlayDialog {
     property bool choosing: false
     property var names: []
     readonly property var backups: report?.backups ?? []
+    property int chosenIndex: 0
+    readonly property var chosenBackup: backups[Math.min(chosenIndex, backups.length - 1)] ?? null
+    readonly property bool onBackup: contentItem.Window.activeFocusItem?.parent === backupList
+    // The gamepad's buttons while a backup is chosen; MainWindow shows them in the hints.
+    readonly property var padHints: onBackup ? [["accept", I18n.tr("Put back")], ["menu", I18n.tr("Delete")], ["settings", I18n.tr("Back up now")], ["back", I18n.tr("Close")]] : [["accept", I18n.tr("Select")], ["settings", I18n.tr("Back up now")], ["back", I18n.tr("Close")]]
     readonly property alias confirmItem: confirming.item
 
     function show(target) {
@@ -31,6 +36,7 @@ OverlayDialog {
         failure = "";
         notice = "";
         choosing = false;
+        chosenIndex = 0;
         open();
         load();
     }
@@ -95,6 +101,7 @@ OverlayDialog {
     }
 
     // The manifest's match is not used when the folders added by hand are the only places looked in.
+    readonly property bool canBackUp: !loading && !working && (report?.files.length ?? 0) > 0
     readonly property bool ownFolders: (report?.folders.length ?? 0) > 0 && !report.covered
 
     // Where the places it looks in come from.
@@ -215,6 +222,28 @@ OverlayDialog {
         return report.covered ? I18n.tr("Known as %1: %2.").arg(report.entry).arg(found) : found + ".";
     }
 
+    // Only the backups made after playing or automatically give way to newer ones.
+    function rotates(kind) {
+        return kind === "" || kind === "play" || kind === "auto";
+    }
+
+    // Y deletes the chosen backup and Start makes one.
+    function padAction(action) {
+        switch (action) {
+        case "menu":
+            if (!onBackup || !chosenBackup)
+                return false;
+            askDelete(chosenBackup);
+            return true;
+        case "settings":
+            if (choosing || !canBackUp)
+                return false;
+            backUp();
+            return true;
+        }
+        return false;
+    }
+
     // Why a backup was made, as the backend records it.
     function kindLabel(kind) {
         switch (kind) {
@@ -231,7 +260,7 @@ OverlayDialog {
     }
 
     title: game ? I18n.tr("Saves of %1").arg(game.name) : I18n.tr("Saves")
-    maximumWidth: 680
+    maximumWidth: 820
     cancelText: I18n.tr("Close")
 
     component Heading: Item {
@@ -429,6 +458,22 @@ OverlayDialog {
         }
     }
 
+    StyledText {
+        width: parent.width
+        visible: root.report?.registry === true && !root.choosing
+        text: I18n.tr("Some of its data is in the registry, which is not backed up.")
+        font.pixelSize: Theme.fontSizeSmall
+        color: Theme.surfaceVariantText
+        wrapMode: Text.Wrap
+    }
+
+    Rectangle {
+        width: parent.width
+        height: 1
+        visible: !root.choosing && root.report !== null && !root.report.waiting
+        color: Theme.outlineVariant
+    }
+
     Heading {
         visible: !root.choosing && root.report !== null
         text: I18n.tr("Backups")
@@ -437,113 +482,189 @@ OverlayDialog {
         DButton {
             variant: "tonal"
             text: I18n.tr("Back up now")
-            enabled: !root.loading && !root.working && (root.report?.files.length ?? 0) > 0
+            enabled: root.canBackUp
             onClicked: root.backUp()
         }
     }
 
-    Column {
+    Item {
+        id: backupsArea
+
+        readonly property real rowHeight: Theme.listItemTwoLineHeight
+        readonly property real cardWidth: Math.min(300, width * 0.4)
+
         width: parent.width
-        visible: !root.choosing
-        spacing: Theme.groupedListGap
+        height: Math.max(backupList.implicitHeight, root.chosenBackup ? card.implicitHeight : 0)
+        visible: !root.choosing && root.backups.length > 0
 
-        Repeater {
-            model: root.choosing ? [] : root.backups
+        Column {
+            id: backupList
 
-            Rectangle {
-                id: row
+            width: parent.width - backupsArea.cardWidth - Theme.spacingM
+            spacing: Theme.groupedListGap
 
-                required property var modelData
-                required property int index
+            Repeater {
+                model: root.choosing ? [] : root.backups
 
-                width: parent.width
-                height: Theme.listItemTwoLineHeight
-                radius: Theme.groupedListInnerRadius
-                color: Theme.floatingWindowNestedSurface
-                Accessible.role: Accessible.ListItem
-                Accessible.name: root.when(modelData.created)
+                StyledButton {
+                    id: row
 
-                Column {
-                    anchors.left: parent.left
-                    anchors.leftMargin: Theme.spacingM
-                    anchors.right: putBack.left
-                    anchors.rightMargin: Theme.spacingS
-                    anchors.verticalCenter: parent.verticalCenter
+                    required property var modelData
+                    required property int index
+                    readonly property bool chosen: index === root.chosenIndex
 
-                    Row {
-                        width: parent.width
-                        spacing: Theme.spacingS
+                    width: parent.width
+                    height: backupsArea.rowHeight
+                    radius: Theme.groupedListInnerRadius
+                    color: chosen ? Theme.selectedContainer : Theme.floatingWindowNestedSurface
+                    Accessible.name: root.when(modelData.created) + ", " + root.kindLabel(modelData.kind ?? "")
+                    onActiveFocusChanged: {
+                        if (activeFocus)
+                            root.chosenIndex = index;
+                    }
+                    // Return and the gamepad's A put it back; a click only chooses it.
+                    onClicked: root.askPutBack(modelData)
+                    Keys.onDeletePressed: root.askDelete(modelData)
+
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: root.chosenIndex = row.index
+                    }
+
+                    DIcon {
+                        id: rowIcon
+
+                        anchors.left: parent.left
+                        anchors.leftMargin: Theme.spacingM
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "history"
+                        size: Theme.iconSizeMedium
+                        color: row.chosen ? Theme.primary : Theme.surfaceVariantText
+                    }
+
+                    Column {
+                        anchors.left: rowIcon.right
+                        anchors.leftMargin: Theme.spacingM
+                        anchors.right: parent.right
+                        anchors.rightMargin: Theme.spacingM
+                        anchors.verticalCenter: parent.verticalCenter
 
                         StyledText {
-                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width
                             text: root.when(row.modelData.created)
+                            elide: Text.ElideRight
                             wrapMode: Text.NoWrap
                         }
 
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: kindText.implicitWidth + Theme.spacingS * 2
-                            height: kindText.implicitHeight + Theme.spacingXXS * 2
-                            radius: height / 2
-                            color: row.modelData.kind === "you" || row.modelData.kind === "restore" || row.modelData.kind === "prefix" ? Theme.secondaryContainer : Theme.surfaceContainerHighest
-
-                            StyledText {
-                                id: kindText
-                                anchors.centerIn: parent
-                                text: root.kindLabel(row.modelData.kind ?? "")
-                                font.pixelSize: Theme.fontSizeSmall
-                                font.weight: Theme.fontWeightMedium
-                                color: row.modelData.kind === "you" || row.modelData.kind === "restore" || row.modelData.kind === "prefix" ? Theme.onSecondaryContainer : Theme.surfaceVariantText
-                            }
+                        StyledText {
+                            width: parent.width
+                            text: root.kindLabel(row.modelData.kind ?? "") + (row.index === 0 ? " · " + I18n.tr("Latest") : "")
+                            font.pixelSize: Theme.fontSizeSmall
+                            color: Theme.surfaceVariantText
+                            elide: Text.ElideRight
+                            wrapMode: Text.NoWrap
                         }
                     }
 
-                    StyledText {
-                        width: parent.width
-                        text: root.filesAndSize(row.modelData.files, row.modelData.bytes) + (row.index === 0 ? " · " + I18n.tr("Latest") : "")
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.surfaceVariantText
-                        elide: Text.ElideRight
-                        wrapMode: Text.NoWrap
-                    }
-                }
-
-                Row {
-                    id: putBack
-
-                    anchors.right: parent.right
-                    anchors.rightMargin: Theme.spacingS
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Theme.spacingXS
-
-                    DButton {
-                        variant: "tonal"
-                        text: I18n.tr("Put back")
-                        enabled: !root.working && !Games.isRunning(root.game?.id ?? "")
-                        onClicked: root.askPutBack(row.modelData)
-                    }
-
-                    DActionButton {
-                        anchors.verticalCenter: parent.verticalCenter
-                        iconName: "delete"
-                        iconColor: Theme.error
-                        tooltipText: I18n.tr("Delete")
-                        Accessible.name: tooltipText
-                        onClicked: root.askDelete(row.modelData)
+                    FocusRing {
+                        visible: row.visualFocus
                     }
                 }
             }
         }
-    }
 
-    StyledText {
-        width: parent.width
-        visible: root.report?.registry === true && !root.choosing
-        text: I18n.tr("Some of its data is in the registry, which is not backed up.")
-        topPadding: Theme.spacingS
-        font.pixelSize: Theme.fontSizeSmall
-        color: Theme.surfaceVariantText
-        wrapMode: Text.Wrap
+        // The chosen backup, beside its row.
+        Rectangle {
+            id: card
+
+            readonly property real rowTop: root.chosenIndex * (backupsArea.rowHeight + backupList.spacing)
+
+            anchors.right: parent.right
+            width: backupsArea.cardWidth
+            implicitHeight: cardColumn.implicitHeight + Theme.spacingL * 2
+            height: implicitHeight
+            y: Math.max(0, Math.min(rowTop + backupsArea.rowHeight / 2 - height / 2, backupsArea.height - height))
+            visible: root.chosenBackup !== null
+            radius: Theme.cornerRadiusL
+            color: Theme.floatingWindowNestedSurface
+
+            Behavior on y {
+                NumberAnimation {
+                    duration: Theme.shortDuration
+                    easing.type: Easing.OutCubic
+                }
+            }
+
+            Column {
+                id: cardColumn
+
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: Theme.spacingL
+                spacing: Theme.spacingS
+
+                StyledText {
+                    width: parent.width
+                    text: root.chosenBackup ? root.when(root.chosenBackup.created) : ""
+                    font.pixelSize: Theme.fontSizeLarge
+                    wrapMode: Text.Wrap
+                }
+
+                Rectangle {
+                    readonly property bool lasting: !root.rotates(root.chosenBackup?.kind ?? "")
+
+                    width: kindText.implicitWidth + Theme.spacingS * 2
+                    height: kindText.implicitHeight + Theme.spacingXXS * 2
+                    radius: height / 2
+                    color: lasting ? Theme.secondaryContainer : Theme.surfaceContainerHighest
+
+                    StyledText {
+                        id: kindText
+
+                        anchors.centerIn: parent
+                        text: root.kindLabel(root.chosenBackup?.kind ?? "")
+                        font.pixelSize: Theme.fontSizeSmall
+                        font.weight: Theme.fontWeightMedium
+                        color: parent.lasting ? Theme.onSecondaryContainer : Theme.surfaceVariantText
+                    }
+                }
+
+                StyledText {
+                    width: parent.width
+                    text: root.chosenBackup ? root.filesAndSize(root.chosenBackup.files, root.chosenBackup.bytes) + "\n" + (root.rotates(root.chosenBackup.kind ?? "") ? I18n.tr("Gives way to newer ones") : I18n.tr("Kept until you delete it")) : ""
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.surfaceVariantText
+                    wrapMode: Text.Wrap
+                }
+
+                Item {
+                    width: 1
+                    height: Theme.spacingS
+                }
+
+                // The rows take the gamepad's presses, so these are for the mouse.
+                DButton {
+                    width: parent.width
+                    activeFocusOnTab: false
+                    text: I18n.tr("Put this back")
+                    iconName: "settings_backup_restore"
+                    enabled: !root.working && !Games.isRunning(root.game?.id ?? "")
+                    onClicked: root.askPutBack(root.chosenBackup)
+                }
+
+                DButton {
+                    width: parent.width
+                    activeFocusOnTab: false
+                    variant: "tonal"
+                    danger: true
+                    text: I18n.tr("Delete")
+                    iconName: "delete"
+                    enabled: !root.working
+                    onClicked: root.askDelete(root.chosenBackup)
+                }
+            }
+        }
     }
 
     DSearchField {
