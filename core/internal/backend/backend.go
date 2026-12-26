@@ -238,6 +238,7 @@ func (b *Backend) routes() *ipc.Mux {
 	mux.Handle("games.setCollections", b.handleSetCollections)
 	mux.Handle("collections.rename", b.handleRenameCollection)
 	mux.Handle("games.remove", b.handleRemove)
+	mux.Handle("games.deletePrefix", b.handleDeletePrefix)
 	mux.Handle("games.launch", b.handleLaunch)
 	mux.Handle("games.stop", b.handleStop)
 	mux.Handle("steam.add", b.handleSteamAdd)
@@ -294,15 +295,24 @@ func (b *Backend) routes() *ipc.Mux {
 
 type listedGame struct {
 	library.Game
-	OwnsPrefix bool   `json:"ownsPrefix,omitempty"`
-	Logs       string `json:"logs,omitempty"`
+	Logs string `json:"logs,omitempty"`
 	// HasPrefix is false until the game or a tool was started once.
 	HasPrefix bool `json:"hasPrefix,omitempty"`
+	// SharingPrefix names the other games that use the prefix, which deleting it takes from them too.
+	SharingPrefix []string `json:"sharingPrefix,omitempty"`
 	InSteam   bool `json:"inSteam,omitempty"`
 	// SteamOutdated is set when the name or artwork in Steam is not the game's any more.
 	SteamOutdated bool `json:"steamOutdated,omitempty"`
 	// Gone is set when the game's files or its launcher's entry are not there any more.
 	Gone bool `json:"gone,omitempty"`
+}
+
+func names(games []library.Game) []string {
+	out := make([]string, 0, len(games))
+	for _, g := range games {
+		out = append(out, g.Name)
+	}
+	return out
 }
 
 func (b *Backend) snapshot() map[string]any {
@@ -313,9 +323,9 @@ func (b *Backend) snapshot() map[string]any {
 		entry, listed := inSteam[game.ID]
 		games = append(games, listedGame{
 			Game:          game,
-			OwnsPrefix:    b.library.OwnsPrefix(game.ID),
 			Logs:          logs[game.ID],
 			HasPrefix:     game.Prefix != "" && compat.IsPrefix(game.Prefix),
+			SharingPrefix: names(b.library.SharingPrefix(game.ID)),
 			InSteam:       listed,
 			SteamOutdated: listed && entry.Outdated(game),
 			Gone:          gone[game.ID],

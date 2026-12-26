@@ -47,7 +47,7 @@ Packages for Arch, Fedora, Debian and Ubuntu. `stage.sh` puts together what they
 - Keep it simple. Do not overcomplicate things.
 - Resource usage matters. This runs beside games. Audit any change for idle CPU, timers, extra processes and retained memory. The window lets go of its artwork while a game runs or ends its whole process, and nothing should poll while idle. Menus and dialogs of the main window go in an `OnDemand`, which builds them when `get()` first asks for them.
 - `core` and `quickshell` share the socket protocol. Changing one means checking the other.
-- Never modify, move or delete a game's own files. The only exceptions are setting the executable bit, deleting a prefix made for one game, and putting back a game's saves, each after the user agreed. Saves are backed up before they are replaced or their prefix deleted.
+- Never modify, move or delete a game's own files. The only exceptions are setting the executable bit, deleting a Windows game's prefix, and putting back a game's saves, each after the user agreed. Saves are backed up before they are replaced, and before a prefix is deleted unless the user turned that off.
 - Everything has to work with mouse, keyboard and gamepad. See below.
 - QML uses Theme tokens instead of hardcoded colors, spacing or other constants.
 - Use the D* widgets in DCommon/ instead of raw ListView/Flickable/ScrollView. Do not edit DCommon/ here, it belongs to dux-qml-common.

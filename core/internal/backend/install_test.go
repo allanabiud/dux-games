@@ -72,7 +72,7 @@ func TestInstallAndAdd(t *testing.T) {
 		"name": "Fun", "exec": done.Choices[0].Exec, "platform": "windows", "prefix": done.Prefix, "dlls": map[string]string{"winhttp": "n,b"},
 	}})["id"].(string)
 	assert.Equal(t, done.ID, id)
-	assert.True(t, b.library.OwnsPrefix(id))
+	assert.Empty(t, b.library.SharingPrefix(id))
 	assert.Nil(t, b.setup.get())
 	assert.NoFileExists(t, b.setup.file)
 	_, failure := request(t, b, "install.discard", nil)

@@ -109,7 +109,7 @@ func TestWindowsGamesGetAPrefix(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, version(), `"version": 2`)
 	assert.Equal(t, filepath.Join(dir, "prefixes", "ori-blind-forest-"+first.ID), first.Prefix)
-	assert.True(t, l.OwnsPrefix(first.ID))
+	assert.Empty(t, l.SharingPrefix(first.ID))
 
 	first.Name = "Renamed"
 	renamed, err := l.Save(first)
@@ -118,8 +118,8 @@ func TestWindowsGamesGetAPrefix(t *testing.T) {
 
 	second, err := l.Save(Game{Name: "../..", Exec: exe, Platform: Windows, Prefix: first.Prefix})
 	require.NoError(t, err)
-	assert.False(t, l.OwnsPrefix(first.ID))
-	assert.False(t, l.OwnsPrefix(second.ID))
+	assert.Equal(t, []string{"../.."}, names(l.SharingPrefix(first.ID)))
+	assert.Equal(t, []string{"Renamed"}, names(l.SharingPrefix(second.ID)))
 	assert.Equal(t, "game", slug(second.Name))
 }
 
@@ -134,7 +134,7 @@ func TestNewPrefixGoesWhereItIsWanted(t *testing.T) {
 
 	added, err := l.Add(id, Game{Name: "Game", Exec: exe, Platform: Windows, Prefix: prefix, Dlls: map[string]string{"winhttp": "n,b"}})
 	require.NoError(t, err)
-	assert.True(t, l.OwnsPrefix(id))
+	assert.Equal(t, prefix, added.Prefix)
 	added.Dlls = map[string]string{"dxgi.dll": ""}
 	saved, err := l.Save(added)
 	require.NoError(t, err)
@@ -153,4 +153,12 @@ func TestWindowsGamesNeedAWindowsProgram(t *testing.T) {
 	assert.ErrorContains(t, err, ".exe")
 	_, err = l.Save(Game{Name: "x", Exec: gameFile(t), Platform: "amiga"})
 	assert.Error(t, err)
+}
+
+func names(games []Game) []string {
+	out := []string{}
+	for _, g := range games {
+		out = append(out, g.Name)
+	}
+	return out
 }

@@ -252,14 +252,14 @@ func (l *Library) setPrefix(g *Game) {
 	}
 }
 
-// OwnsPrefix is whether the prefix was made for this game, and no other one uses it.
-func (l *Library) OwnsPrefix(id string) bool {
+// SharingPrefix lists the other games whose prefix is the game's or inside it, which deleting it would take too.
+func (l *Library) SharingPrefix(id string) []Game {
 	games := l.List()
 	i := slices.IndexFunc(games, func(g Game) bool { return g.ID == id })
-	if i < 0 || !strings.HasSuffix(games[i].Prefix, "-"+id) {
-		return false
+	if i < 0 || games[i].Prefix == "" {
+		return nil
 	}
-	return !slices.ContainsFunc(games, func(g Game) bool { return g.ID != id && within(g.Prefix, games[i].Prefix) })
+	return slices.DeleteFunc(games, func(g Game) bool { return g.ID == id || !within(g.Prefix, games[i].Prefix) })
 }
 
 func within(path, dir string) bool {
