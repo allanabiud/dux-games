@@ -68,7 +68,7 @@ Packages for Arch, Fedora, Debian and Ubuntu. `stage.sh` puts together what they
 - `PadKeyboard.qml` types into the focused field, which keeps the focus. Pages and dialogs leave `Gamepad.bottomInset` free at the bottom, which the keyboard or the bar of button hints covers. Hints go in that bar (`PadHints.qml`, set in MainWindow), shown only while `Gamepad.hinting`, with buttons drawn by `PadButton`.
 - Use `MenuAction` for menu rows, not `DMenuItem`. A `DMenuItem` keeps the focus after a click, so Return runs it again the next time the menu opens.
 - A new dialog goes into the `dialogs` list in MainWindow, which the gamepad follows. It moves in the first one open, so a dialog that opens over another comes before it.
-- Dropdowns open in a window of their own, so the gamepad changes their value in place.
+- Dropdowns open in a window of their own, so the gamepad changes their value in place: left and right, or A. Left and right go to a control right beside a dropdown instead, so put dropdowns one above the other rather than side by side.
 
 ## Names
 
