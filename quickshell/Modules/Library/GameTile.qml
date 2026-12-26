@@ -120,45 +120,23 @@ Item {
             visible: status === Image.Ready && art.hasArt
         }
 
-        // The platform, and the day the game was last played while it is the one hovered or chosen; a cover has no
-        // room for the time.
+        // A Windows game says so; the bar below the library tells when a game was last played.
         Rectangle {
-            readonly property bool told: !root.small && root.marked && !root.running
-
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.margins: root.small ? Theme.spacingXS : Theme.spacingS
-            width: Math.min(badge.implicitWidth + Theme.spacingS, parent.width - star.size - Theme.spacingL * 2)
-            height: logo.size + Theme.spacingS
+            width: logo.size + Theme.spacingS
+            height: width
             radius: height / 2
-            clip: true
             color: Theme.withAlpha(Theme.hostSurface, 0.75)
-            visible: Games.isWindows(root.game) || told
+            visible: Games.isWindows(root.game)
 
-            Row {
-                id: badge
+            PlatformLogo {
+                id: logo
 
-                anchors.verticalCenter: parent.verticalCenter
-                x: Theme.spacingS / 2
-                spacing: Theme.spacingXS
-
-                PlatformLogo {
-                    id: logo
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: Games.isWindows(root.game)
-                    game: root.game
-                    size: root.small ? 10 : 14
-                }
-
-                StyledText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: parent.parent.told
-                    rightPadding: Theme.spacingXS
-                    leftPadding: logo.visible ? 0 : Theme.spacingXS
-                    text: root.game.lastPlayed ? I18n.tr("Last played %1").arg(Games.day(root.game.lastPlayed * 1000)) : I18n.tr("Not played yet")
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.surfaceText
-                }
+                anchors.centerIn: parent
+                game: root.game
+                size: root.small ? 10 : 14
             }
         }
 
