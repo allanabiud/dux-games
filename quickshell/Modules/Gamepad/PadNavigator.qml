@@ -192,6 +192,10 @@ Item {
                 return;
             }
         }
+        // A dialog of several areas keeps the moves inside one, given a way to step within an area.
+        const dialog = at.name === "form" ? dialogs.find(dialog => dialog.visible) : null;
+        if (typeof dialog?.padMove === "function" && dialog.padMove(action, area => step(area, action)))
+            return;
         step(at.scope, action);
     }
 
