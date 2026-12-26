@@ -10,13 +10,12 @@ Column {
     id: root
 
     property var build: null
-    // The installed build, which shows with its update and removal instead.
+    // The installed build, which shows with its removal instead.
     property var runner: null
     property string about: ""
     readonly property bool installed: build !== null && Runners.runners.some(runner => runner.name === build.name)
     readonly property bool loading: build !== null && Downloads.names.includes(build.name)
 
-    signal updating
     signal removeAsked(var runner)
 
     visible: build !== null || runner !== null
@@ -29,7 +28,6 @@ Column {
             "name": ""
         }
         marked: true
-        onUpdating: root.updating()
         onRemoveAsked: runner => root.removeAsked(runner)
     }
 

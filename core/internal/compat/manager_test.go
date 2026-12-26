@@ -192,7 +192,7 @@ func TestInstallUseAndRemove(t *testing.T) {
 	assert.True(t, builds[0].Newest)
 	assert.False(t, builds[1].Newest)
 
-	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1", ""))
+	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1"))
 	assert.Empty(t, waitDone(t, m).Error)
 	home := filepath.Join(m.runnersDir, "GE-Proton9-1")
 	linked, err := os.ReadFile(filepath.Join(home, "files/lib/b.so"))
@@ -200,7 +200,7 @@ func TestInstallUseAndRemove(t *testing.T) {
 	assert.Len(t, linked, 4096)
 	assert.Len(t, m.List(), 2)
 	assert.Equal(t, home, m.Default(m.List()))
-	assert.ErrorContains(t, m.Install(t.Context(), "GE-Proton9-1", ""), "already installed")
+	assert.ErrorContains(t, m.Install(t.Context(), "GE-Proton9-1"), "already installed")
 	assert.NoFileExists(t, m.partFile("GE-Proton9-1"))
 
 	require.NoError(t, m.SetDefault(Wine))
@@ -235,7 +235,7 @@ func TestInterruptedDownloadGoesOn(t *testing.T) {
 		assert.Equal(t, "bytes="+strconv.Itoa(600<<10)+"-", r.Header.Get("Range"))
 		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(github.proton))
 	}
-	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1", ""))
+	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1"))
 	assert.Empty(t, waitDone(t, m).Error)
 	assert.EqualValues(t, 3, github.requests.Load())
 	assert.Len(t, m.List(), 2)
@@ -244,14 +244,14 @@ func TestInterruptedDownloadGoesOn(t *testing.T) {
 func TestDamagedDownloadIsNotUnpacked(t *testing.T) {
 	m, github := setupManager(t, pack(t, true, protonEntries("x")...))
 	github.sum = sum([]byte("something else"))
-	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1", ""))
+	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1"))
 	assert.Contains(t, waitDone(t, m).Error, "damaged")
 	assert.Len(t, m.List(), 1)
 	assert.NoFileExists(t, m.partFile("GE-Proton9-1"))
 	assert.Equal(t, StageFailed, m.Downloads()[0].Stage)
 
 	m.find("GE-Proton9-1").build.sha256 = sum(github.proton)
-	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1", ""))
+	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1"))
 	assert.Equal(t, Download{}, waitDone(t, m))
 	assert.Len(t, m.List(), 2)
 }
@@ -259,7 +259,7 @@ func TestDamagedDownloadIsNotUnpacked(t *testing.T) {
 func TestCancelStopsAndCleansUp(t *testing.T) {
 	m, github := setupManager(t, pack(t, true, protonEntries(noise(600<<10))...))
 	github.serve = slowly(github)
-	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1", ""))
+	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1"))
 	waitHalf(t, m, github)
 	m.Cancel("GE-Proton9-1")
 	assert.Empty(t, m.Downloads())
@@ -270,7 +270,7 @@ func TestCancelStopsAndCleansUp(t *testing.T) {
 func TestPausedDownloadGoesOnAfterARestart(t *testing.T) {
 	m, github := setupManager(t, pack(t, true, protonEntries(noise(600<<10))...))
 	github.serve = slowly(github)
-	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1", ""))
+	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1"))
 	waitHalf(t, m, github)
 	require.NoError(t, m.Pause("GE-Proton9-1"))
 	assert.Error(t, m.Pause("GE-Proton9-1"))
@@ -289,7 +289,7 @@ func TestPausedDownloadGoesOnAfterARestart(t *testing.T) {
 		assert.Equal(t, "bytes="+strconv.Itoa(len(github.proton)/2)+"-", r.Header.Get("Range"))
 		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(github.proton))
 	}
-	require.NoError(t, again.Install(t.Context(), "GE-Proton9-1", ""))
+	require.NoError(t, again.Install(t.Context(), "GE-Proton9-1"))
 	assert.Equal(t, Download{}, waitDone(t, again))
 	assert.Len(t, again.List(), 2)
 }
@@ -301,9 +301,9 @@ func TestTwoDownloadsAtOnce(t *testing.T) {
 		<-hold
 		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(github.proton))
 	}
-	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1", ""))
-	require.NoError(t, m.Install(t.Context(), "GE-Proton9-0", ""))
-	require.NoError(t, m.Install(t.Context(), "GE-Proton9-0", ""))
+	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1"))
+	require.NoError(t, m.Install(t.Context(), "GE-Proton9-0"))
+	require.NoError(t, m.Install(t.Context(), "GE-Proton9-0"))
 	assert.Len(t, m.Downloads(), 2)
 	close(hold)
 	assert.Equal(t, Download{}, waitDone(t, m))
@@ -314,11 +314,11 @@ func TestPauseAndResumeQuickly(t *testing.T) {
 	m, github := setupManager(t, pack(t, true, protonEntries(noise(600<<10))...))
 	github.serve = slowly(github)
 	for range 20 {
-		require.NoError(t, m.Install(t.Context(), "GE-Proton9-1", ""))
+		require.NoError(t, m.Install(t.Context(), "GE-Proton9-1"))
 		require.NoError(t, m.Pause("GE-Proton9-1"))
 	}
 	github.serve = nil
-	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1", ""))
+	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1"))
 	assert.Equal(t, Download{}, waitDone(t, m))
 	assert.Len(t, m.List(), 2)
 	assert.NotZero(t, github.requests.Load())
@@ -327,7 +327,7 @@ func TestPauseAndResumeQuickly(t *testing.T) {
 func TestBuildStaysWhenSetupFails(t *testing.T) {
 	m, _ := setupManager(t, pack(t, true, protonEntries("x")...))
 	m.setup = func(context.Context, string, string) error { return errors.New("offline") }
-	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1", ""))
+	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1"))
 	assert.Equal(t, Download{}, waitDone(t, m))
 	assert.Len(t, m.List(), 2)
 }
@@ -346,7 +346,7 @@ func TestGetsUmuWhenThereIsNone(t *testing.T) {
 	m.umuSource = Build{Name: "umu", Size: int64(len(umu)), url: m.api + "/file?umu", sha256: sum(umu)}
 	var used string
 	m.setup = func(_ context.Context, umu, _ string) error { used = umu; return nil }
-	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1", ""))
+	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1"))
 	assert.Empty(t, waitDone(t, m).Error)
 	assert.Equal(t, m.ownUmu, used)
 	path, err := m.umu()
@@ -403,7 +403,7 @@ func TestBuildsStayListedWhenTheFolderChanges(t *testing.T) {
 	m, _ := setupManager(t, pack(t, true, protonEntries(noise(4096))...))
 	elsewhere := t.TempDir()
 	m.Folder = func() string { return elsewhere }
-	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1", ""))
+	require.NoError(t, m.Install(t.Context(), "GE-Proton9-1"))
 	assert.Empty(t, waitDone(t, m).Error)
 	home := filepath.Join(elsewhere, "GE-Proton9-1")
 	assert.DirExists(t, home)
@@ -443,45 +443,11 @@ func TestProtonCachyOS(t *testing.T) {
 	assert.Equal(t, Build{Name: name, Project: "Proton-CachyOS", Size: int64(len(archive)), Newest: true}, Build{Name: builds[2].Name, Project: builds[2].Project, Size: builds[2].Size, Newest: builds[2].Newest})
 	assert.Equal(t, "Proton-CachyOS", ProjectOf(name))
 
-	require.NoError(t, m.Install(t.Context(), name, ""))
+	require.NoError(t, m.Install(t.Context(), name))
 	assert.Empty(t, waitDone(t, m).Error)
 	linked, err := os.ReadFile(filepath.Join(m.runnersDir, name, "files/lib/b.so"))
 	require.NoError(t, err)
 	assert.Len(t, linked, 4096)
-}
-
-func TestUpdateReplacesTheOldBuild(t *testing.T) {
-	m, _ := setupManager(t, pack(t, true, protonEntries(noise(16))...))
-	old := filepath.Join(m.runnersDir, "GE-Proton9-0")
-	require.NoError(t, os.MkdirAll(filepath.Join(old, "files"), 0o755))
-	for _, file := range []string{"proton", "toolmanifest.vdf"} {
-		require.NoError(t, os.WriteFile(filepath.Join(old, file), nil, 0o755))
-	}
-	require.NoError(t, m.remember(m.runnersDir))
-	require.NoError(t, m.SetDefault(old))
-	replaced := make(chan []string, 1)
-	m.Replaced = func(before, after string) { replaced <- []string{before, after} }
-
-	newest, err := m.Newest(t.Context(), old)
-	require.NoError(t, err)
-	assert.Equal(t, "GE-Proton9-1", newest.Name)
-	_, err = m.Newest(t.Context(), Wine)
-	assert.Error(t, err)
-
-	require.NoError(t, m.Install(t.Context(), newest.Name, old))
-	assert.Empty(t, waitDone(t, m).Error)
-	updated := filepath.Join(m.runnersDir, "GE-Proton9-1")
-	select {
-	case got := <-replaced:
-		assert.Equal(t, []string{old, updated}, got)
-	case <-time.After(5 * time.Second):
-		t.Fatal("the old build was not replaced")
-	}
-	_, err = m.Newest(t.Context(), updated)
-	assert.ErrorContains(t, err, "is the newest")
-
-	require.NoError(t, m.TakeOver(old, updated))
-	assert.Equal(t, updated, m.chosenRunner())
 }
 
 func TestUpdateLatestGetsTheNewestAndNamesWhatItReplaces(t *testing.T) {
@@ -497,7 +463,7 @@ func TestUpdateLatestGetsTheNewestAndNamesWhatItReplaces(t *testing.T) {
 	assert.Empty(t, name, "the newest is there")
 
 	require.NoError(t, m.Remove(filepath.Join(m.runnersDir, "GE-Proton9-1")))
-	require.NoError(t, m.Install(t.Context(), "GE-Proton9-0", ""))
+	require.NoError(t, m.Install(t.Context(), "GE-Proton9-0"))
 	assert.Empty(t, waitDone(t, m).Error)
 	name, previous, err = m.UpdateLatest(t.Context(), "GE-Proton")
 	require.NoError(t, err)

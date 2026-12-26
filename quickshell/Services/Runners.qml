@@ -73,24 +73,10 @@ Singleton {
         });
     }
 
-    // updateFor is the newest build of the runner's project when the runner is an older one downloaded here.
-    function updateFor(runner) {
-        if (!runner.project)
-            return null;
-        const newest = builds.find(build => build.newest && build.project === runner.project);
-        return newest && newest.name !== runner.name ? newest : null;
-    }
-
     // updateLatest gets the newest build of a project for its latest runner, which follows it from then on.
     function updateLatest(project) {
         Games.call("runners.updateLatest", {
             "project": project
-        });
-    }
-
-    function update(runner) {
-        Games.call("runners.update", {
-            "id": runner.id
         });
     }
 

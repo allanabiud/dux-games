@@ -314,19 +314,6 @@ func TestToolsStartInFrontOfTheGame(t *testing.T) {
 	require.Eventually(t, func() bool { return len(b.runner.Running()) == 0 }, 5*time.Second, 20*time.Millisecond)
 }
 
-func TestUpdatedRunnerTakesOverItsGames(t *testing.T) {
-	b := startBackend(t)
-	old, updated := filepath.Join(t.TempDir(), "GE-Proton9-0"), filepath.Join(t.TempDir(), "GE-Proton9-1")
-	exe := filepath.Join(t.TempDir(), "Game.exe")
-	require.NoError(t, os.WriteFile(exe, []byte("MZ"), 0o644))
-	call(t, b, "games.save", map[string]any{"game": map[string]any{"name": "Game", "exec": exe, "platform": "windows", "runner": old}})
-	require.NoError(t, os.MkdirAll(old, 0o755))
-
-	b.replaceRunner(old, updated)
-	assert.Equal(t, updated, b.library.List()[0].Runner)
-	assert.DirExists(t, old, "only builds downloaded here are removed")
-}
-
 func TestDropped(t *testing.T) {
 	b := startBackend(t)
 	root, exe := makeGame(t, 0o755)

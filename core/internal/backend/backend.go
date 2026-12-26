@@ -129,7 +129,6 @@ func Start(ctx context.Context, appID, version string) (*Backend, error) {
 	}
 	b.compat = compat.NewManager(dataDir, cacheDir, configDir, b.publishRunners, b.downloadsChanged)
 	b.compat.Folder = func() string { return readSettings(settings).RunnersDir }
-	b.compat.Replaced = b.replaceRunner
 	b.compat.Clean()
 	lib.PrefixDir = func() string { return readSettings(settings).PrefixesDir }
 	b.setup = newSetup(filepath.Join(stateDir, "install.json"), filepath.Join(cacheDir, "license.txt"))
@@ -260,7 +259,6 @@ func (b *Backend) routes() *ipc.Mux {
 	mux.Handle("runners.cancel", b.handleRunnerCancel)
 	mux.Handle("runners.setDefault", b.handleRunnerDefault)
 	mux.Handle("runners.remove", b.handleRunnerRemove)
-	mux.Handle("runners.update", b.handleRunnerUpdate)
 	mux.Handle("runners.updateLatest", b.handleRunnerUpdateLatest)
 	mux.Handle("runners.getDXVK", b.handleGetDXVK)
 	mux.Handle("runners.removeDXVK", b.handleRemoveDXVK)

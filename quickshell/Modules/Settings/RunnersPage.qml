@@ -210,7 +210,6 @@ SettingsPage {
                 build: modelData.runner ? null : modelData.build
                 runner: modelData.runner
                 about: modelData.build?.newest ? root.family.about : ""
-                onUpdating: viewTabs.forceActiveFocus(Qt.TabFocusReason)
                 onRemoveAsked: runner => removal.get().ask(runner)
             }
         }
