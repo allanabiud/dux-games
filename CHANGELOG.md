@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### New Features
+
+- Migrate, in the Games settings, points games at their install or prefix folders after these were moved, and moves Windows games to another runner. It shows which games it finds, and backs up the library first.
+- Logs in a game's menu opens the logs folder or a dialog with the log of the last run, which follows the game while it runs and can be copied.
+- Backups show their progress while they run, automatic ones included, and say when they are done.
+
+### Changes
+
+- Backup files are named `dux-games-manual-…` or `dux-games-auto-…`, and the list groups the ones you made apart from the automatic ones.
+- Play says Starting… until the game has started, a game another launcher starts says so, and a game that closes right after it started points to its logs.
+- Restoring a backup, putting back saves and deleting a prefix show that they are running and when they are done.
+- The saves dialog shows where the saves are beside the backups, with the automatic backups apart from the kept ones, and the gamepad moves within each and across between them.
+
 ## v0.5.0 (2026-12-26)
 
 ### New Features
