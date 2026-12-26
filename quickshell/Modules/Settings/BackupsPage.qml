@@ -12,6 +12,8 @@ SettingsPage {
     id: root
 
     property bool working: false
+    // Also while an automatic backup is being made.
+    readonly property bool busy: working || Backups.running
     property string folder: ""
     property var backups: []
     property string folderError: ""
@@ -22,6 +24,19 @@ SettingsPage {
             "weekly": 7,
             "monthly": 30
         })
+    // Those made by hand stay until deleted; only the automatic ones make way for newer ones.
+    readonly property var groups: [
+        {
+            "title": I18n.tr("Made by you"),
+            "note": I18n.tr("Kept until you delete them"),
+            "backups": backups.filter(each => !each.auto)
+        },
+        {
+            "title": I18n.tr("Automatic"),
+            "note": I18n.tr("The last %1 are kept").arg(SettingsData.backupsKept),
+            "backups": backups.filter(each => each.auto)
+        }
+    ].filter(each => each.backups.length > 0)
     // For the gamepad, which follows open dialogs.
     readonly property var dialog: confirming.item
 
@@ -111,11 +126,13 @@ SettingsPage {
 
     function restore(path) {
         working = true;
+        ToastService.show(I18n.tr("Restoring the backup…"), {
+            "duration": 600000
+        });
         Games.call("backup.restore", {
             "path": path
         }, result => {
-            if (result.app)
-                ToastService.info(result.games === 1 ? I18n.tr("Restored 1 game") : I18n.tr("Restored %1 games").arg(result.games));
+            ToastService.info(!result.app ? I18n.tr("Restored the backups of saves") : result.games === 1 ? I18n.tr("Restored 1 game") : I18n.tr("Restored %1 games").arg(result.games));
             const saved = result.saved || [];
             if (saved.length > 0)
                 Qt.callLater(() => root.offerSaves(saved));
@@ -125,6 +142,9 @@ SettingsPage {
     // The backups of saves the restore brought, the newest of each game.
     function offerSaves(backups) {
         confirming.get().ask(backups.length === 1 ? I18n.tr("Put back the saves of 1 game?") : I18n.tr("Put back the saves of %1 games?").arg(backups.length), I18n.tr("The newest saves in the backup are copied into the games' save folders. The saves there now are backed up first."), I18n.tr("Put back"), false, () => {
+            ToastService.show(I18n.tr("Putting back saves…"), {
+                "duration": 600000
+            });
             Games.call("saves.putBack", {
                 "backups": backups
             }, result => ToastService.info(result.restored === 1 ? I18n.tr("Put back the saves of 1 game") : I18n.tr("Put back the saves of %1 games").arg(result.restored)));
@@ -138,6 +158,14 @@ SettingsPage {
     }
 
     Component.onCompleted: load()
+
+    Connections {
+        target: Backups
+        function onEnded() {
+            root.load();
+        }
+    }
+
     onVisibleChanged: {
         if (visible)
             load();
@@ -146,8 +174,38 @@ SettingsPage {
     SettingsCard {
         title: I18n.tr("Back up now")
 
+        Item {
+            width: parent.width
+            height: progressColumn.implicitHeight + Theme.spacingM * 2
+            visible: Backups.running
+
+            Column {
+                id: progressColumn
+
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.leftMargin: Theme.spacingM
+                anchors.rightMargin: Theme.spacingM
+                spacing: Theme.spacingS
+
+                StyledText {
+                    width: parent.width
+                    text: Backups.title(Backups.state) + " · " + Backups.step(Backups.state)
+                    elide: Text.ElideRight
+                    wrapMode: Text.NoWrap
+                }
+
+                DLinearProgress {
+                    width: parent.width
+                    indeterminate: !Backups.state.writing && !(Backups.state.total > 0)
+                    value: Backups.progress
+                }
+            }
+        }
+
         SettingsRow {
-            clickable: !root.working
+            clickable: !root.busy
             showChevron: true
             iconName: "backup"
             title: I18n.tr("Everything")
@@ -157,7 +215,7 @@ SettingsPage {
         }
 
         SettingsRow {
-            clickable: !root.working
+            clickable: !root.busy
             showChevron: true
             iconName: "grid_view"
             title: I18n.tr("Games and settings")
@@ -167,7 +225,7 @@ SettingsPage {
         }
 
         SettingsRow {
-            clickable: !root.working
+            clickable: !root.busy
             showChevron: true
             iconName: "save"
             title: I18n.tr("Game saves")
@@ -258,42 +316,64 @@ SettingsPage {
         }
 
         Repeater {
-            model: root.backups
+            model: root.groups
 
-            SettingsRow {
-                id: row
+            Column {
+                id: group
 
                 required property var modelData
 
-                iconName: modelData.auto ? "schedule" : modelData.app && modelData.saves ? "inventory_2" : modelData.app ? "grid_view" : "save"
-                title: root.when(modelData.created)
-                subtitle: root.contents(modelData) + " · " + root.size(modelData.size) + (modelData.auto ? " · " + I18n.tr("Automatic") : "")
-                keywords: "backup restore"
+                width: parent.width
+                spacing: Theme.spacingXS
 
-                Row {
-                    spacing: Theme.spacingXS
+                StyledText {
+                    leftPadding: Theme.spacingM
+                    topPadding: Theme.spacingS
+                    text: group.modelData.title + " · " + group.modelData.note
+                    font.pixelSize: Theme.fontSizeSmall
+                    font.weight: Theme.fontWeightMedium
+                    color: Theme.primary
+                }
 
-                    DButton {
-                        variant: "tonal"
-                        text: I18n.tr("Restore")
-                        enabled: !root.working
-                        onClicked: root.askRestore(row.modelData)
-                    }
+                Repeater {
+                    model: group.modelData.backups
 
-                    DActionButton {
-                        anchors.verticalCenter: parent.verticalCenter
-                        iconName: "delete"
-                        iconColor: Theme.error
-                        tooltipText: I18n.tr("Delete")
-                        Accessible.name: tooltipText
-                        onClicked: root.askDelete(row.modelData)
+                    SettingsRow {
+                        id: row
+
+                        required property var modelData
+
+                        iconName: modelData.auto ? "schedule" : modelData.app && modelData.saves ? "inventory_2" : modelData.app ? "grid_view" : "save"
+                        title: root.when(modelData.created)
+                        subtitle: root.contents(modelData) + " · " + root.size(modelData.size) + " · " + (modelData.auto ? I18n.tr("Automatic") : I18n.tr("By you"))
+                        keywords: "backup restore"
+
+                        Row {
+                            spacing: Theme.spacingXS
+
+                            DButton {
+                                variant: "tonal"
+                                text: I18n.tr("Restore")
+                                enabled: !root.busy
+                                onClicked: root.askRestore(row.modelData)
+                            }
+
+                            DActionButton {
+                                anchors.verticalCenter: parent.verticalCenter
+                                iconName: "delete"
+                                iconColor: Theme.error
+                                tooltipText: I18n.tr("Delete")
+                                Accessible.name: tooltipText
+                                onClicked: root.askDelete(row.modelData)
+                            }
+                        }
                     }
                 }
             }
         }
 
         SettingsRow {
-            clickable: !root.working
+            clickable: !root.busy
             showChevron: true
             iconName: "settings_backup_restore"
             title: I18n.tr("Restore another file")
@@ -323,7 +403,7 @@ SettingsPage {
         }
 
         SettingsRow {
-            clickable: !root.working
+            clickable: !root.busy
             showChevron: true
             iconName: "save"
             title: I18n.tr("Back up all saves now")

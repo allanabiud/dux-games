@@ -108,7 +108,7 @@ func TestAutomaticBackupsWhenDue(t *testing.T) {
 	files, err = os.ReadDir(folder)
 	require.NoError(t, err)
 	require.Len(t, files, 1, "the second was not due yet")
-	assert.Contains(t, files[0].Name(), "-auto-everything")
+	assert.Regexp(t, `^dux-games-auto-.*-everything\.zip$`, files[0].Name())
 	listed := call(t, b, "backup.list", nil)
 	last := listed["last"].(map[string]any)
 	assert.Equal(t, filepath.Join(folder, files[0].Name()), last["file"])
@@ -130,7 +130,7 @@ func TestAutomaticBackupsWhenDue(t *testing.T) {
 	made, err := os.ReadDir(other)
 	require.NoError(t, err)
 	require.Len(t, made, 1)
-	assert.Contains(t, made[0].Name(), "-auto-saves")
+	assert.Regexp(t, `^dux-games-auto-.*-saves\.zip$`, made[0].Name())
 
 	require.NoError(t, os.WriteFile(b.settingsPath, []byte(`{"backupFolder": "`+folder+`", "autoBackup": false}`), 0o644))
 	require.NoError(t, os.Remove(filepath.Join(folder, files[0].Name())))
@@ -152,4 +152,18 @@ func TestSavesBackupAllAndDelete(t *testing.T) {
 	file := found["backups"].([]any)[0].(map[string]any)["file"]
 	call(t, b, "saves.delete", map[string]any{"id": id, "file": file})
 	assert.Empty(t, call(t, b, "saves.find", map[string]any{"id": id})["backups"])
+}
+
+func TestABackupSaysWhenItEnded(t *testing.T) {
+	b := startBackend(t)
+	file := call(t, b, "backup.create", nil)["path"].(string)
+	b.mu.Lock()
+	state := b.backupNow
+	b.mu.Unlock()
+	assert.Equal(t, backupState{What: "everything", File: file}, state)
+
+	call(t, b, "backup.create", map[string]any{"saves": false})
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	assert.Equal(t, file, b.backupNow.File, "one without saves is not shown")
 }

@@ -528,17 +528,19 @@ func TestBackUpAllAndDelete(t *testing.T) {
 	steam := library.Game{ID: "st", Name: "Celeste", Launcher: "steam:504230"}
 	require.NoError(t, m.Choose(nothing.ID, "Gone From The Manifest"))
 
-	made, failed, err := m.BackUpAll(ctx, []library.Game{hollow, celeste, nothing, steam}, KindYou, 5)
+	var steps [][2]int
+	made, failed, err := m.BackUpAll(ctx, []library.Game{hollow, celeste, nothing, steam}, KindYou, 5, func(done, total int) { steps = append(steps, [2]int{done, total}) })
 	require.NoError(t, err)
 	assert.Equal(t, 2, made)
 	assert.Empty(t, failed)
-	made, _, err = m.BackUpAll(ctx, []library.Game{hollow, celeste}, KindYou, 5)
+	assert.Equal(t, [][2]int{{0, 3}, {1, 3}, {2, 3}}, steps, "the Steam game is not one of them")
+	made, _, err = m.BackUpAll(ctx, []library.Game{hollow, celeste}, KindYou, 5, nil)
 	require.NoError(t, err)
 	assert.Zero(t, made, "nothing changed")
 
 	put(t, filepath.Join(data, "Celeste", "Saves", "huge.celeste"), "")
 	require.NoError(t, os.Truncate(filepath.Join(data, "Celeste", "Saves", "huge.celeste"), largest+1))
-	made, failed, err = m.BackUpAll(ctx, []library.Game{hollow, celeste}, KindYou, 5)
+	made, failed, err = m.BackUpAll(ctx, []library.Game{hollow, celeste}, KindYou, 5, nil)
 	require.NoError(t, err)
 	assert.Zero(t, made)
 	assert.Equal(t, []Failure{{Game: "Celeste", Error: ErrTooLarge.Error()}}, failed)

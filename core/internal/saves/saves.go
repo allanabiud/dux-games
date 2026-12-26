@@ -126,8 +126,8 @@ type Failure struct {
 }
 
 // BackUpAll backs up the saves of every game that has some. It reports how many backups it made and the games it could
-// not back up; the error is for not getting to the games at all.
-func (m *Manager) BackUpAll(ctx context.Context, games []library.Game, kind string, keep int) (int, []Failure, error) {
+// not back up; the error is for not getting to the games at all. progress hears how many of them are done.
+func (m *Manager) BackUpAll(ctx context.Context, games []library.Game, kind string, keep int, progress func(done, total int)) (int, []Failure, error) {
 	games = slices.DeleteFunc(slices.Clone(games), func(g library.Game) bool { return !supported(g) })
 	matches, err := m.matchAll(ctx, games)
 	if err != nil {
@@ -135,7 +135,10 @@ func (m *Manager) BackUpAll(ctx context.Context, games []library.Game, kind stri
 	}
 	made := 0
 	failed := []Failure{}
-	for _, g := range games {
+	for i, g := range games {
+		if progress != nil {
+			progress(i, len(games))
+		}
 		report, err := m.report(g, matches[g.ID])
 		if err == nil {
 			var saved bool
