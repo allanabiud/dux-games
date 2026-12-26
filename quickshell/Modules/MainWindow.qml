@@ -330,6 +330,12 @@ FloatingWindow {
             }
         }
 
+        Shortcut {
+            sequences: ["F9"]
+            enabled: window.onLibrary && !window.menuOpen && !window.dialogs.some(dialog => dialog?.visible)
+            onActivated: library.toggleDetails()
+        }
+
         Instantiator {
             model: library.views
 

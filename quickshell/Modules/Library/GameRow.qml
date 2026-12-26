@@ -10,9 +10,13 @@ Item {
     id: root
 
     required property var game
+    // Where the keyboard or the gamepad is; its ring shows only while they are in use.
     property bool current: false
-    // A pointer left over the window would mark a second game while the gamepad moves.
-    readonly property bool hovered: hover.hovered && !Gamepad.inUse
+    readonly property bool ringed: current && Gamepad.pointerless
+    // The game the details show, marked without a ring.
+    property bool chosen: false
+    // A pointer left over the window would mark a second game while the keyboard or the gamepad moves.
+    readonly property bool hovered: hover.hovered && !Gamepad.pointerless
     // How wide each column after the name is, and whether there is room for them.
     property real columnWidth: 140
     property bool wide: true
@@ -21,6 +25,7 @@ Item {
     property alias coverItem: cover
 
     signal opened
+    signal played
     signal menuRequested
 
     function origin() {
@@ -41,6 +46,7 @@ Item {
 
     TapHandler {
         onTapped: root.opened()
+        onDoubleTapped: root.played()
     }
 
     TapHandler {
@@ -52,8 +58,8 @@ Item {
         anchors.fill: parent
         anchors.margins: Theme.spacingXXS
         radius: Theme.cornerRadiusL
-        color: root.hovered || root.current ? Theme.withAlpha(Theme.surfaceText, Theme.stateLayerHover) : "transparent"
-        border.width: root.current ? Theme.currentRingWidth : 0
+        color: root.chosen ? Theme.selectedContainer : root.hovered || root.ringed ? Theme.withAlpha(Theme.surfaceText, Theme.stateLayerHover) : "transparent"
+        border.width: root.ringed ? Theme.currentRingWidth : 0
         border.color: Theme.focusRingColor
     }
 
@@ -108,8 +114,34 @@ Item {
             Accessible.name: I18n.tr("Favorite")
         }
 
+        // Where it comes from, with the logo of its platform when that is known.
+        Row {
+            anchors.verticalCenter: parent.verticalCenter
+            width: root.columnWidth
+            spacing: Theme.spacingXS
+            visible: root.wide
+
+            PlatformLogo {
+                id: platform
+
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !root.game.launcher || windows
+                game: root.game
+                color: Theme.surfaceVariantText
+            }
+
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - (platform.visible ? platform.width + parent.spacing : 0)
+                text: root.origin()
+                color: Theme.surfaceVariantText
+                elide: Text.ElideRight
+                wrapMode: Text.NoWrap
+            }
+        }
+
         Repeater {
-            model: root.wide ? [root.origin(), Games.playtime(root.game), Games.lastPlayed(root.game)] : [Games.playtime(root.game)]
+            model: root.wide ? [Games.playtime(root.game), Games.lastPlayed(root.game)] : [Games.playtime(root.game)]
 
             StyledText {
                 required property string modelData
@@ -130,7 +162,7 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: Theme.spacingM
         anchors.verticalCenter: parent.verticalCenter
-        opacity: root.hovered || root.current || root.running ? 1 : 0
+        opacity: root.hovered || root.ringed || root.chosen || root.running ? 1 : 0
         buttonSize: Theme.iconButtonSize
         focusPolicy: Qt.NoFocus
         iconFilled: true

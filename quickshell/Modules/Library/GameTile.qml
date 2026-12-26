@@ -9,19 +9,25 @@ Item {
     id: root
 
     required property var game
+    // Where the keyboard or the gamepad is; its ring shows only while they are in use.
     property bool current: false
-    // A pointer left over the window would mark a second game while the gamepad moves.
-    readonly property bool hovered: hover.hovered && !Gamepad.inUse
+    readonly property bool ringed: current && Gamepad.pointerless
+    // The game the details show, marked without a ring.
+    property bool chosen: false
+    // A pointer left over the window would mark a second game while the keyboard or the gamepad moves.
+    readonly property bool hovered: hover.hovered && !Gamepad.pointerless
+    readonly property bool marked: hovered || ringed || chosen
     property string kind: "grid"
     property real ratio: 1.5
     readonly property bool small: kind === "icon"
     readonly property bool running: Games.isRunning(game.id)
     // The cover rises a little under the pointer or the selection.
-    readonly property real lift: root.hovered || current ? Theme.coverLift : 1
+    readonly property real lift: marked ? Theme.coverLift : 1
 
     property alias coverItem: cover
 
     signal opened
+    signal played
     signal menuRequested
 
     Accessible.role: Accessible.Button
@@ -35,6 +41,7 @@ Item {
 
     TapHandler {
         onTapped: root.opened()
+        onDoubleTapped: root.played()
     }
 
     TapHandler {
@@ -49,8 +56,8 @@ Item {
         scale: cover.scale
         color: "transparent"
         border.width: Theme.currentRingWidth
-        border.color: root.current ? Theme.focusRingColor : Theme.withAlpha(Theme.surfaceText, 0.5)
-        visible: root.current || root.hovered
+        border.color: root.ringed ? Theme.focusRingColor : Theme.withAlpha(Theme.surfaceText, 0.5)
+        visible: root.ringed || root.hovered
     }
 
     ClippingRectangle {
@@ -113,9 +120,10 @@ Item {
             visible: status === Image.Ready && art.hasArt
         }
 
-        // The platform, and when the game was last played while it is the one hovered or chosen.
+        // The platform, and the day the game was last played while it is the one hovered or chosen; a cover has no
+        // room for the time.
         Rectangle {
-            readonly property bool told: !root.small && (root.hovered || root.current) && !root.running
+            readonly property bool told: !root.small && root.marked && !root.running
 
             anchors.top: parent.top
             anchors.left: parent.left
@@ -147,7 +155,7 @@ Item {
                     visible: parent.parent.told
                     rightPadding: Theme.spacingXS
                     leftPadding: logo.visible ? 0 : Theme.spacingXS
-                    text: root.game.lastPlayed ? I18n.tr("Last played %1").arg(Games.lastPlayed(root.game)) : I18n.tr("Not played yet")
+                    text: root.game.lastPlayed ? I18n.tr("Last played %1").arg(Games.day(root.game.lastPlayed * 1000)) : I18n.tr("Not played yet")
                     font.pixelSize: Theme.fontSizeSmall
                     color: Theme.surfaceText
                 }
@@ -179,7 +187,7 @@ Item {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             anchors.margins: root.small ? Theme.spacingXS : Theme.spacingS
-            visible: root.hovered || root.current || root.running
+            visible: root.marked || root.running
             buttonSize: root.small ? Theme.buttonHeightXS : Theme.iconButtonSize
             focusPolicy: Qt.NoFocus
             iconFilled: true
@@ -199,7 +207,7 @@ Item {
         anchors.left: cover.left
         anchors.right: cover.right
         text: root.running ? I18n.tr("%1 · playing").arg(root.game.name) : root.game.name
-        color: root.running ? Theme.tertiary : root.hovered || root.current ? Theme.primary : Theme.surfaceText
+        color: root.running ? Theme.tertiary : root.marked ? Theme.primary : Theme.surfaceText
         font.weight: Theme.fontWeightMedium
         horizontalAlignment: root.small ? Text.AlignHCenter : Text.AlignLeft
         elide: Text.ElideRight
