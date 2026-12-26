@@ -483,9 +483,11 @@ FloatingWindow {
                 case "settings":
                     return [select, [["previous", "next"], I18n.tr("Pages")], ["back", I18n.tr("Back")]];
                 }
+                const target = window.game ?? library.shown[library.selected];
+                const play = ["play", !target || !Games.isRunning(target.id) ? I18n.tr("Play") : Games.canForce(target.id) ? I18n.tr("Force stop") : I18n.tr("Stop")];
                 if (window.game)
-                    return [select, ["play", I18n.tr("Play")], ["back", I18n.tr("Back")]];
-                return [["accept", I18n.tr("Open")], ["play", I18n.tr("Play")], ["menu", I18n.tr("Options")], ...(library.groups.length > 0 ? [[["previous", "next"], I18n.tr("Tabs")]] : []), [["previousGroup", "nextGroup"], I18n.tr("View")]];
+                    return [select, play, ["back", I18n.tr("Back")]];
+                return [["accept", I18n.tr("Open")], play, ["menu", I18n.tr("Options")], ...(library.groups.length > 0 ? [[["previous", "next"], I18n.tr("Tabs")]] : []), [["previousGroup", "nextGroup"], I18n.tr("View")]];
             }
 
             Binding {
