@@ -222,6 +222,54 @@ OverlayDialog {
     maximumWidth: 860
     showCancel: false
 
+    component RunnerChoice: Item {
+        id: choice
+
+        property alias label: name.text
+        // The same for both, so their dropdowns line up.
+        property real labelWidth: 0
+        property alias options: dropdown.options
+        property alias optionValues: dropdown.optionValues
+        property alias currentValue: dropdown.currentValue
+
+        signal valueChanged(var value)
+
+        width: parent.width
+        height: dropdown.height
+
+        StyledText {
+            id: name
+
+            width: choice.labelWidth
+            anchors.verticalCenter: parent.verticalCenter
+            font.weight: Theme.fontWeightMedium
+            color: Theme.primary
+        }
+
+        DDropdown {
+            id: dropdown
+
+            anchors.left: name.right
+            anchors.right: parent.right
+            dropdownWidth: width
+            onValueChanged: value => choice.valueChanged(value)
+        }
+    }
+
+    TextMetrics {
+        id: fromWidth
+        font.pixelSize: Theme.fontSizeMedium
+        font.weight: Theme.fontWeightMedium
+        text: I18n.tr("From")
+    }
+
+    TextMetrics {
+        id: toWidth
+        font.pixelSize: Theme.fontSizeMedium
+        font.weight: Theme.fontWeightMedium
+        text: I18n.tr("To")
+    }
+
     component Job: StyledButton {
         id: job
 
@@ -457,52 +505,31 @@ OverlayDialog {
             wrapMode: Text.NoWrap
         }
 
-        Row {
+        // One above the other, so the gamepad moves between them with up and down while left and right change them.
+        Column {
             width: parent.width
             visible: root.page === "runner"
-            spacing: Theme.spacingM
+            spacing: Theme.spacingS
 
-            Column {
-                width: (parent.width - parent.spacing) / 2
-                spacing: Theme.spacingXS
-
-                StyledText {
-                    text: I18n.tr("From")
-                    font.weight: Theme.fontWeightMedium
-                    color: Theme.primary
-                }
-
-                DDropdown {
-                    width: parent.width
-                    dropdownWidth: width
-                    options: root.runnersInUse.map(id => root.runnerLabel(id) + " · " + root.windowsGames.filter(game => (game.runner || "default") === id).length)
-                    optionValues: root.runnersInUse
-                    currentValue: root.runnerFrom
-                    onValueChanged: value => {
-                        root.runnerFrom = value;
-                        root.picks = {};
-                    }
+            RunnerChoice {
+                label: I18n.tr("From")
+                labelWidth: Math.max(fromWidth.advanceWidth, toWidth.advanceWidth) + Theme.spacingM
+                options: root.runnersInUse.map(id => root.runnerLabel(id) + " · " + root.windowsGames.filter(game => (game.runner || "default") === id).length)
+                optionValues: root.runnersInUse
+                currentValue: root.runnerFrom
+                onValueChanged: value => {
+                    root.runnerFrom = value;
+                    root.picks = {};
                 }
             }
 
-            Column {
-                width: (parent.width - parent.spacing) / 2
-                spacing: Theme.spacingXS
-
-                StyledText {
-                    text: I18n.tr("To")
-                    font.weight: Theme.fontWeightMedium
-                    color: Theme.primary
-                }
-
-                DDropdown {
-                    width: parent.width
-                    dropdownWidth: width
-                    options: root.runnerChoices().map(id => root.runnerLabel(id))
-                    optionValues: root.runnerChoices()
-                    currentValue: root.runnerTo
-                    onValueChanged: value => root.runnerTo = value
-                }
+            RunnerChoice {
+                label: I18n.tr("To")
+                labelWidth: Math.max(fromWidth.advanceWidth, toWidth.advanceWidth) + Theme.spacingM
+                options: root.runnerChoices().map(id => root.runnerLabel(id))
+                optionValues: root.runnerChoices()
+                currentValue: root.runnerTo
+                onValueChanged: value => root.runnerTo = value
             }
         }
 
