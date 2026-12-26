@@ -19,7 +19,7 @@ Your Linux and Windows games in one place, with those from Steam, Lutris and Her
 Import from your games folders, Steam, Lutris and Heroic, or add games one by one. Search, sort and hide games, put them in collections, and see your playtime.
 
 **Views**
-Covers, banners, icons, a list and a carousel, with a page for each game and tabs for your collections.
+Covers, banners, icons, a list and a carousel, with the chosen game in a bar below them, a page for each game with a gamepad, and tabs for your collections.
 
 **Artwork**
 Covers, banners, logos and icons from [SteamGridDB](https://www.steamgriddb.com). Needs a free API key.
@@ -105,7 +105,11 @@ dgames ipc games.stop id=<id>   # Stop it
 
 | Key | Action |
 | --- | --- |
-| Arrow keys, `Enter` | Move around and open a game |
+| Arrow keys | Move through the games |
+| `Tab`, `Shift+Tab` | Move between the search, the tabs, the games and the bar below them |
+| `Enter`, double-click | Show the game in the bar, then play it; a double-click plays it at once |
+| `F2`, `Delete` | Edit or remove the selected game |
+| `F9` | Show or hide the bar with the selected game |
 | `Menu` or `Shift+F10` | Options for the selected game |
 | `Ctrl+F`, or just type | Search |
 | `Ctrl+1` to `Ctrl+5` | Covers, banners, icons, list, carousel |
