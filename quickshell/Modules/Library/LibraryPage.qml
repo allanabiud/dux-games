@@ -14,7 +14,11 @@ FocusScope {
     property int selected: 0
     // While a game is played nothing of the library stays loaded.
     property bool asleep: false
-    readonly property var views: [
+    // The carousel needs room to show the games beside the chosen one; a narrow window shows the covers instead,
+    // without changing the choice.
+    readonly property bool carouselFits: width >= 720
+    readonly property var views: allViews.filter(view => view.key !== "carousel" || carouselFits)
+    readonly property var allViews: [
         {
             "key": "cover",
             "label": I18n.tr("Covers"),
@@ -237,16 +241,23 @@ FocusScope {
     }
 
     // Bigger or smaller artwork, a column at a time and as far as the setting goes.
+    // Sizes go in the same steps as the slider in the settings. In the grid a step makes room for a column more or
+    // less, so each one shows.
     function resize(delta) {
-        let width = SettingsData.coverWidth + delta * Theme.coverWidthStep;
+        const step = Theme.coverWidthStep;
+        const snap = width => Math.max(Theme.coverWidthMin, Math.min(Theme.coverWidthMax, Theme.coverWidthMin + Math.round((width - Theme.coverWidthMin) / step) * step));
+        const current = snap(SettingsData.coverWidth);
+        let width = current + delta * step;
         if (!immersive) {
             if (grid.listed)
                 return;
             const columns = Math.max(1, grid.columns - delta);
-            width = (grid.width / (columns + 0.5) - Theme.spacingL) / grid.layout.scale;
+            width = snap((grid.width / (columns + 0.5) - Theme.spacingL) / grid.layout.scale);
+            if (width === current)
+                width = current + delta * step;
         }
         zooming.restart();
-        SettingsData.set("coverWidth", Math.round(Math.max(Theme.coverWidthMin, Math.min(Theme.coverWidthMax, width))));
+        SettingsData.set("coverWidth", snap(width));
     }
 
     // The tiles grow and shrink only while the size is being changed, not while the window is resized.

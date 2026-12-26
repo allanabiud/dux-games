@@ -17,8 +17,9 @@ ClippingRectangle {
     property var held: null
     readonly property bool windows: Games.isWindows(held)
     readonly property bool ownGame: !!held && !held.launcher
-    // Narrow windows leave out the playtime first.
+    // Narrow windows leave out the playtime first, then the words on Play and the buttons the menu also has.
     readonly property bool roomy: width >= 760
+    readonly property bool compact: width < 600
 
     signal editRequested(var game)
     signal savesRequested(var game)
@@ -174,6 +175,7 @@ ClippingRectangle {
             id: play
 
             focusPolicy: Qt.TabFocus
+            compact: root.compact
             game: root.held
         }
 
@@ -191,6 +193,7 @@ ClippingRectangle {
         DActionButton {
             anchors.verticalCenter: play.verticalCenter
             focusPolicy: Qt.TabFocus
+            visible: !root.compact
             iconName: "edit"
             iconColor: Theme.surfaceText
             tooltipText: I18n.tr("Edit (F2)")
@@ -201,7 +204,7 @@ ClippingRectangle {
         DActionButton {
             anchors.verticalCenter: play.verticalCenter
             focusPolicy: Qt.TabFocus
-            visible: root.ownGame
+            visible: root.ownGame && !root.compact
             iconName: "save"
             iconColor: Theme.surfaceText
             tooltipText: I18n.tr("Saves")

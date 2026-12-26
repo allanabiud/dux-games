@@ -12,13 +12,9 @@ DButton {
     readonly property bool stopping: running && Games.isStopping(gameId)
     readonly property bool stuck: running && Games.canForce(gameId)
 
-    buttonHeight: Theme.buttonHeightM
-    minimumWidth: 148
-    busy: stopping
-    readonly property bool gone: game?.gone === true && !running
-
-    iconName: running ? "stop" : gone ? "error" : "play_arrow"
-    text: {
+    // Only the icon, with the words in its tooltip, where there is little room.
+    property bool compact: false
+    readonly property string label: {
         if (gone)
             return I18n.tr("Not installed");
         if (!running)
@@ -27,6 +23,16 @@ DButton {
             return I18n.tr("Stopping…");
         return stuck ? I18n.tr("Force stop") : I18n.tr("Stop");
     }
+
+    buttonHeight: Theme.buttonHeightM
+    minimumWidth: compact ? buttonHeight : 148
+    busy: stopping
+    readonly property bool gone: game?.gone === true && !running
+
+    iconName: running ? "stop" : gone ? "error" : "play_arrow"
+    text: compact ? "" : label
+    tooltipText: compact ? label : null
+    Accessible.name: label
     variant: running || gone ? "tonal" : "filled"
     danger: stuck
     onClicked: Games.toggle(game)
