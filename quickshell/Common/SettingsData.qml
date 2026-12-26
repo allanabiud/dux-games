@@ -232,7 +232,7 @@ Singleton {
             property string installDir: ""
             property string prefixesDir: ""
             property string runnersDir: ""
-            property int coverWidth: 176
+            property int coverWidth: 180
             property string sortBy: "name"
             property string viewMode: "cover"
             property bool startFullscreen: false
