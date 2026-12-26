@@ -424,6 +424,38 @@ Item {
             if (Math.abs(at.x - last.x) + Math.abs(at.y - last.y) > 6) {
                 last = Qt.point(at.x, at.y);
                 Gamepad.inUse = false;
+                Gamepad.keysUsed = false;
+            }
+        }
+    }
+
+    // Hides the pointer while the keyboard or the gamepad is in use; moving the mouse brings it back.
+    MouseArea {
+        property point last
+        property bool placed: false
+
+        parent: root.surface
+        anchors.fill: parent
+        z: 1000
+        visible: Gamepad.pointerless
+        hoverEnabled: true
+        acceptedButtons: Qt.NoButton
+        cursorShape: Qt.BlankCursor
+        onVisibleChanged: placed = false
+        onWheel: wheel => {
+            wheel.accepted = false;
+            Gamepad.inUse = false;
+            Gamepad.keysUsed = false;
+        }
+        onPositionChanged: mouse => {
+            if (!placed) {
+                last = Qt.point(mouse.x, mouse.y);
+                placed = true;
+                return;
+            }
+            if (Math.abs(mouse.x - last.x) + Math.abs(mouse.y - last.y) > 6) {
+                Gamepad.inUse = false;
+                Gamepad.keysUsed = false;
             }
         }
     }

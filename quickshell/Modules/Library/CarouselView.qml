@@ -22,6 +22,7 @@ FocusScope {
     readonly property real coverHeight: Math.round(Math.max(120, Math.min((height - topInset) * 0.42, SettingsData.coverWidth * 2)))
 
     signal searchRequested
+    signal keyPressed
     signal opened(string id)
     signal selected(int index)
     signal menuRequested(var game, Item card)
@@ -83,7 +84,11 @@ FocusScope {
                 id: play
                 game: root.game
                 KeyNavigation.down: list
-                Keys.onUpPressed: root.searchRequested()
+                Keys.onUpPressed: event => {
+                    event.accepted = Gamepad.sending;
+                    if (event.accepted)
+                        root.searchRequested();
+                }
             }
 
             PlatformLogo {
@@ -141,6 +146,11 @@ FocusScope {
             currentIndexChanged.connect(() => root.selected(currentIndex));
         }
 
+        Keys.onPressed: event => {
+            root.keyPressed();
+            event.accepted = false;
+        }
+
         Keys.onReturnPressed: {
             if (root.game)
                 root.opened(root.game.id);
@@ -193,7 +203,7 @@ FocusScope {
                     Rectangle {
                         anchors.fill: parent
                         color: Theme.hostSurface
-                        opacity: slot.current ? 0 : hover.hovered ? 0.1 : 0.4
+                        opacity: slot.current ? 0 : hover.hovered && !Gamepad.pointerless ? 0.1 : 0.4
 
                         Behavior on opacity {
                             enabled: Theme.animationsEnabled
@@ -211,7 +221,7 @@ FocusScope {
                     color: "transparent"
                     border.width: Theme.currentRingWidth
                     border.color: Theme.focusRingColor
-                    visible: slot.current && list.activeFocus
+                    visible: slot.current && list.activeFocus && Gamepad.pointerless
                 }
             }
 

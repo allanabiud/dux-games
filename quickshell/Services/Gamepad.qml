@@ -19,6 +19,13 @@ Singleton {
     property string layout: "xbox"
     // Whether the pad was used last, rather than the mouse.
     property bool inUse: false
+    // The keyboard was used since the mouse last moved. Either way the focus ring shows, and the pointer and its hover
+    // give way to it.
+    property bool keysUsed: false
+    readonly property bool pointerless: inUse || keysUsed
+    // True while a key the gamepad sends is handled. Only those move between parts of the window; the keyboard's
+    // arrows stay in the list they are in, and Tab moves between them.
+    property bool sending: false
     // What the on-screen keyboard covers at the bottom of the window.
     property real keyboardHeight: 0
     // What the bar of button hints covers at the bottom of the window.
