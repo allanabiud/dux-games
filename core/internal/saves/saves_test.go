@@ -181,18 +181,18 @@ func TestBackupSkipsUnchangedAndKeepsTheNewest(t *testing.T) {
 	files := func() []File { return game.Files(entry, game.Places("/home/me", "me")) }
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 
-	first, made, err := store.Save(g.ID, g.Name, "Hollow Knight", files(), 2, at)
+	first, made, err := store.Save(g.ID, g.Name, "Hollow Knight", KindPlay, files(), 2, at)
 	require.NoError(t, err)
 	assert.True(t, made)
 	assert.Equal(t, 2, first.Files)
 
-	_, made, err = store.Save(g.ID, g.Name, "Hollow Knight", files(), 2, at.Add(time.Minute))
+	_, made, err = store.Save(g.ID, g.Name, "Hollow Knight", KindPlay, files(), 2, at.Add(time.Minute))
 	require.NoError(t, err)
 	assert.False(t, made, "nothing changed")
 
 	for i, content := range []string{"two", "three"} {
 		put(t, filepath.Join(low, "user1.dat"), content)
-		_, made, err = store.Save(g.ID, g.Name, "Hollow Knight", files(), 2, at.Add(time.Duration(i+2)*time.Minute))
+		_, made, err = store.Save(g.ID, g.Name, "Hollow Knight", KindPlay, files(), 2, at.Add(time.Duration(i+2)*time.Minute))
 		require.NoError(t, err)
 		assert.True(t, made)
 	}
@@ -201,7 +201,23 @@ func TestBackupSkipsUnchangedAndKeepsTheNewest(t *testing.T) {
 	require.Len(t, backups, 2)
 	assert.True(t, backups[0].Created.After(backups[1].Created))
 
-	_, _, err = store.Save(g.ID, g.Name, "", nil, 2, at)
+	put(t, filepath.Join(low, "user1.dat"), "mine")
+	_, _, err = store.Save(g.ID, g.Name, "Hollow Knight", KindYou, files(), 2, at.Add(10*time.Minute))
+	require.NoError(t, err)
+	for i, content := range []string{"four", "five", "six"} {
+		put(t, filepath.Join(low, "user1.dat"), content)
+		_, _, err = store.Save(g.ID, g.Name, "Hollow Knight", KindPlay, files(), 2, at.Add(time.Duration(i+11)*time.Minute))
+		require.NoError(t, err)
+	}
+	backups, err = store.List(g.ID)
+	require.NoError(t, err)
+	kinds := []string{}
+	for _, b := range backups {
+		kinds = append(kinds, b.Kind)
+	}
+	assert.Equal(t, []string{KindPlay, KindPlay, KindYou}, kinds, "only the backups made after playing give way")
+
+	_, _, err = store.Save(g.ID, g.Name, "", KindPlay, nil, 2, at)
 	assert.ErrorIs(t, err, ErrNoSaves)
 }
 
@@ -211,7 +227,7 @@ func TestRestoreIntoANewPrefix(t *testing.T) {
 	game := GameOf(g)
 	entry, err := Named(strings.NewReader(sample), "Hollow Knight")
 	require.NoError(t, err)
-	backup, _, err := store.Save(g.ID, g.Name, "Hollow Knight", game.Files(entry, game.Places("/home/me", "me")), 5, time.Now())
+	backup, _, err := store.Save(g.ID, g.Name, "Hollow Knight", KindPlay, game.Files(entry, game.Places("/home/me", "me")), 5, time.Now())
 	require.NoError(t, err)
 	require.NoError(t, os.RemoveAll(low))
 
@@ -302,7 +318,7 @@ func TestManager(t *testing.T) {
 	assert.Len(t, report.Files, 2)
 	assert.False(t, report.Waiting)
 
-	made, err := m.BackUp(ctx, g, 5)
+	made, err := m.BackUp(ctx, g, KindYou, 5)
 	require.NoError(t, err)
 	assert.True(t, made)
 	backups, err := m.List(g.ID)
@@ -399,7 +415,7 @@ func TestFoldersAddedByHand(t *testing.T) {
 	require.Len(t, report.Files, 1)
 	assert.Equal(t, "<xdgData>/love/Classic [1]/1/save.jkr", report.Files[0].Logical)
 
-	made, err := m.BackUp(ctx, g, 5)
+	made, err := m.BackUp(ctx, g, KindYou, 5)
 	require.NoError(t, err)
 	assert.True(t, made)
 	backups, err := m.List(g.ID)
@@ -512,17 +528,17 @@ func TestBackUpAllAndDelete(t *testing.T) {
 	steam := library.Game{ID: "st", Name: "Celeste", Launcher: "steam:504230"}
 	require.NoError(t, m.Choose(nothing.ID, "Gone From The Manifest"))
 
-	made, failed, err := m.BackUpAll(ctx, []library.Game{hollow, celeste, nothing, steam}, 5)
+	made, failed, err := m.BackUpAll(ctx, []library.Game{hollow, celeste, nothing, steam}, KindYou, 5)
 	require.NoError(t, err)
 	assert.Equal(t, 2, made)
 	assert.Empty(t, failed)
-	made, _, err = m.BackUpAll(ctx, []library.Game{hollow, celeste}, 5)
+	made, _, err = m.BackUpAll(ctx, []library.Game{hollow, celeste}, KindYou, 5)
 	require.NoError(t, err)
 	assert.Zero(t, made, "nothing changed")
 
 	put(t, filepath.Join(data, "Celeste", "Saves", "huge.celeste"), "")
 	require.NoError(t, os.Truncate(filepath.Join(data, "Celeste", "Saves", "huge.celeste"), largest+1))
-	made, failed, err = m.BackUpAll(ctx, []library.Game{hollow, celeste}, 5)
+	made, failed, err = m.BackUpAll(ctx, []library.Game{hollow, celeste}, KindYou, 5)
 	require.NoError(t, err)
 	assert.Zero(t, made)
 	assert.Equal(t, []Failure{{Game: "Celeste", Error: ErrTooLarge.Error()}}, failed)
@@ -558,7 +574,7 @@ func TestRestoringTheOldestBackupKeepsIt(t *testing.T) {
 		put(t, save, content)
 		report, err := m.Find(ctx, celeste)
 		require.NoError(t, err)
-		_, made, err := m.Save(celeste.ID, celeste.Name, report.Entry, report.Files, 5, at.Add(time.Duration(i)*time.Hour))
+		_, made, err := m.Save(celeste.ID, celeste.Name, report.Entry, KindPlay, report.Files, 5, at.Add(time.Duration(i)*time.Hour))
 		require.NoError(t, err)
 		require.True(t, made)
 	}

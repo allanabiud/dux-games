@@ -56,8 +56,12 @@ func (b *Backend) makeBackup(ctx context.Context, parts backup.Parts, auto bool)
 	defer b.backingUp.Unlock()
 	failed := []saves.Failure{}
 	if parts.Saves {
+		kind := saves.KindYou
+		if auto {
+			kind = saves.KindAuto
+		}
 		var err error
-		if _, failed, err = b.saves.BackUpAll(ctx, b.library.List(), b.savesKept()); err != nil {
+		if _, failed, err = b.saves.BackUpAll(ctx, b.library.List(), kind, b.savesKept()); err != nil {
 			// The backups of saves made before still go in.
 			failed = []saves.Failure{{Error: err.Error()}}
 		}

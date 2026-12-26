@@ -127,7 +127,7 @@ type Failure struct {
 
 // BackUpAll backs up the saves of every game that has some. It reports how many backups it made and the games it could
 // not back up; the error is for not getting to the games at all.
-func (m *Manager) BackUpAll(ctx context.Context, games []library.Game, keep int) (int, []Failure, error) {
+func (m *Manager) BackUpAll(ctx context.Context, games []library.Game, kind string, keep int) (int, []Failure, error) {
 	games = slices.DeleteFunc(slices.Clone(games), func(g library.Game) bool { return !supported(g) })
 	matches, err := m.matchAll(ctx, games)
 	if err != nil {
@@ -139,7 +139,7 @@ func (m *Manager) BackUpAll(ctx context.Context, games []library.Game, keep int)
 		report, err := m.report(g, matches[g.ID])
 		if err == nil {
 			var saved bool
-			_, saved, err = m.Save(g.ID, g.Name, report.Entry, report.Files, keep, time.Now())
+			_, saved, err = m.Save(g.ID, g.Name, report.Entry, kind, report.Files, keep, time.Now())
 			if saved {
 				made++
 			}
@@ -195,12 +195,12 @@ func (m *Manager) report(g library.Game, match Match) (Report, error) {
 }
 
 // BackUp saves a game's saves if they changed since the last backup, and reports whether it made one.
-func (m *Manager) BackUp(ctx context.Context, g library.Game, keep int) (bool, error) {
+func (m *Manager) BackUp(ctx context.Context, g library.Game, kind string, keep int) (bool, error) {
 	report, err := m.Find(ctx, g)
 	if err != nil {
 		return false, err
 	}
-	_, made, err := m.Save(g.ID, g.Name, report.Entry, report.Files, keep, time.Now())
+	_, made, err := m.Save(g.ID, g.Name, report.Entry, kind, report.Files, keep, time.Now())
 	return made, err
 }
 
@@ -210,7 +210,7 @@ func (m *Manager) Restore(ctx context.Context, g library.Game, file string, keep
 		return 0, ErrNotSupported
 	}
 	// Pruning now could take the backup being put back; the next backup prunes.
-	if _, err := m.BackUp(ctx, g, math.MaxInt); err != nil && !errors.Is(err, ErrNoSaves) {
+	if _, err := m.BackUp(ctx, g, KindRestore, math.MaxInt); err != nil && !errors.Is(err, ErrNoSaves) {
 		return 0, err
 	}
 	return m.Store.Restore(g.ID, file, GameOf(g).Places(m.home, m.user))

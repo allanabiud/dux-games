@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/duxlabs-dev/dux-go/ipc"
 	"github.com/duxlabs-dev/dux-go/ipc/params"
@@ -39,7 +40,7 @@ func (b *Backend) handleSavesBackup(ctx context.Context, w *ipc.ConnWriter, req 
 		respond(w, req, nil, err)
 		return
 	}
-	made, err := b.saves.BackUp(ctx, game, b.savesKept())
+	made, err := b.saves.BackUp(ctx, game, saves.KindYou, b.savesKept())
 	respond(w, req, map[string]any{"made": made}, err)
 }
 
@@ -89,7 +90,7 @@ func (b *Backend) handleSavesStatus(_ context.Context, w *ipc.ConnWriter, req ip
 }
 
 func (b *Backend) handleSavesBackupAll(ctx context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
-	made, failed, err := b.saves.BackUpAll(ctx, b.library.List(), b.savesKept())
+	made, failed, err := b.saves.BackUpAll(ctx, b.library.List(), saves.KindYou, b.savesKept())
 	respond(w, req, map[string]any{"made": made, "failed": failed}, err)
 }
 
@@ -124,24 +125,27 @@ func (b *Backend) handleSavesDelete(_ context.Context, w *ipc.ConnWriter, req ip
 	respond(w, req, nil, b.saves.Delete(params.StringOpt(req.Params, "id", ""), params.StringOpt(req.Params, "file", "")))
 }
 
+var shortRun = time.Minute
+
 func (b *Backend) savesKept() int {
 	return max(1, readSettings(b.settingsPath).SavesKept)
 }
 
-// backUpAfterPlay keeps the saves of a game that just ended, when the user wants that.
+// backUpAfterPlay keeps the saves of a game that just ended, when the user wants that. A run shorter than shortRun
+// was most likely a game that failed to start, whose saves are no better than those backed up before.
 func (b *Backend) backUpAfterPlay(id string) {
 	game, err := b.library.Get(id)
-	if err != nil || game.Launcher != "" || !readSettings(b.settingsPath).BackUpSaves {
+	if err != nil || game.Launcher != "" || !readSettings(b.settingsPath).BackUpSaves || b.runner.Ran(id) < shortRun {
 		return
 	}
-	if _, err := b.saves.BackUp(b.ctx, game, b.savesKept()); err != nil && !errors.Is(err, saves.ErrNoSaves) {
+	if _, err := b.saves.BackUp(b.ctx, game, saves.KindPlay, b.savesKept()); err != nil && !errors.Is(err, saves.ErrNoSaves) {
 		slog.Warn("saves not backed up", "game", game.Name, "error", err)
 	}
 }
 
 // backUpBeforeRemoving keeps the saves that are in a prefix about to be deleted. Only failing to save them stops it.
 func (b *Backend) backUpBeforeRemoving(game library.Game) error {
-	_, err := b.saves.BackUp(b.ctx, game, b.savesKept()+1)
+	_, err := b.saves.BackUp(b.ctx, game, saves.KindPrefix, b.savesKept())
 	if err == nil || errors.Is(err, saves.ErrNoSaves) || errors.Is(err, saves.ErrNotSupported) {
 		return nil
 	}
