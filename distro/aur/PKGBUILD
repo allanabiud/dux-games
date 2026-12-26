@@ -1,0 +1,33 @@
+# Maintainer: allanabiud <https://github.com/allanabiud>
+# The AUR's copy of this file builds a release from GitHub. distro/arch builds the checkout it is in instead.
+pkgname=dux-games
+pkgver=0.5.0
+pkgrel=1
+pkgdesc="Launcher for Linux and Windows games"
+arch=(x86_64 aarch64)
+url="https://github.com/allanabiud/dux-games"
+license=(MIT Apache-2.0 BSD-3-Clause OFL-1.1)
+depends=(dux-qt-runtime hicolor-icon-theme qt6-declarative qt6-imageformats qt6-svg)
+optdepends=('xdg-desktop-portal: pick files and folders'
+            'xz: Proton-CachyOS builds')
+makedepends=(git go make)
+options=(!debug !lto)
+source=("git+$url.git#tag=v$pkgver"
+        "git+https://github.com/duxlabs-dev/dux-qml-common.git")
+sha256sums=('SKIP'
+            'SKIP')
+
+prepare() {
+  cd "$pkgname"
+  git submodule init dux-qml-common
+  git config submodule.dux-qml-common.url "$srcdir/dux-qml-common"
+  git -c protocol.file.allow=always submodule update dux-qml-common
+  cd core
+  go mod download
+}
+
+package() {
+  cd "$pkgname"
+  export GOFLAGS="-trimpath -mod=readonly -modcacherw"
+  distro/stage.sh "$pkgdir" "$pkgver" "usr/share/licenses/$pkgname"
+}
