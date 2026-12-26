@@ -55,9 +55,6 @@ type Manager struct {
 	// unpacking is held by the one download that keeps the disk and processor busy.
 	unpacking chan struct{}
 
-	// Replaced is told when an update is ready, with the build it replaces and the new one.
-	Replaced func(old, new string)
-
 	mu      sync.Mutex
 	builds  []Build
 	fetched time.Time
@@ -88,7 +85,6 @@ func NewManager(dataDir, cacheDir, configDir string, changed func(), jobsChanged
 		setup:       runSetup,
 		sizes:       map[string]int64{},
 		dxvkDone:    -1,
-		Replaced:    func(string, string) {},
 	}
 	m.ownUmu = filepath.Join(m.umuDir, "umu", umuCommand)
 	m.ownDXVK = filepath.Join(dataDir, "dxvk-"+dxvkVersion, "dxvk-"+dxvkVersion)
@@ -201,14 +197,6 @@ func (m *Manager) SetDefault(id string) error {
 	return nil
 }
 
-// TakeOver makes new the default runner when old was chosen as it.
-func (m *Manager) TakeOver(old, new string) error {
-	if m.chosenRunner() != old {
-		return nil
-	}
-	return m.SetDefault(new)
-}
-
 // UpdateLatest starts the download of the newest build of a project, unless it is installed, and names it. It also
 // returns the build the project's latest stood for until then, when it was downloaded here.
 func (m *Manager) UpdateLatest(ctx context.Context, project string) (name, previous string, err error) {
@@ -227,31 +215,11 @@ func (m *Manager) UpdateLatest(ctx context.Context, project string) (name, previ
 	if old := Resolve(Latest(project), runners); old != "" && m.isOwn(old) {
 		previous = old
 	}
-	return builds[i].Name, previous, m.Install(ctx, builds[i].Name, "")
+	return builds[i].Name, previous, m.Install(ctx, builds[i].Name)
 }
 
 // Chosen is the default runner as it was chosen, which may be the latest build of a project.
 func (m *Manager) Chosen() string { return m.chosenRunner() }
-
-// Newest is the build that updates a build downloaded here.
-func (m *Manager) Newest(ctx context.Context, id string) (Build, error) {
-	project := ProjectOf(filepath.Base(id))
-	if !m.isOwn(id) || project == "" {
-		return Build{}, errors.New("only builds downloaded here can be updated")
-	}
-	builds, err := m.Available(ctx)
-	if err != nil {
-		return Build{}, err
-	}
-	i := slices.IndexFunc(builds, func(b Build) bool { return b.Newest && b.Project == project })
-	switch {
-	case i < 0:
-		return Build{}, errors.New("cannot find the newest " + project)
-	case builds[i].Name == filepath.Base(id):
-		return Build{}, errors.New(builds[i].Name + " is the newest")
-	}
-	return builds[i], nil
-}
 
 func (m *Manager) Available(ctx context.Context) ([]Build, error) {
 	m.mu.Lock()

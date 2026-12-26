@@ -42,10 +42,8 @@ type Download struct {
 
 type job struct {
 	Download
-	build Build
-	// replaces is the build that this one takes the place of once it is ready, and target where it ends up.
-	replaces, target string
-	cancel           context.CancelFunc
+	build  Build
+	cancel context.CancelFunc
 	// done is closed when nothing touches the files of the job any more.
 	done chan struct{}
 
@@ -59,8 +57,6 @@ type storedJob struct {
 	Size    int64  `json:"size"`
 	URL     string `json:"url"`
 	SHA256  string `json:"sha256"`
-	// Replaces is the build the download updates.
-	Replaces string `json:"replaces,omitempty"`
 }
 
 func (j *job) active() bool {
@@ -89,9 +85,8 @@ func (m *Manager) Installing() string {
 	return ""
 }
 
-// Install returns once the download is under way. One that was paused or failed goes on. When replaces names a build,
-// Replaced is called with it once the new one is ready.
-func (m *Manager) Install(ctx context.Context, name, replaces string) error {
+// Install returns once the download is under way. One that was paused or failed goes on.
+func (m *Manager) Install(ctx context.Context, name string) error {
 	if _, err := exec.LookPath("python3"); err != nil {
 		return ErrNoPython
 	}
@@ -111,9 +106,7 @@ func (m *Manager) Install(ctx context.Context, name, replaces string) error {
 	}
 	m.mu.Lock()
 	if m.find(name) == nil {
-		j := newJob(builds[i])
-		j.replaces = replaces
-		m.jobs = append(m.jobs, j)
+		m.jobs = append(m.jobs, newJob(builds[i]))
 		m.saveJobs()
 	}
 	m.mu.Unlock()
@@ -168,9 +161,6 @@ func (m *Manager) finish(ctx context.Context, j *job, err error) {
 	m.mu.Unlock()
 	if finished != "" {
 		m.changed()
-	}
-	if finished != "" && j.replaces != "" {
-		m.Replaced(j.replaces, j.target)
 	}
 	m.jobsChanged(finished)
 }
@@ -235,7 +225,7 @@ func (m *Manager) drop(gone *job) {
 func (m *Manager) saveJobs() {
 	stored := []storedJob{}
 	for _, j := range m.jobs {
-		stored = append(stored, storedJob{j.build.Name, j.build.Project, j.build.Size, j.build.url, j.build.sha256, j.replaces})
+		stored = append(stored, storedJob{j.build.Name, j.build.Project, j.build.Size, j.build.url, j.build.sha256})
 	}
 	data, err := json.Marshal(stored)
 	if err == nil {
@@ -262,7 +252,6 @@ func (m *Manager) loadJobs() {
 			continue
 		}
 		j := newJob(Build{Name: s.Name, Project: s.Project, Size: s.Size, url: s.URL, sha256: s.SHA256})
-		j.replaces = s.Replaces
 		if info, err := os.Stat(m.partFile(s.Name)); err == nil {
 			j.Done = min(info.Size(), s.Size)
 		}
@@ -308,7 +297,6 @@ func (m *Manager) install(ctx context.Context, j *job) error {
 	if err := os.Rename(filepath.Join(unpacked, entries[0].Name()), target); err != nil {
 		return err
 	}
-	j.target = target
 	if err := m.remember(dir); err != nil {
 		return err
 	}
