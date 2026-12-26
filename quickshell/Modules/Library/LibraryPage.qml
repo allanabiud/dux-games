@@ -128,6 +128,13 @@ FocusScope {
         return searched.filter(game => words.every(word => game.name.toLowerCase().includes(word))).sort(sorters[SettingsData.sortBy] ?? sorters.name);
     }
 
+    // The chosen game in the bar along the bottom, hidden until a game is opened again. The gamepad opens a game's
+    // page instead, so the bar is away while it is in use, and the carousel shows the game itself.
+    property bool detailsHidden: false
+    readonly property var detailed: immersive || detailsHidden || Gamepad.inUse ? null : shown[selected] ?? null
+    // Kept free under the last games whether the bar shows or not, so it never moves them.
+    readonly property real barRoom: immersive ? 0 : detailsBar.implicitHeight + Theme.spacingS * 2
+
     signal gameOpened(string id)
     signal addRequested(string platform)
     signal importRequested
@@ -173,6 +180,47 @@ FocusScope {
         }
     }
 
+    function open(id) {
+        if (Gamepad.inUse || immersive) {
+            gameOpened(id);
+            return;
+        }
+        const index = shown.findIndex(game => game.id === id);
+        if (index >= 0)
+            grid.currentIndex = index;
+        detailsHidden = false;
+        grid.forceActiveFocus();
+    }
+
+    function play(game) {
+        if (!Games.isRunning(game.id))
+            Games.launch(game);
+    }
+
+    // F9 shows or hides the details of the chosen game.
+    function toggleDetails() {
+        if (immersive)
+            return;
+        detailsHidden = !detailsHidden;
+        grid.forceActiveFocus();
+    }
+
+    // F2 edits the chosen game and Delete removes it.
+    function handleGameKey(event) {
+        const game = shown[grid.currentIndex];
+        switch (event.key) {
+        case Qt.Key_F2:
+            if (game)
+                editRequested(game);
+            return !!game;
+        case Qt.Key_Delete:
+            if (game && !Games.isRunning(game.id))
+                removeRequested(game);
+            return !!game;
+        }
+        return false;
+    }
+
     function showMenu(game, art) {
         const at = art.mapToItem(root, 0, 0);
         gameMenu.get().showBeside(game, Qt.rect(at.x, at.y, art.width, art.height));
@@ -210,6 +258,10 @@ FocusScope {
     Keys.onPressed: event => {
         if (toolbar.searchFocused())
             return;
+        if (grid.activeFocus && !immersive && handleGameKey(event)) {
+            event.accepted = true;
+            return;
+        }
         // Typing anywhere in the library searches it.
         if (event.text.trim() !== "" && !/[\x00-\x1f\x7f]/.test(event.text) && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
             toolbar.focusSearch();
@@ -228,7 +280,8 @@ FocusScope {
 
         sourceComponent: GameMenu {
             parent: root
-            onOpenRequested: id => root.gameOpened(id)
+            shownId: root.detailed?.id ?? ""
+            onOpenRequested: id => root.open(id)
             onEditRequested: game => root.editRequested(game)
             onArtworkRequested: game => root.artworkRequested(game)
             onRemoveRequested: game => root.removeRequested(game)
@@ -252,6 +305,13 @@ FocusScope {
         toolbar.searchText = "";
         focusGrid();
         return true;
+    }
+
+    // A key from the keyboard rather than the gamepad means it, not the gamepad, is in use now.
+    function keyPressed() {
+        Gamepad.keysUsed = true;
+        if (!Gamepad.sending)
+            Gamepad.inUse = false;
     }
 
     function focusAbove() {
@@ -295,6 +355,7 @@ FocusScope {
             onSelected: index => root.selected = Math.max(0, index)
             onOpened: id => root.gameOpened(id)
             onSearchRequested: root.focusAbove()
+            onKeyPressed: root.keyPressed()
             onMenuRequested: (game, card) => root.showMenu(game, card)
         }
     }
@@ -312,11 +373,14 @@ FocusScope {
         view: root.view
         onAppMenuRequested: root.appMenuRequested()
         gameCount: root.searched.length
-        onLeaveRequested: bar.visible ? root.focusAbove() : root.focusGrid()
+        canShowDetails: !root.immersive && !Gamepad.inUse
+        detailsShown: root.detailed !== null
+        onDetailsToggled: root.toggleDetails()
+        onLeaveRequested: bar.visible && Gamepad.sending ? root.focusAbove() : root.focusGrid()
         onSearchEnded: root.endSearch()
         onSearchAccepted: {
             if (root.shown.length > 0)
-                root.gameOpened(root.shown[0].id);
+                root.open(root.shown[0].id);
         }
         onImportRequested: root.importRequested()
         onInstallRequested: root.installRequested()
@@ -405,12 +469,14 @@ FocusScope {
         anchors.bottom: parent.bottom
         anchors.leftMargin: Theme.spacingS
         anchors.rightMargin: Theme.spacingS
-        bottomMargin: Gamepad.hintsHeight
         // A lifted cover and its ring reach past the cell, so the first row and the side columns get room.
         readonly property real across: width / columns
         readonly property real grown: (Theme.coverLift - 1) / 2
         readonly property real reach: Theme.currentRingRoom * Theme.coverLift + grown * across
-        topMargin: listed ? 0 : Math.max(0, Math.ceil(Theme.currentRingRoom * Theme.coverLift + grown * across * layout.ratio - Theme.spacingS))
+        // Room above the first row and below the last, kept as a header and a footer, which the wheel scrolls to,
+        // rather than as margins, which it does not.
+        readonly property real roomAbove: listed ? 0 : Math.max(0, Math.ceil(Theme.currentRingRoom * Theme.coverLift + grown * across * layout.ratio - Theme.spacingS))
+        readonly property real roomBelow: Gamepad.hintsHeight + root.barRoom
         leftMargin: listed ? 0 : Math.max(0, Math.ceil(reach - Theme.spacingL / 2))
         rightMargin: leftMargin
         visible: !root.immersive && !root.asleep
@@ -432,6 +498,7 @@ FocusScope {
         }
 
         focus: true
+        activeFocusOnTab: true
         clip: true
         onCurrentIndexChanged: {
             if (used && currentIndex >= 0)
@@ -444,9 +511,9 @@ FocusScope {
             const item = currentItem;
             if (!item)
                 return;
-            const top = item.y - Math.max(Theme.currentRingRoom, topMargin);
+            const top = item.y - Math.max(Theme.currentRingRoom, roomAbove);
             const bottom = item.y + item.height + Theme.currentRingRoom;
-            const shown = height - Gamepad.hintsHeight;
+            const shown = height - Gamepad.hintsHeight - root.barRoom;
             let y = contentY;
             if (bottom > y + shown)
                 y = bottom - shown;
@@ -472,18 +539,42 @@ FocusScope {
             objectProp: "id"
         }
 
+        Keys.onPressed: event => {
+            root.keyPressed();
+            event.accepted = false;
+        }
+
         Keys.onUpPressed: event => {
+            root.keyPressed();
             event.accepted = currentIndex < columns;
-            if (event.accepted)
+            if (event.accepted && Gamepad.sending)
                 root.focusAbove();
         }
 
+        // Once the bar shows the game, Return plays it; else it shows it.
         Keys.onReturnPressed: {
-            if (currentIndex >= 0 && currentIndex < root.shown.length)
-                root.gameOpened(root.shown[currentIndex].id);
+            if (currentIndex < 0 || currentIndex >= root.shown.length)
+                return;
+            if (root.detailed?.id === root.shown[currentIndex].id && !Gamepad.inUse)
+                root.play(root.shown[currentIndex]);
+            else
+                root.open(root.shown[currentIndex].id);
         }
 
-        header: listed ? listHeader : null
+        header: listed ? listHeader : coverRoom
+        footer: Item {
+            width: grid.width
+            height: grid.roomBelow
+        }
+
+        Component {
+            id: coverRoom
+
+            Item {
+                width: grid.width
+                height: grid.roomAbove
+            }
+        }
         delegate: listed ? gameRow : gameTile
 
         Component {
@@ -501,10 +592,12 @@ FocusScope {
                 kind: grid.layout.kind
                 ratio: grid.layout.ratio
                 current: grid.activeFocus && grid.currentIndex === index
+                chosen: root.detailed?.id === game.id
                 onOpened: {
                     grid.currentIndex = tile.index;
-                    root.gameOpened(tile.game.id);
+                    root.open(tile.game.id);
                 }
+                onPlayed: root.play(tile.game)
                 onMenuRequested: () => {
                     root.focusGrid();
                     grid.currentIndex = tile.index;
@@ -528,10 +621,12 @@ FocusScope {
                 columnWidth: grid.listColumn
                 wide: grid.wideList
                 current: grid.activeFocus && grid.currentIndex === index
+                chosen: root.detailed?.id === game.id
                 onOpened: {
                     grid.currentIndex = row.index;
-                    root.gameOpened(row.game.id);
+                    root.open(row.game.id);
                 }
+                onPlayed: root.play(row.game)
                 onMenuRequested: () => {
                     root.focusGrid();
                     grid.currentIndex = row.index;
@@ -622,7 +717,11 @@ FocusScope {
 
             anchors.horizontalCenter: parent.horizontalCenter
             visible: !toolbar.searchText
-            Keys.onUpPressed: toolbar.focusSearch()
+            Keys.onUpPressed: event => {
+                event.accepted = Gamepad.sending;
+                if (event.accepted)
+                    toolbar.focusSearch();
+            }
             onVisibleChanged: {
                 if (visible && grid.activeFocus)
                     forceActiveFocus();
@@ -668,6 +767,21 @@ FocusScope {
                 onClicked: root.installRequested()
             }
         }
+    }
+
+    DetailsBar {
+        id: detailsBar
+
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: Theme.spacingS
+        anchors.bottomMargin: Theme.spacingS + Gamepad.bottomInset
+        height: implicitHeight
+        game: root.detailed
+        onEditRequested: game => root.editRequested(game)
+        onSavesRequested: game => root.savesRequested(game)
+        onMenuRequested: (game, from) => root.showMenu(game, from)
     }
 
     // Over the views, so Ctrl with the wheel reaches it before they scroll. It takes no clicks, and without Ctrl the

@@ -18,12 +18,16 @@ Item {
     property alias searchText: search.text
     // How many games a search goes through.
     property int gameCount: 0
+    // Whether the bar with the chosen game can show, which the button then shows and hides.
+    property bool canShowDetails: false
+    property bool detailsShown: false
     readonly property var downloadsPopup: downloadsMenu.item
     // The space between the search and the buttons.
     readonly property real room: width - actions.width - search.x - search.width - Theme.spacingL * 2
     readonly property real middle: x + search.x + search.width + (width - actions.width - search.x - search.width) / 2
 
     signal appMenuRequested
+    signal detailsToggled
     signal leaveRequested
     signal searchEnded
     signal searchAccepted
@@ -111,6 +115,18 @@ Item {
                 value: Downloads.progress
                 ringColor: Downloads.working.length > 0 ? Theme.primary : Theme.outline
             }
+        }
+
+        DActionButton {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.canShowDetails
+            buttonSize: Theme.iconButtonSize
+            focusPolicy: Qt.TabFocus
+            iconName: root.detailsShown ? "bottom_panel_close" : "bottom_panel_open"
+            iconColor: Theme.surfaceVariantText
+            tooltipText: root.detailsShown ? I18n.tr("Hide details (F9)") : I18n.tr("Show details (F9)")
+            Accessible.name: tooltipText
+            onClicked: root.detailsToggled()
         }
 
         DActionButton {

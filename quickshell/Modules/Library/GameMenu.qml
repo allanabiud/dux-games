@@ -9,6 +9,8 @@ DMenu {
     id: root
 
     property string gameId: ""
+    // The game in the bar along the bottom, for which Details would do nothing.
+    property string shownId: ""
     readonly property var game: Games.find(gameId)
     readonly property bool running: Games.isRunning(gameId)
 
@@ -114,6 +116,7 @@ DMenu {
     }
 
     Action {
+        visible: Gamepad.inUse || root.gameId !== root.shownId
         iconName: "info"
         text: I18n.tr("Details")
         run: game => root.openRequested(game.id)
@@ -141,6 +144,7 @@ DMenu {
     Action {
         iconName: "edit"
         text: I18n.tr("Edit")
+        shortcutText: Gamepad.inUse ? "" : "F2"
         run: game => root.editRequested(game)
     }
 
@@ -217,6 +221,7 @@ DMenu {
         danger: true
         iconName: "delete"
         text: I18n.tr("Remove")
+        shortcutText: Gamepad.inUse ? "" : I18n.tr("Del")
         run: game => root.removeRequested(game)
     }
 }
