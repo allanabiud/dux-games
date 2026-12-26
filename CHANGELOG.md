@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### New Features
+
+- Last played shows the time as well as the day.
+
 ## v0.3.5 (2026-12-26)
 
 ### New Features
