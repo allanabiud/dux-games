@@ -300,7 +300,7 @@ type listedGame struct {
 	HasPrefix bool `json:"hasPrefix,omitempty"`
 	// SharingPrefix names the other games that use the prefix, which deleting it takes from them too.
 	SharingPrefix []string `json:"sharingPrefix,omitempty"`
-	InSteam   bool `json:"inSteam,omitempty"`
+	InSteam       bool     `json:"inSteam,omitempty"`
 	// SteamOutdated is set when the name or artwork in Steam is not the game's any more.
 	SteamOutdated bool `json:"steamOutdated,omitempty"`
 	// Gone is set when the game's files or its launcher's entry are not there any more.
