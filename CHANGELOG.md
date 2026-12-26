@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### New Features
+
+- In a narrow window the bar keeps the game's name readable, with Play as an icon and Edit and Saves in its menu, and the carousel gives way to the covers until the window is wider.
+- The artwork size goes down to 80 px, in steps of 20 in the settings and with Ctrl and + or −.
+
+### Changes
+
+- Runners of one version no longer offer an update; the Latest runner of each project is the one that follows new builds.
+- Covers no longer show when a game was last played, since the bar below the library does; a Windows game keeps its logo.
+
 ## v0.4.0 (2026-12-26)
 
 ### New Features
