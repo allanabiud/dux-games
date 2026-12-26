@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### New Features
+
+- Delete prefix in a Windows game's menu deletes its prefix and keeps the game, so its next start makes a new one.
+- Removing a Windows game offers to delete its prefix whichever app made it, and says when the game itself or other games are in there.
+- Both ask whether to back up the game's saves first.
+- Importing from another launcher can give Windows games the default runner instead of the Wine they ran with there.
+- The saves dialog is laid out in sections: which game the saves were matched to, where they are now, and the backups, each saying why it was made.
+
+### Fixes
+
+- A game that ends within a minute, such as one that failed to start, no longer backs up its saves.
+- Only the backups made after playing or by automatic backups give way to newer ones. Those made by you, before putting one back or before deleting a prefix stay until you delete them.
+
 ## v0.3.4 (2026-12-26)
 
 ### New Features
