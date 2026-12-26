@@ -147,6 +147,15 @@ Item {
             dropdown.commitOption(keys[(keys.indexOf(dropdown.currentValue) + delta + keys.length) % keys.length]);
     }
 
+    // Whether something to focus sits right beside the focus on that side, which left and right then go to. What is
+    // further, such as the list of settings pages, is not.
+    function besideFocus(scope, action) {
+        const all = stops(scope);
+        const here = all.find(stop => within(focusItem, stop.item));
+        const close = stop => Math.abs(stop.x - here.x) - (stop.item.width + here.item.width) / 2 <= Theme.spacingXL;
+        return !!here && all.some(stop => stop !== here && beside(stop, here) && close(stop) && (action === "left") === (stop.x < here.x));
+    }
+
     function dropdownAt(item) {
         return find(item, at => at.optionKeys !== undefined && typeof at.commitOption === "function");
     }
@@ -182,8 +191,9 @@ Item {
                 return;
         }
         if (sideways) {
+            // A dropdown changes in place, unless that would keep the gamepad from what is beside it. A then changes it.
             const dropdown = dropdownAt(focusItem);
-            if (dropdown) {
+            if (dropdown && !besideFocus(at.scope, action)) {
                 turn(dropdown, action === "left" ? -1 : 1);
                 return;
             }
