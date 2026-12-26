@@ -31,12 +31,25 @@ var (
 	errNotBackup = errors.New("the file is not a backup of saves")
 )
 
+// Why a backup was made. Only the automatic ones make way for newer ones; the others stay until deleted.
+const (
+	KindPlay    = "play"
+	KindAuto    = "auto"
+	KindYou     = "you"
+	KindRestore = "restore"
+	KindPrefix  = "prefix"
+)
+
+// rotates tells whether a backup of this kind gives way to newer ones. Those made before kinds existed do.
+func rotates(kind string) bool { return kind == "" || kind == KindPlay || kind == KindAuto }
+
 // Backup is one backup of a game's saves.
 type Backup struct {
 	File    string    `json:"file"`
 	Created time.Time `json:"created"`
 	Files   int       `json:"files"`
 	Bytes   int64     `json:"bytes"`
+	Kind    string    `json:"kind,omitempty"`
 }
 
 type meta struct {
@@ -44,6 +57,7 @@ type meta struct {
 	Name    string    `json:"name"`
 	Entry   string    `json:"entry"`
 	Created time.Time `json:"created"`
+	Kind    string    `json:"kind,omitempty"`
 	Files   []File    `json:"files"`
 	// Digest tells whether the saves changed since the last backup.
 	Digest string `json:"digest"`
@@ -68,7 +82,7 @@ func known(id string) error {
 
 // Save backs the files up, unless they are the same as in the last backup. It keeps the newest ones and reports the
 // backup made, or false when nothing changed.
-func (s Store) Save(id, name, entry string, files []File, keep int, now time.Time) (Backup, bool, error) {
+func (s Store) Save(id, name, entry, kind string, files []File, keep int, now time.Time) (Backup, bool, error) {
 	if err := known(id); err != nil {
 		return Backup{}, false, err
 	}
@@ -91,7 +105,7 @@ func (s Store) Save(id, name, entry string, files []File, keep int, now time.Tim
 		return Backup{}, false, err
 	}
 	defer func() { _ = os.Remove(tmp.Name()) }()
-	m := meta{Game: id, Name: name, Entry: entry, Created: now.UTC()}
+	m := meta{Game: id, Name: name, Entry: entry, Kind: kind, Created: now.UTC()}
 	if err := write(tmp, &m, files); err != nil {
 		_ = tmp.Close()
 		return Backup{}, false, err
@@ -170,7 +184,7 @@ func zipName(logical string) string {
 }
 
 func summary(file string, m meta) Backup {
-	b := Backup{File: file, Created: m.Created, Files: len(m.Files)}
+	b := Backup{File: file, Created: m.Created, Files: len(m.Files), Kind: m.Kind}
 	for _, f := range m.Files {
 		b.Bytes += f.Size
 	}
@@ -241,8 +255,12 @@ func readMeta(zr *zip.Reader) (meta, error) {
 
 func (s Store) prune(id string, keep int) error {
 	backups, err := s.List(id)
-	if err != nil || len(backups) <= max(1, keep) {
+	if err != nil {
 		return err
+	}
+	backups = slices.DeleteFunc(backups, func(b Backup) bool { return !rotates(b.Kind) })
+	if len(backups) <= max(1, keep) {
+		return nil
 	}
 	for _, old := range backups[max(1, keep):] {
 		if err := os.Remove(filepath.Join(s.gameDir(id), old.File)); err != nil {
