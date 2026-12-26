@@ -320,8 +320,13 @@ Item {
             return;
         case "play":
             const game = hostWindow.game ?? (hostWindow.onLibrary ? library.shown[library.selected] : null);
-            if (game && !Games.isRunning(game.id) && Date.now() - Games.launchedAt > 4000)
+            // A press soon after starting a game neither starts nor stops it again.
+            if (!game || Date.now() - Games.launchedAt < 4000)
+                return;
+            if (!Games.isRunning(game.id))
                 Games.launch(game);
+            else if (!Games.isStopping(game.id))
+                Games.stop(game, Games.canForce(game.id));
             return;
         }
     }
