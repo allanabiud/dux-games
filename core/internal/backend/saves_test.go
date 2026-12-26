@@ -196,3 +196,19 @@ func TestPrefixDeletedWithoutTheGame(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, prefix, game.Prefix, "the next start makes it again")
 }
+
+func TestReadOnlyPrefixDeletedWhole(t *testing.T) {
+	b := startBackend(t)
+	exe, prefix := filepath.Join(t.TempDir(), "Game.exe"), filepath.Join(t.TempDir(), "prefix")
+	require.NoError(t, os.WriteFile(exe, []byte("MZ"), 0o644))
+	locked := filepath.Join(prefix, "drive_c", "GOG Games", "Game")
+	require.NoError(t, os.MkdirAll(locked, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(locked, "data.bin"), nil, 0o444))
+	require.NoError(t, os.WriteFile(filepath.Join(prefix, "system.reg"), nil, 0o644))
+	require.NoError(t, os.Chmod(locked, 0o555))
+	require.NoError(t, os.Chmod(filepath.Dir(locked), 0o500))
+	id := call(t, b, "games.save", map[string]any{"game": map[string]any{"name": "Game", "exec": exe, "platform": "windows", "prefix": prefix}})["id"].(string)
+
+	call(t, b, "games.deletePrefix", map[string]any{"id": id, "backUp": false})
+	assert.NoDirExists(t, prefix, "nothing of it is left to be taken for a new prefix")
+}

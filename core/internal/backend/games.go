@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -198,7 +199,7 @@ func (b *Backend) handleRemove(_ context.Context, w *ipc.ConnWriter, req ipc.Req
 	}
 	b.publishGames()
 	if err == nil && deletePrefix {
-		err = os.RemoveAll(game.Prefix)
+		err = removePrefix(game.Prefix)
 	}
 	respond(w, req, map[string]any{"leftInSteam": leftInSteam}, err)
 }
@@ -210,10 +211,31 @@ func (b *Backend) handleDeletePrefix(_ context.Context, w *ipc.ConnWriter, req i
 		err = b.prefixDeletable(game, params.BoolOpt(req.Params, "backUp", true))
 	}
 	if err == nil {
-		err = os.RemoveAll(game.Prefix)
+		err = removePrefix(game.Prefix)
 	}
 	b.publishGames()
 	respond(w, req, nil, err)
+}
+
+// removePrefix deletes a prefix whole, so the next start makes it again. Folders a game or installer made read-only
+// are made writable first; what was left of the prefix would be taken for a new one.
+func removePrefix(dir string) error {
+	if os.RemoveAll(dir) == nil {
+		return nil
+	}
+	_ = filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || !entry.IsDir() {
+			return nil
+		}
+		if info, err := entry.Info(); err == nil {
+			_ = os.Chmod(path, info.Mode().Perm()|0o700)
+		}
+		return nil
+	})
+	if err := os.RemoveAll(dir); err != nil {
+		return fmt.Errorf("the prefix is only partly deleted: %w", err)
+	}
+	return nil
 }
 
 // prefixDeletable checks that a game's prefix is one, and that no game using it runs, and backs up the saves in it
