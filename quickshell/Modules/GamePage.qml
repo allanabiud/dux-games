@@ -65,6 +65,33 @@ FocusScope {
     signal settingsRequested
     signal collectionRequested
     signal savesRequested
+    signal logsRequested
+
+    OnDemand {
+        id: logsMenu
+
+        sourceComponent: DMenu {
+            parent: logs
+
+            MenuAction {
+                iconName: "folder_open"
+                text: I18n.tr("Open logs")
+                onClicked: {
+                    logsMenu.item.close();
+                    Qt.openUrlExternally(Paths.fileUrl(root.game.logs));
+                }
+            }
+
+            MenuAction {
+                iconName: "subject"
+                text: root.running ? I18n.tr("Live logs") : I18n.tr("Last run's log")
+                onClicked: {
+                    logsMenu.item.close();
+                    root.logsRequested();
+                }
+            }
+        }
+    }
 
     OnDemand {
         id: collections
@@ -179,8 +206,8 @@ FocusScope {
                     KeyNavigation.up: back
                     visible: !!root.game?.logs
                     iconName: "description"
-                    tooltipText: I18n.tr("Open logs")
-                    onClicked: Qt.openUrlExternally(Paths.fileUrl(root.game.logs))
+                    tooltipText: I18n.tr("Logs")
+                    onClicked: logsMenu.get().openAt(0, height)
                 }
 
                 RoundButton {

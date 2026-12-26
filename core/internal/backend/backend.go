@@ -251,6 +251,7 @@ func (b *Backend) routes() *ipc.Mux {
 	mux.Handle("games.deletePrefix", b.handleDeletePrefix)
 	mux.Handle("games.launch", b.handleLaunch)
 	mux.Handle("games.stop", b.handleStop)
+	mux.Handle("games.log", b.handleLog)
 	mux.Handle("steam.add", b.handleSteamAdd)
 	mux.Handle("steam.remove", b.handleSteamRemove)
 	mux.Handle("games.components", b.handleComponents)

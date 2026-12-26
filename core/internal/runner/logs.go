@@ -56,3 +56,16 @@ func (r *Runner) RemoveLogs(id string) error {
 	}
 	return nil
 }
+
+// LatestLog is the log of the game's last or current run, or empty when it has none.
+func (r *Runner) LatestLog(id string) string {
+	dir := r.LogDirs()[id]
+	if dir == "" {
+		return ""
+	}
+	logs, _ := filepath.Glob(filepath.Join(dir, "*"+logExt))
+	if len(logs) == 0 {
+		return ""
+	}
+	return logs[len(logs)-1]
+}
