@@ -60,16 +60,11 @@ Keep your library, collections, settings and game saves in one file, by hand or 
 
 ## Installation
 
-On Arch, install [dux-games](https://aur.archlinux.org/packages/dux-games) from the AUR with any AUR helper:
-
-```bash
-yay -S dux-games
-```
-
-On other distros, download the package from the newest [release](https://github.com/allanabiud/dux-games/releases), then install it from the folder it is in:
+Download the package for your distro from the newest [release](https://github.com/allanabiud/dux-games/releases), then install it from the folder it is in:
 
 | Distro | Command |
 | --- | --- |
+| Arch | `sudo pacman -U ./dux-games-*.pkg.tar.zst` |
 | Fedora | `sudo dnf install ./dux-games-*.rpm` |
 | Debian 13, Ubuntu 26.04 | `sudo apt install ./dux-games_*.deb` |
 
