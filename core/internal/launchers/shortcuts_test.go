@@ -46,9 +46,10 @@ func TestAddToSteam(t *testing.T) {
 	game := library.Game{ID: "ab12", Name: "Émile", Icon: icon, Art: map[string]string{"grid": cover, "hero": hero, "logo": "/gone.png"}}
 
 	assert.Empty(t, InSteam())
-	require.NoError(t, AddToSteam(game, "/opt/my apps/dgames"))
+	program := "/opt/my apps/dgames"
+	require.NoError(t, AddToSteam(game, program))
 	assert.Equal(t, []string{"ab12"}, slices.Collect(maps.Keys(InSteam())))
-	assert.False(t, InSteam()["ab12"].Outdated(game))
+	assert.False(t, InSteam()["ab12"].Outdated(game, program))
 	backup, err := os.ReadFile(list + shortcutsBackup)
 	require.NoError(t, err)
 	assert.Equal(t, theirs.encode(), backup)
@@ -76,24 +77,25 @@ func TestAddToSteam(t *testing.T) {
 
 	renamed := game
 	renamed.Name = "Emile"
-	assert.True(t, InSteam()["ab12"].Outdated(renamed))
+	assert.True(t, InSteam()["ab12"].Outdated(renamed, program))
 	noLogo := game
 	noLogo.Art = map[string]string{"grid": cover, "hero": hero}
-	assert.False(t, InSteam()["ab12"].Outdated(noLogo), "the logo was missing before too")
+	assert.False(t, InSteam()["ab12"].Outdated(noLogo, program), "the logo was missing before too")
 	noIcon := game
 	noIcon.Icon = ""
-	assert.True(t, InSteam()["ab12"].Outdated(noIcon))
+	assert.True(t, InSteam()["ab12"].Outdated(noIcon, program))
+	assert.True(t, InSteam()["ab12"].Outdated(game, "/usr/bin/dgames"), "the app was installed elsewhere")
 
 	// Again, after its cover changed to another type.
 	game.Art["grid"] = icon
-	assert.True(t, InSteam()["ab12"].Outdated(game))
-	require.NoError(t, AddToSteam(game, "/opt/my apps/dgames"))
+	assert.True(t, InSteam()["ab12"].Outdated(game, program))
+	require.NoError(t, AddToSteam(game, program))
 	_, entries, err = readShortcuts(list)
 	require.NoError(t, err)
 	require.Len(t, entries.block, 2)
 	assert.Equal(t, number, entries.block[1].block.number("appid"))
 	assert.ElementsMatch(t, []string{"p.png", "_hero.png", ".png", "_icon.png"}, pictures())
-	assert.False(t, InSteam()["ab12"].Outdated(game))
+	assert.False(t, InSteam()["ab12"].Outdated(game, program))
 
 	require.NoError(t, RemoveFromSteam("ab12"))
 	after, err := os.ReadFile(list)

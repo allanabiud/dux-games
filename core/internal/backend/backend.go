@@ -315,7 +315,7 @@ type listedGame struct {
 	// SharingPrefix names the other games that use the prefix, which deleting it takes from them too.
 	SharingPrefix []string `json:"sharingPrefix,omitempty"`
 	InSteam       bool     `json:"inSteam,omitempty"`
-	// SteamOutdated is set when the name or artwork in Steam is not the game's any more.
+	// SteamOutdated is set when the name, artwork or program in Steam is not the game's any more.
 	SteamOutdated bool `json:"steamOutdated,omitempty"`
 	// Gone is set when the game's files or its launcher's entry are not there any more.
 	Gone bool `json:"gone,omitempty"`
@@ -330,7 +330,7 @@ func names(games []library.Game) []string {
 }
 
 func (b *Backend) snapshot() map[string]any {
-	games, logs, inSteam := []listedGame{}, b.runner.LogDirs(), launchers.InSteam()
+	games, logs, inSteam, program := []listedGame{}, b.runner.LogDirs(), launchers.InSteam(), ownProgram()
 	list := b.library.List()
 	gone := b.goneGames(list)
 	for _, game := range list {
@@ -341,7 +341,7 @@ func (b *Backend) snapshot() map[string]any {
 			HasPrefix:     game.Prefix != "" && compat.IsPrefix(game.Prefix),
 			SharingPrefix: names(b.library.SharingPrefix(game.ID)),
 			InSteam:       listed,
-			SteamOutdated: listed && entry.Outdated(game),
+			SteamOutdated: listed && entry.Outdated(game, program),
 			Gone:          gone[game.ID],
 		})
 	}
