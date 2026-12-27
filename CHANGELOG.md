@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- Games added to Steam are added again with the new path when Dux Games is installed elsewhere, such as from a package after `make install`, instead of pointing at a program that is gone.
+- The focus ring on the tabs at the side of the artwork and edit dialogs is no longer cut off at its sides.
+- A cover or banner that has not shown after a few seconds is loaded once more.
+
 ## v0.6.5 (2026-12-26)
 
 ### Changes
