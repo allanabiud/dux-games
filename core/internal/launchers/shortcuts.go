@@ -67,9 +67,10 @@ func HasSteam() bool {
 
 // SteamEntry is how Steam lists one of our games.
 type SteamEntry struct {
-	name   string
-	number uint32
-	grid   string
+	name    string
+	program string
+	number  uint32
+	grid    string
 }
 
 // InSteam has our games that Steam lists, by their IDs.
@@ -86,16 +87,16 @@ func InSteam() map[string]SteamEntry {
 	grid := filepath.Join(filepath.Dir(path), "grid")
 	for _, entry := range list.block {
 		if id := ourGame(entry.block); id != "" {
-			entries[id] = SteamEntry{name: entry.block.text("AppName"), number: entry.block.number("appid"), grid: grid}
+			entries[id] = SteamEntry{name: entry.block.text("AppName"), program: strings.Trim(entry.block.text("Exe"), `"`), number: entry.block.number("appid"), grid: grid}
 		}
 	}
 	return entries
 }
 
-// Outdated tells whether the name or the artwork changed since the game was added. The pictures are told apart by
-// their size, which needs no reading.
-func (e SteamEntry) Outdated(game library.Game) bool {
-	if e.name != game.Name {
+// Outdated tells whether the name, the artwork or the program that starts it changed since the game was added, such
+// as after the app was installed elsewhere. The pictures are told apart by their size, which needs no reading.
+func (e SteamEntry) Outdated(game library.Game, program string) bool {
+	if e.name != game.Name || e.program != program {
 		return true
 	}
 	for kind, path := range steamArt(game) {

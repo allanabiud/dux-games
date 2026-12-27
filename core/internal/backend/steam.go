@@ -82,13 +82,13 @@ func (b *Backend) updateSteam() {
 	if len(inSteam) == 0 || launchers.SteamOpen() {
 		return
 	}
-	updated := false
+	updated, program := false, ownProgram()
 	for _, game := range b.library.List() {
 		entry, listed := inSteam[game.ID]
-		if !listed || !entry.Outdated(game) {
+		if !listed || !entry.Outdated(game, program) {
 			continue
 		}
-		if err := launchers.AddToSteam(game, ownProgram()); err != nil {
+		if err := launchers.AddToSteam(game, program); err != nil {
 			log.Warnf("updating %s in Steam: %v", game.Name, err)
 			continue
 		}
