@@ -15,13 +15,28 @@ Item {
     readonly property int cacheSize: [128, 256, 384, 512, 768, 1024].find(size => size >= shownSize * Screen.devicePixelRatio) ?? 1440
     readonly property bool hasArt: art.status === Image.Ready
     readonly property bool pending: art.status === Image.Loading
+    readonly property string wanted: shownSize > 0 ? game?.art?.[kind] ?? "" : ""
+    // A picture that does not show in time is asked for once more, and the log says how it stood.
+    property string retried: ""
+    property bool reloading: false
+
+    Timer {
+        interval: 6000
+        running: root.wanted !== "" && !root.hasArt && root.visible && root.retried !== root.wanted
+        onTriggered: {
+            console.warn(`artwork of ${root.game?.name} (${root.kind}) not shown after ${interval / 1000}s: status ${art.status}, fromCache ${art._fromCache}, ${art.imagePath}`);
+            root.retried = root.wanted;
+            root.reloading = true;
+            Qt.callLater(() => root.reloading = false);
+        }
+    }
 
     // Each kind is always shown in one shape, so the cached copy can be cropped to it.
     CachingImage {
         id: art
 
         anchors.fill: parent
-        imagePath: root.shownSize > 0 ? root.game?.art?.[root.kind] ?? "" : ""
+        imagePath: root.reloading ? "" : root.wanted
         maxCacheSize: root.cacheSize
         cacheVariant: root.kind
         cacheOpaque: root.kind !== "icon"
