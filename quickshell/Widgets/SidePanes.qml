@@ -21,6 +21,8 @@ Item {
     // What the header can take while all tabs stay in view, with or without the gamepad's hints.
     readonly property real headerRoom: height - tabs.length * ((tabs[0]?.detail ? 64 : 44) + Theme.spacingXS) - Theme.spacingM - hintRoom
     readonly property real hintRoom: Theme.fontSizeSmall * 2 + Theme.spacingS
+    // The list reaches this far past its place, so its clip leaves the focus ring whole; the tabs keep their place.
+    readonly property real ringRoom: Theme.focusRingOffset + Theme.focusRingWidth
 
     signal picked(string key)
 
@@ -29,7 +31,7 @@ Item {
     Item {
         id: top
 
-        width: side.width
+        width: root.sideWidth
         height: visible ? children[0].height : 0
         visible: root.wide && children.length > 0
     }
@@ -37,32 +39,47 @@ Item {
     DListView {
         id: side
 
-        y: top.height > 0 ? top.height + Theme.spacingM : 0
-        width: root.wide ? root.sideWidth : parent.width
-        height: root.wide ? parent.height - y - (hints.visible ? root.hintRoom : 0) : contentItem.childrenRect.height
+        x: -root.ringRoom
+        y: (top.height > 0 ? top.height + Theme.spacingM : 0) - root.ringRoom
+        width: (root.wide ? root.sideWidth : parent.width) + root.ringRoom * 2
+        height: root.wide ? parent.height - y - (hints.visible ? root.hintRoom : 0) + root.ringRoom : contentItem.childrenRect.height
+        topMargin: root.wide ? root.ringRoom : 0
+        bottomMargin: topMargin
         orientation: root.wide ? ListView.Vertical : ListView.Horizontal
-        spacing: Theme.spacingXS
+        // Across the top each tab takes the ring's room on both sides, which the spacing gives back.
+        spacing: root.wide ? Theme.spacingXS : Theme.spacingXS - root.ringRoom * 2
         clip: true
         model: root.tabs.length
         currentIndex: root.tabs.findIndex(tab => tab.key === root.current)
 
-        delegate: SideTab {
+        delegate: Item {
+            id: slot
+
             required property int index
             readonly property var tab: root.tabs[index] ?? ({})
 
-            width: root.wide ? side.width : 180
-            label: tab.label ?? ""
-            detail: tab.detail ?? ""
-            iconName: tab.icon ?? ""
-            image: tab.image ?? ""
-            cropImage: tab.cropImage === true
-            accented: tab.accented === true
-            failed: tab.failed === true
-            current: tab.key === root.current
-            onClicked: root.picked(tab.key)
-            onActiveFocusChanged: {
-                if (activeFocus)
-                    side.positionViewAtIndex(index, ListView.Contain);
+            width: root.wide ? side.width : 180 + root.ringRoom * 2
+            height: sideTab.height + (root.wide ? 0 : root.ringRoom * 2)
+
+            SideTab {
+                id: sideTab
+
+                x: root.ringRoom
+                y: root.wide ? 0 : root.ringRoom
+                width: parent.width - root.ringRoom * 2
+                label: slot.tab.label ?? ""
+                detail: slot.tab.detail ?? ""
+                iconName: slot.tab.icon ?? ""
+                image: slot.tab.image ?? ""
+                cropImage: slot.tab.cropImage === true
+                accented: slot.tab.accented === true
+                failed: slot.tab.failed === true
+                current: slot.tab.key === root.current
+                onClicked: root.picked(slot.tab.key)
+                onActiveFocusChanged: {
+                    if (activeFocus)
+                        side.positionViewAtIndex(slot.index, ListView.Contain);
+                }
             }
         }
     }
@@ -89,10 +106,10 @@ Item {
         id: pane
 
         anchors.top: root.wide ? parent.top : side.bottom
-        anchors.topMargin: root.wide ? 0 : Theme.spacingS
+        anchors.topMargin: root.wide ? 0 : Theme.spacingS - root.ringRoom
         anchors.bottom: parent.bottom
         anchors.left: root.wide ? side.right : parent.left
-        anchors.leftMargin: root.wide ? Theme.spacingL : 0
+        anchors.leftMargin: root.wide ? Theme.spacingL - root.ringRoom : 0
         anchors.right: parent.right
         radius: Theme.cornerRadiusXL
         color: root.framed ? Theme.floatingWindowNestedSurface : "transparent"
