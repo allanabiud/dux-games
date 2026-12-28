@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- The bar of the chosen game is docked along the bottom of the library and more compact. The covers end above it, and with no game chosen it shows how many games are shown.
+
+### Fixes
+
+- The mouse pointer is hidden over dialogs and menus too while the gamepad or keyboard is in use.
+
 ## v0.6.6 (2026-12-27)
 
 ### Fixes
