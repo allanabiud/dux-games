@@ -137,7 +137,8 @@ FocusScope {
     property bool detailsHidden: false
     readonly property var detailed: immersive || detailsHidden || Gamepad.inUse ? null : shown[selected] ?? null
     // Kept free under the last games whether the bar shows or not, so it never moves them.
-    readonly property real barRoom: immersive ? 0 : detailsBar.implicitHeight + Theme.spacingS * 2
+    // The bar along the bottom, docked under the views. The gamepad opens a game's page instead.
+    readonly property bool docked: !immersive && !detailsHidden && !Gamepad.inUse && shown.length > 0
 
     signal gameOpened(string id)
     signal addRequested(string platform)
@@ -387,7 +388,7 @@ FocusScope {
         onAppMenuRequested: root.appMenuRequested()
         gameCount: root.searched.length
         canShowDetails: !root.immersive && !Gamepad.inUse
-        detailsShown: root.detailed !== null
+        detailsShown: root.docked
         onDetailsToggled: root.toggleDetails()
         onLeaveRequested: bar.visible && Gamepad.sending ? root.focusAbove() : root.focusGrid()
         onSearchEnded: root.endSearch()
@@ -479,7 +480,7 @@ FocusScope {
         anchors.topMargin: Theme.spacingS
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: parent.bottom
+        anchors.bottom: root.docked ? detailsBar.top : parent.bottom
         anchors.leftMargin: Theme.spacingS
         anchors.rightMargin: Theme.spacingS
         // A lifted cover and its ring reach past the cell, so the first row and the side columns get room.
@@ -489,7 +490,7 @@ FocusScope {
         // Room above the first row and below the last, kept as a header and a footer, which the wheel scrolls to,
         // rather than as margins, which it does not.
         readonly property real roomAbove: listed ? 0 : Math.max(0, Math.ceil(Theme.currentRingRoom * Theme.coverLift + grown * across * layout.ratio - Theme.spacingS))
-        readonly property real roomBelow: Gamepad.hintsHeight + root.barRoom
+        readonly property real roomBelow: Gamepad.hintsHeight
         leftMargin: listed ? 0 : Math.max(0, Math.ceil(reach - Theme.spacingL / 2))
         rightMargin: leftMargin
         visible: !root.immersive && !root.asleep
@@ -526,7 +527,7 @@ FocusScope {
                 return;
             const top = item.y - Math.max(Theme.currentRingRoom, roomAbove);
             const bottom = item.y + item.height + Theme.currentRingRoom;
-            const shown = height - Gamepad.hintsHeight - root.barRoom;
+            const shown = height - Gamepad.hintsHeight;
             let y = contentY;
             if (bottom > y + shown)
                 y = bottom - shown;
@@ -788,10 +789,11 @@ FocusScope {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.margins: Theme.spacingS
-        anchors.bottomMargin: Theme.spacingS + Gamepad.bottomInset
+        anchors.bottomMargin: Gamepad.bottomInset
         height: implicitHeight
+        visible: root.docked
         game: root.detailed
+        summary: I18n.tr("%1 · %2").arg(root.groups.find(entry => entry.key === root.group)?.label ?? I18n.tr("All")).arg(root.shown.length === 1 ? I18n.tr("1 game") : I18n.tr("%1 games").arg(root.shown.length))
         onEditRequested: game => root.editRequested(game)
         onSavesRequested: game => root.savesRequested(game)
         onMenuRequested: (game, from) => root.showMenu(game, from)
