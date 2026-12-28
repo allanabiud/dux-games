@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as Controls
 import qs.Common
 import qs.DCommon.Widgets
 import qs.Modules.Library
@@ -443,12 +444,13 @@ Item {
         }
     }
 
-    // Hides the pointer while the keyboard or the gamepad is in use; moving the mouse brings it back.
+    // Hides the pointer while the keyboard or the gamepad is in use; moving the mouse brings it back. It lies over the
+    // layer of dialogs and menus, which is above the window's content.
     MouseArea {
         property point last
         property bool placed: false
 
-        parent: root.surface
+        parent: root.surface?.Controls.Overlay.overlay ?? null
         anchors.fill: parent
         z: 1000
         visible: Gamepad.pointerless
