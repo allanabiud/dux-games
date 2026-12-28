@@ -1,20 +1,20 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import Quickshell.Widgets
 import qs.Common
 import qs.DCommon.Widgets
 import qs.Services
 import qs.Widgets
 
-// The chosen game along the bottom of the library, over it, so the covers never move when it comes or goes. The
-// gamepad opens the game's page instead.
-ClippingRectangle {
+// The chosen game, docked along the bottom of the library. Without one it says what is shown. The gamepad opens the
+// game's page instead.
+Rectangle {
     id: root
 
     property var game: null
-    // The last game shown stays while the bar slides away.
-    property var held: null
+    readonly property var held: game
+    // What the library shows, while no game is chosen.
+    property string summary: ""
     readonly property bool windows: Games.isWindows(held)
     readonly property bool ownGame: !!held && !held.launcher
     // Narrow windows leave out the playtime first, then the words on Play and the buttons the menu also has.
@@ -25,38 +25,36 @@ ClippingRectangle {
     signal savesRequested(var game)
     signal menuRequested(var game, Item from)
 
-    onGameChanged: {
-        if (game)
-            held = game;
-    }
     onWindowsChanged: {
         if (windows)
             Runners.refresh();
     }
 
-    implicitHeight: Theme.iconButtonSize * 2 + Theme.spacingM * 2
+    implicitHeight: Theme.iconButtonSize + Theme.spacingL * 2
     color: Theme.surfaceContainer
-    radius: Theme.cornerRadiusXL
-    opacity: game ? 1 : 0
-    visible: opacity > 0
-    transform: Translate {
-        y: root.game ? 0 : root.height / 2
 
-        Behavior on y {
-            enabled: Theme.animationsEnabled
-            NumberAnimation {
-                duration: Theme.expressiveDurations.expressiveDefaultSpatial
-                easing.type: Easing.OutCubic
-            }
-        }
+    Rectangle {
+        width: parent.width
+        height: 1
+        color: Theme.outlineVariant
     }
 
-    Behavior on opacity {
-        enabled: Theme.animationsEnabled
-        NumberAnimation {
-            duration: Theme.expressiveDurations.expressiveDefaultSpatial
-            easing.type: Easing.OutCubic
-        }
+    StyledText {
+        anchors.left: parent.left
+        anchors.leftMargin: Theme.spacingL
+        anchors.verticalCenter: parent.verticalCenter
+        visible: !root.held
+        text: root.summary
+        color: Theme.surfaceVariantText
+    }
+
+    StyledText {
+        anchors.right: parent.right
+        anchors.rightMargin: Theme.spacingL
+        anchors.verticalCenter: parent.verticalCenter
+        visible: !root.held && root.roomy
+        text: I18n.tr("Choose a game to play it from here")
+        color: Theme.surfaceVariantText
     }
 
     readonly property string about: {
@@ -80,30 +78,20 @@ ClippingRectangle {
         onWheel: wheel => wheel.accepted = false
     }
 
-    GameArt {
-        id: cover
-
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        width: Math.round(height * 2 / 3)
-        game: root.held
-        kind: "grid"
-    }
-
     Column {
-        anchors.left: cover.right
+        anchors.left: parent.left
         anchors.leftMargin: Theme.spacingL
         anchors.right: stats.visible ? stats.left : actions.left
         anchors.rightMargin: Theme.spacingL
         anchors.verticalCenter: parent.verticalCenter
+        visible: !!root.held
         spacing: Theme.spacingXXS
 
         StyledText {
             width: parent.width
             text: root.held?.name ?? ""
             font.pixelSize: Theme.fontSizeXLarge
-            font.weight: Theme.fontWeightMedium
+            font.weight: Theme.fontWeightBold
             elide: Text.ElideRight
             wrapMode: Text.NoWrap
         }
@@ -135,11 +123,11 @@ ClippingRectangle {
     Row {
         id: stats
 
-        anchors.right: actions.left
-        anchors.rightMargin: Theme.spacingXL
+        anchors.right: divider.left
+        anchors.rightMargin: Theme.spacingL
         anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.spacingXL
-        visible: root.roomy
+        visible: root.roomy && !!root.held
 
         Repeater {
             model: root.held ? [[I18n.tr("Playtime"), Games.playtime(root.held)], [I18n.tr("Last played"), Games.lastPlayed(root.held)]] : []
@@ -157,9 +145,22 @@ ClippingRectangle {
 
                 StyledText {
                     text: parent.modelData[1]
+                    font.pixelSize: Theme.fontSizeMedium
                 }
             }
         }
+    }
+
+    Rectangle {
+        id: divider
+
+        anchors.right: actions.left
+        anchors.rightMargin: Theme.spacingM
+        anchors.verticalCenter: parent.verticalCenter
+        visible: stats.visible
+        width: 1
+        height: Theme.iconButtonSize - Theme.spacingXS
+        color: Theme.outlineVariant
     }
 
     // A click on these leaves the keyboard on the games.
@@ -169,15 +170,8 @@ ClippingRectangle {
         anchors.right: parent.right
         anchors.rightMargin: Theme.spacingL
         anchors.verticalCenter: parent.verticalCenter
+        visible: !!root.held
         spacing: Theme.spacingXS
-
-        PlayButton {
-            id: play
-
-            focusPolicy: Qt.TabFocus
-            compact: root.compact
-            game: root.held
-        }
 
         DActionButton {
             anchors.verticalCenter: play.verticalCenter
@@ -222,6 +216,14 @@ ClippingRectangle {
             tooltipText: I18n.tr("More")
             Accessible.name: tooltipText
             onClicked: root.menuRequested(root.held, more)
+        }
+
+        PlayButton {
+            id: play
+
+            focusPolicy: Qt.TabFocus
+            compact: root.compact
+            game: root.held
         }
     }
 }
